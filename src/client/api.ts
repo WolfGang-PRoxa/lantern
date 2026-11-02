@@ -1,9 +1,9 @@
-import type { BibleEntry, Book, BookSummary, LicenseOption, Storyboard } from './types';
+import type { BibleEntry, Book, BookSummary, GitPushResult, GitStatus, LicenseOption, Storyboard } from './types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Erreur ${res.status}`), { code: data.code as string | undefined });
   return data as T;
 }
 
@@ -31,6 +31,9 @@ export const api = {
       headers: { 'Content-Type': file.type, 'X-Filename': encodeURIComponent(file.name) },
       body: file,
     }),
+  gitStatus: () => request<GitStatus>('/api/git/status'),
+  gitIdentity: (identity: { name: string; email: string }) => request<{ name: string; email: string }>('/api/git/identity', json('PUT', identity)),
+  gitPush: (message: string, paths: string[]) => request<GitPushResult>('/api/git/push', json('POST', { message, paths })),
 };
 
 export const mediaUrl = (slug: string, file: string) => `/media/${slug}/${file}`;

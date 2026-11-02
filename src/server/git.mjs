@@ -1,0 +1,215 @@
+// Envoi des modifications vers le dépôt Git (commit puis push), depuis l'interface.
+// Lantern utilise le Git installé sur le PC et l'identité Git déjà configurée (nom, e-mail, connexion à GitHub).
+// Les images déposées restent en local : elles sont exclues par .gitignore.
+import { execFile } from 'node:child_process';
+import { ROOT } from './library.mjs';
+
+const MINUTE = 60_000;
+
+function httpError(status, message, extra = {}) {
+  const err = new Error(message);
+  err.status = status;
+  Object.assign(err, extra);
+  return err;
+}
+
+function git(args, { timeout = MINUTE } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      'git',
+      args,
+      {
+        cwd: ROOT,
+        timeout,
+        windowsHide: true,
+        maxBuffer: 20 * 1024 * 1024,
+        // Pas de pager ni d'éditeur interactif : le serveur n'a pas de console à qui poser la question.
+        env: { ...process.env, GIT_PAGER: 'cat', GIT_EDITOR: 'true', GIT_MERGE_AUTOEDIT: 'no', LC_ALL: 'C' },
+      },
+      (error, stdout, stderr) => {
+        if (error) {
+          error.stdout = stdout;
+          error.stderr = stderr;
+          return reject(error);
+        }
+        resolve(stdout);
+      },
+    );
+    // Rien à lire sur l'entrée standard : une demande de mot de passe en console échoue au lieu de bloquer.
+    child.stdin?.end();
+  });
+}
+
+const tryGit = (args, opts) => git(args, opts).then((out) => out.trim(), () => '');
+
+// Une seule opération Git à la fois.
+let queue = Promise.resolve();
+function exclusive(fn) {
+  const run = queue.then(fn, fn);
+  queue = run.catch(() => {});
+  return run;
+}
+
+const STATUS_LABELS = { M: 'modifié', A: 'ajouté', D: 'supprimé', R: 'renommé', C: 'copié', T: 'modifié', U: 'en conflit', '?': 'nouveau' };
+
+function parseStatus(raw) {
+  const files = [];
+  for (const entry of raw.split('\0')) {
+    if (!entry) continue;
+    const xy = entry.slice(0, 2);
+    const file = entry.slice(3);
+    const code = xy === '??' ? '?' : xy.includes('U') ? 'U' : (xy[1] !== ' ' ? xy[1] : xy[0]);
+    files.push({ path: file, code, label: STATUS_LABELS[code] || 'modifié' });
+  }
+  return files.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+async function repoState() {
+  try {
+    await git(['--version']);
+  } catch {
+    return { available: false, reason: 'no-git' };
+  }
+  const inside = await tryGit(['rev-parse', '--is-inside-work-tree']);
+  if (inside !== 'true') return { available: false, reason: 'no-repo' };
+  const top = await tryGit(['rev-parse', '--show-toplevel']);
+  return { available: true, top };
+}
+
+export function gitStatus() {
+  return exclusive(async () => {
+    const state = await repoState();
+    if (!state.available) return state;
+
+    const [branch, raw, name, email, remoteUrl, upstream] = await Promise.all([
+      tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD']),
+      git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']),
+      tryGit(['config', 'user.name']),
+      tryGit(['config', 'user.email']),
+      tryGit(['remote', 'get-url', 'origin']),
+      tryGit(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']),
+    ]);
+
+    // Commits enregistrés sur ce PC mais pas encore envoyés (par exemple après un envoi interrompu).
+    let ahead = 0;
+    if (branch && remoteUrl) {
+      const ref = upstream || `origin/${branch}`;
+      const count = await tryGit(['rev-list', '--count', `${ref}..HEAD`]);
+      ahead = Number(count) || 0;
+    }
+
+    const conflicts = await tryGit(['ls-files', '--unmerged']);
+
+    return {
+      available: true,
+      branch: branch || null,
+      remote: remoteUrl ? remoteUrl.replace(/\/\/[^@/]*@/, '//') : null,
+      identity: name && email ? { name, email } : null,
+      files: parseStatus(raw),
+      ahead,
+      blocked: conflicts ? 'conflicts' : null,
+    };
+  });
+}
+
+export function setIdentity({ name, email } = {}) {
+  name = String(name || '').trim();
+  email = String(email || '').trim();
+  if (!name || !/^[^\s@]+@[^\s@]+$/.test(email)) throw httpError(400, 'Indique un nom et une adresse e-mail valides.');
+  return exclusive(async () => {
+    await git(['config', 'user.name', name]);
+    await git(['config', 'user.email', email]);
+    return { name, email };
+  });
+}
+
+function explainPushError(err) {
+  const text = `${err.stderr || ''}\n${err.message || ''}`;
+  if (err.killed || err.signal === 'SIGTERM') return "L'envoi a pris trop de temps (connexion à GitHub ?).";
+  if (/Could not resolve host|CONNECT tunnel failed|Failed to connect|Connection timed out|Connection refused/i.test(text))
+    return 'Impossible de joindre GitHub. Vérifie la connexion Internet, puis réessaie.';
+  if (/could not read Username|Authentication failed|terminal prompts disabled|returned error: 40[13]|Permission denied|denied to/i.test(text))
+    return "GitHub a refusé la connexion. Connecte Git à ton compte GitHub (par exemple en faisant un premier « git push » dans une console, ou avec GitHub Desktop), puis réessaie.";
+  if (/rejected|non-fast-forward|fetch first/i.test(text))
+    return "GitHub contient des changements plus récents qui n'ont pas pu être récupérés automatiquement.";
+  const line = (err.stderr || err.message || '').trim().split('\n').filter(Boolean).pop();
+  return line || 'Erreur Git inconnue.';
+}
+
+function assertSafePaths(paths, known) {
+  if (!Array.isArray(paths) || !paths.length) throw httpError(400, 'Aucun fichier sélectionné.');
+  const allowed = new Set(known.map((f) => f.path));
+  for (const p of paths) {
+    if (typeof p !== 'string' || !allowed.has(p)) throw httpError(400, `Fichier inattendu : ${p}`);
+  }
+  return paths;
+}
+
+// Enregistre (commit) les fichiers choisis, récupère les changements de GitHub, puis envoie (push).
+export function commitAndPush({ message, paths } = {}) {
+  message = String(message || '').trim();
+  return exclusive(async () => {
+    const state = await repoState();
+    if (!state.available) throw httpError(409, state.reason === 'no-git' ? "Git n'est pas installé sur ce PC." : "Ce dossier n'est pas un dépôt Git.");
+
+    const branch = await tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD']);
+    if (!branch) throw httpError(409, "Le dépôt n'est sur aucune branche : impossible d'envoyer.");
+    if (!(await tryGit(['remote', 'get-url', 'origin']))) throw httpError(409, "Le dépôt n'a pas de dépôt distant « origin ».");
+    if (!(await tryGit(['config', 'user.name'])) || !(await tryGit(['config', 'user.email'])))
+      throw httpError(409, 'Indique d’abord ton nom et ton e-mail Git.', { code: 'NO_IDENTITY' });
+
+    const files = parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']));
+    let committed = null;
+    if (paths && paths.length) {
+      if (!message) throw httpError(400, 'Écris un message de commit.');
+      assertSafePaths(paths, files);
+      await git(['add', '-A', '--', ...paths]);
+      await git(['commit', '--quiet', '-m', message, '--', ...paths]);
+      committed = await tryGit(['rev-parse', '--short', 'HEAD']);
+    }
+
+    // Récupère d'abord ce qui a été envoyé sur GitHub depuis ailleurs, puis rejoue le commit par-dessus.
+    const before = await tryGit(['rev-parse', 'HEAD']);
+    try {
+      await git(['fetch', '--quiet', 'origin', branch], { timeout: 2 * MINUTE });
+    } catch (err) {
+      throw httpError(502, `${explainPushError(err)}${committed ? ' Le commit est enregistré sur ce PC, il partira au prochain envoi.' : ''}`, { committed });
+    }
+    const incoming = Number(await tryGit(['rev-list', '--count', `HEAD..origin/${branch}`])) || 0;
+    let updatedFiles = [];
+    if (incoming) {
+      updatedFiles = (await tryGit(['diff', '--name-only', `HEAD...origin/${branch}`])).split('\n').filter(Boolean);
+      try {
+        await git(['rebase', '--autostash', `origin/${branch}`]);
+      } catch (err) {
+        await tryGit(['rebase', '--abort']);
+        throw httpError(
+          409,
+          `Les changements de GitHub touchent les mêmes lignes que les tiens : l'envoi est annulé.${committed ? ' Le commit est enregistré sur ce PC.' : ''} Il faut fusionner à la main (git pull).`,
+          { committed },
+        );
+      }
+    }
+
+    const pending = Number(await tryGit(['rev-list', '--count', `origin/${branch}..HEAD`])) || 0;
+    if (pending) {
+      try {
+        await git(['push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], { timeout: 3 * MINUTE });
+      } catch (err) {
+        throw httpError(502, `${explainPushError(err)}${committed ? ' Le commit est enregistré sur ce PC, il partira au prochain envoi.' : ''}`, { committed });
+      }
+    }
+
+    const after = await tryGit(['rev-parse', 'HEAD']);
+    return {
+      // Le rebase a pu changer l'identifiant du commit : on renvoie celui qui est réellement sur GitHub.
+      committed: committed && (await tryGit(['rev-parse', '--short', 'HEAD'])),
+      pushed: pending,
+      received: incoming,
+      // Si le code de Lantern a changé, il faut relancer l'application pour en profiter.
+      restartNeeded: updatedFiles.some((f) => /^(src\/|package(-lock)?\.json$|index\.html$|vite\.config)/.test(f)),
+      reloadNeeded: before !== after && incoming > 0,
+      branch,
+    };
+  });
+}

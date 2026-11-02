@@ -51,3 +51,26 @@ export type BibleEntry = {
   markdown: string;
   promptBlock: string;
 };
+
+export type GitFile = { path: string; code: string; label: string };
+
+export type GitStatus =
+  | { available: false; reason: 'no-git' | 'no-repo' }
+  | {
+      available: true;
+      branch: string | null;
+      remote: string | null;
+      identity: { name: string; email: string } | null;
+      files: GitFile[];
+      ahead: number;
+      blocked: 'conflicts' | null;
+    };
+
+export type GitPushResult = {
+  committed: string | null;
+  pushed: number;
+  received: number;
+  restartNeeded: boolean;
+  reloadNeeded: boolean;
+  branch: string;
+};

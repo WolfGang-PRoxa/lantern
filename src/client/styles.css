@@ -159,3 +159,23 @@ h1, h2 { margin: 0; }
 .field-row { display: flex; gap: 12px; margin-top: 8px; }
 .field select, .field input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: 14px var(--sans); }
 .dialog code { font-size: 12px; color: var(--text); }
+
+/* Commit et push */
+.git-button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.git-button:hover { border-color: var(--muted); color: var(--text); }
+.git-button.pending { border-color: var(--accent); color: var(--text); }
+.git-count { background: var(--accent); color: #1a1205; border-radius: 999px; padding: 0 7px; font-size: 11px; font-weight: 700; line-height: 18px; }
+.git-files { list-style: none; margin: 0 0 14px; padding: 6px; max-height: 40vh; overflow-y: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.git-files label { display: flex; gap: 10px; align-items: center; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+.git-files label:hover { background: var(--panel-2); }
+.git-code { flex: none; width: 72px; font-size: 11px; color: var(--muted); }
+.git-code.c-new, .git-code.c-A { color: var(--good); }
+.git-code.c-D { color: var(--danger); }
+.git-code.c-M { color: var(--accent); }
+.git-code.c-U { color: var(--danger); font-weight: 700; }
+.git-path { font: 12px ui-monospace, 'Cascadia Mono', Consolas, monospace; word-break: break-all; }
+.git-ok { color: var(--good); font-weight: 600; margin: 0 0 8px; }
+.git-error { background: rgba(224, 100, 90, 0.15); border: 1px solid var(--danger); border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; }
+.dialog a { color: var(--teal); }
+.dialog-actions button { white-space: nowrap; flex: none; }
+.dialog-actions .meta { overflow-wrap: anywhere; }

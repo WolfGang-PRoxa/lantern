@@ -14,6 +14,7 @@ import {
   addShotImage,
   imagesDir,
 } from './library.mjs';
+import { gitStatus, setIdentity, commitAndPush } from './git.mjs';
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((data) => res.json(data)).catch(next);
 
@@ -22,6 +23,12 @@ export function createApp() {
   app.use(express.json({ limit: '20mb' }));
 
   app.get('/api/books', wrap(() => listBooks()));
+
+  // Git : seules les requêtes JSON envoyées par l'interface sont acceptées (une page web tierce ne peut pas en forger).
+  const jsonOnly = (req, res, next) => (req.is('application/json') ? next() : res.status(415).json({ error: 'Requête JSON attendue.' }));
+  app.get('/api/git/status', wrap(() => gitStatus()));
+  app.put('/api/git/identity', jsonOnly, wrap((req) => setIdentity(req.body)));
+  app.post('/api/git/push', jsonOnly, wrap((req) => commitAndPush(req.body)));
   app.get('/api/licenses', wrap(() => listLicenses()));
   app.put('/api/books/:slug/license', wrap((req) => saveLicense(req.params.slug, req.body || {})));
   app.get('/api/books/:slug', wrap((req) => getBook(req.params.slug)));
@@ -65,7 +72,7 @@ export function createApp() {
   app.use((err, req, res, next) => {
     const status = err.status || (err.code === 'ENOENT' ? 404 : 500);
     if (status === 500) console.error(err);
-    res.status(status).json({ error: err.message || 'Erreur inconnue' });
+    res.status(status).json({ error: err.message || 'Erreur inconnue', code: typeof err.code === 'string' ? err.code : undefined, committed: err.committed });
   });
 
   return app;

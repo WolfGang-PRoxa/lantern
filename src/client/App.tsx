@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
-import type { BibleEntry, Book, BookSummary, Storyboard } from './types';
+import type { BibleEntry, Book, BookSummary, GitStatus, Storyboard } from './types';
 import Reader from './views/Reader';
 import StoryboardView from './views/StoryboardView';
 import BibleView from './views/BibleView';
 import LicenseDialog from './views/LicenseDialog';
+import GitDialog from './views/GitDialog';
 
 type View = 'lecture' | 'storyboard' | 'bible';
 
@@ -24,6 +25,23 @@ export default function App() {
   const [focusLine, setFocusLine] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [showLicense, setShowLicense] = useState(false);
+  const [showGit, setShowGit] = useState(false);
+  const [git, setGit] = useState<GitStatus | null>(null);
+  const pendingSaves = useRef(new Set<Promise<unknown>>());
+
+  // État Git (nombre de fichiers modifiés), rafraîchi régulièrement et au retour sur la fenêtre.
+  const refreshGit = useCallback(() => {
+    api.gitStatus().then(setGit, () => setGit(null));
+  }, []);
+  useEffect(() => {
+    refreshGit();
+    const timer = window.setInterval(refreshGit, 20_000);
+    window.addEventListener('focus', refreshGit);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshGit);
+    };
+  }, [refreshGit]);
 
   useEffect(() => {
     api.books().then((list) => {
@@ -50,14 +68,28 @@ export default function App() {
   const saveBoard = useCallback(
     async (next: Storyboard) => {
       setBoard(next);
+      const save = api.saveStoryboard(slug, next);
+      pendingSaves.current.add(save);
       try {
-        await api.saveStoryboard(slug, next);
+        await save;
       } catch (e) {
         setError((e as Error).message);
+      } finally {
+        pendingSaves.current.delete(save);
+        refreshGit();
       }
     },
-    [slug],
+    [slug, refreshGit],
   );
+
+  // Attend la fin des enregistrements en cours (une note quittée juste avant le clic, par exemple).
+  const openGit = async () => {
+    await Promise.allSettled([...pendingSaves.current]);
+    setShowGit(true);
+  };
+
+  const changes = git?.available ? git.files.length : 0;
+  const unpushed = git?.available ? git.ahead : 0;
 
   const goToLine = (line: number) => {
     setView('lecture');
@@ -95,6 +127,21 @@ export default function App() {
             </button>
           ))}
         </nav>
+        {git && (
+          <button
+            className={changes || unpushed ? 'git-button pending' : 'git-button'}
+            onClick={openGit}
+            title={
+              changes
+                ? `${changes} fichier${changes > 1 ? 's' : ''} modifié${changes > 1 ? 's' : ''} depuis le dernier commit`
+                : unpushed
+                  ? `${unpushed} commit${unpushed > 1 ? 's' : ''} pas encore envoyé${unpushed > 1 ? 's' : ''}`
+                  : 'Tout est enregistré dans Git'
+            }
+          >
+            Commit et push{(changes || unpushed) > 0 && <span className="git-count">{changes || unpushed}</span>}
+          </button>
+        )}
       </header>
 
       {error && (
@@ -103,8 +150,21 @@ export default function App() {
         </div>
       )}
 
+      {showGit && (
+        <GitDialog
+          onClose={() => {
+            setShowGit(false);
+            refreshGit();
+          }}
+          onStatus={setGit}
+        />
+      )}
+
       {showLicense && book && (
-        <LicenseDialog book={book} onClose={() => setShowLicense(false)} onSaved={setBook} onError={setError} />
+        <LicenseDialog book={book} onClose={() => setShowLicense(false)} onSaved={(b) => {
+            setBook(b);
+            refreshGit();
+          }} onError={setError} />
       )}
 
       {!book || !board ? (
@@ -115,11 +175,17 @@ export default function App() {
           board={board}
           focusLine={focusLine}
           onFocused={() => setFocusLine(null)}
-          onBookChange={setBook}
+          onBookChange={(b) => {
+            setBook(b);
+            refreshGit();
+          }}
           onError={setError}
         />
       ) : view === 'storyboard' ? (
-        <StoryboardView slug={slug} board={board} bible={bible} onChange={saveBoard} onBoardReplaced={setBoard} onGoToLine={goToLine} onError={setError} />
+        <StoryboardView slug={slug} board={board} bible={bible} onChange={saveBoard} onBoardReplaced={(b) => {
+          setBoard(b);
+          refreshGit();
+        }} onGoToLine={goToLine} onError={setError} />
       ) : (
         <BibleView bible={bible} />
       )}

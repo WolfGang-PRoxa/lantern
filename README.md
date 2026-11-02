@@ -24,8 +24,21 @@ En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm
 | Lecture | Lecture du roman chapitre par chapitre, scènes et plans affichés à côté du texte, modification et enregistrement du texte |
 | Storyboard | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation |
 | Bible | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence |
+| Commit et push | Bouton en haut à droite : liste des fichiers modifiés, choix des fichiers, message de commit, puis envoi sur GitHub |
 
 La génération d'images depuis Lantern n'est pas encore disponible. En attendant, le prompt d'un plan se copie, l'image se génère dans un service externe, puis se dépose sur le plan.
+
+## Envoi des modifications sur GitHub
+
+Le bouton **Commit et push** enregistre les fichiers modifiés dans un commit, récupère les changements déjà présents sur GitHub, puis envoie le tout sur la branche courante. Le nombre affiché sur le bouton indique les fichiers modifiés depuis le dernier commit.
+
+Prérequis :
+
+- [Git](https://git-scm.com/download/win) installé, et le dossier Lantern obtenu par `git clone` (une copie téléchargée en ZIP ne peut pas être envoyée) ;
+- un accès à GitHub déjà configuré pour Git sur le PC (le gestionnaire d'identifiants de Git pour Windows ouvre une fenêtre de connexion au premier envoi) ;
+- un nom et un e-mail Git ; s'ils manquent, Lantern les demande et les enregistre dans le dépôt.
+
+Si les changements récupérés sur GitHub touchent les mêmes lignes que les modifications locales, l'envoi est annulé : le commit reste sur le PC et la fusion se fait à la main (`git pull`). Si le code de Lantern a été mis à jour par ces changements, Lantern demande à être relancé.
 
 ## Règles
 
@@ -39,7 +52,7 @@ La génération d'images depuis Lantern n'est pas encore disponible. En attendan
 | --- | --- |
 | `books/livre/` | Le roman (`livre.txt`), sa licence (`LICENSE.md`), sa bible (`bible/`) et son storyboard (`storyboard.json`) |
 | `src/client/` | L'interface (React) |
-| `src/server/` | Le serveur local qui lit et écrit les fichiers des livres |
+| `src/server/` | Le serveur local qui lit et écrit les fichiers des livres, et fait les commits et push |
 | `src/desktop/` | La version application de bureau (Electron) |
 | `docs/` | Notes de conception |
 
