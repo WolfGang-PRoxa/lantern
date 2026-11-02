@@ -1,5 +1,6 @@
 // Envoi des modifications vers le dépôt Git (commit puis push), depuis l'interface.
 // Lantern utilise le Git installé sur le PC et l'identité Git déjà configurée (nom, e-mail, connexion à GitHub).
+// Le bouton n'envoie que les données des livres (books/<livre>/…) : jamais le code de Lantern.
 // Les images déposées restent en local : elles sont exclues par .gitignore.
 import { execFile } from 'node:child_process';
 import { ROOT } from './library.mjs';
@@ -52,6 +53,9 @@ function exclusive(fn) {
 
 const STATUS_LABELS = { M: 'modifié', A: 'ajouté', D: 'supprimé', R: 'renommé', C: 'copié', T: 'modifié', U: 'en conflit', '?': 'nouveau' };
 
+// Données d'un livre : texte, bible, storyboard, licence…
+const isData = (file) => /^books\/[^/]+\/./.test(file);
+
 function parseStatus(raw) {
   const files = [];
   for (const entry of raw.split('\0')) {
@@ -99,13 +103,16 @@ export function gitStatus() {
     }
 
     const conflicts = await tryGit(['ls-files', '--unmerged']);
+    const all = parseStatus(raw);
 
     return {
       available: true,
       branch: branch || null,
       remote: remoteUrl ? remoteUrl.replace(/\/\/[^@/]*@/, '//') : null,
       identity: name && email ? { name, email } : null,
-      files: parseStatus(raw),
+      files: all.filter((f) => isData(f.path)),
+      // Fichiers hors des livres (code…) modifiés sur ce PC : ignorés par le bouton.
+      ignored: all.filter((f) => !isData(f.path)).length,
       ahead,
       blocked: conflicts ? 'conflicts' : null,
     };
@@ -158,7 +165,7 @@ export function commitAndPush({ message, paths } = {}) {
     if (!(await tryGit(['config', 'user.name'])) || !(await tryGit(['config', 'user.email'])))
       throw httpError(409, 'Indique d’abord ton nom et ton e-mail Git.', { code: 'NO_IDENTITY' });
 
-    const files = parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']));
+    const files = parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'])).filter((f) => isData(f.path));
     let committed = null;
     if (paths && paths.length) {
       if (!message) throw httpError(400, 'Écris un message de commit.');
@@ -193,6 +200,15 @@ export function commitAndPush({ message, paths } = {}) {
 
     const pending = Number(await tryGit(['rev-list', '--count', `origin/${branch}..HEAD`])) || 0;
     if (pending) {
+      // Garde-fou : des commits locaux faits à la main peuvent contenir du code ; ceux-là ne partent pas par le bouton.
+      const outgoing = (await tryGit(['diff', '--name-only', `origin/${branch}...HEAD`])).split('\n').filter(Boolean);
+      const code = outgoing.filter((f) => !isData(f));
+      if (code.length)
+        throw httpError(
+          409,
+          `Des commits de ce PC contiennent des fichiers hors des livres (${code.slice(0, 3).join(', ')}${code.length > 3 ? '…' : ''}) : le bouton n'envoie que les données des livres, l'envoi est annulé.${committed ? ' Le commit est enregistré sur ce PC.' : ''}`,
+          { committed },
+        );
       try {
         await git(['push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], { timeout: 3 * MINUTE });
       } catch (err) {

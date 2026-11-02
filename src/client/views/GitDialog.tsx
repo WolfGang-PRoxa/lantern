@@ -13,11 +13,8 @@ function describe(path: string): string {
     if (rest.startsWith('bible/')) return 'bible';
     if (rest === 'book.json' || rest === 'LICENSE.md') return 'licence';
     if (rest.endsWith('.txt')) return 'texte du roman';
-    return 'livre';
   }
-  if (parts[0] === 'docs') return 'docs';
-  if (parts[0] === 'src') return 'application';
-  return 'fichiers';
+  return 'livre';
 }
 
 export function suggestMessage(files: GitFile[]): string {
@@ -199,7 +196,7 @@ export default function GitDialog({ onClose, onStatus }: Props) {
             </label>
           </>
         ) : (
-          <p className="hint">Aucune modification depuis le dernier commit.</p>
+          <p className="hint">Aucune donnée de livre modifiée depuis le dernier commit.</p>
         )}
         {ahead > 0 && (
           <p className="hint">
@@ -207,7 +204,10 @@ export default function GitDialog({ onClose, onStatus }: Props) {
           </p>
         )}
         <p className="hint">
-          Les images déposées restent sur ce PC et ne sont pas envoyées. Un chapitre en cours d'édition doit être enregistré pour être inclus.
+          Seules les données des livres (texte, bible, storyboard, licence) sont envoyées, jamais le code de Lantern. Les images déposées restent sur ce
+          PC. Un chapitre en cours d'édition doit être enregistré pour être inclus.
+          {status.ignored > 0 &&
+            ` ${status.ignored} fichier${status.ignored > 1 ? 's' : ''} hors des livres modifié${status.ignored > 1 ? 's' : ''} sur ce PC ${status.ignored > 1 ? 'sont ignorés' : 'est ignoré'}.`}
         </p>
         <div className="dialog-actions">
           <span className="meta">

@@ -62,6 +62,7 @@ export type GitStatus =
       remote: string | null;
       identity: { name: string; email: string } | null;
       files: GitFile[];
+      ignored: number;
       ahead: number;
       blocked: 'conflicts' | null;
     };

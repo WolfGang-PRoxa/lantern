@@ -24,13 +24,13 @@ En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm
 | Lecture | Lecture du roman chapitre par chapitre, scènes et plans affichés à côté du texte, modification et enregistrement du texte |
 | Storyboard | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation |
 | Bible | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence |
-| Commit et push | Bouton en haut à droite : liste des fichiers modifiés, choix des fichiers, message de commit, puis envoi sur GitHub |
+| Commit et push | Bouton en haut à droite : liste des fichiers de données modifiés (livres uniquement), choix des fichiers, message de commit, puis envoi sur GitHub |
 
 La génération d'images depuis Lantern n'est pas encore disponible. En attendant, le prompt d'un plan se copie, l'image se génère dans un service externe, puis se dépose sur le plan.
 
 ## Envoi des modifications sur GitHub
 
-Le bouton **Commit et push** enregistre les fichiers modifiés dans un commit, récupère les changements déjà présents sur GitHub, puis envoie le tout sur la branche courante. Le nombre affiché sur le bouton indique les fichiers modifiés depuis le dernier commit.
+Le bouton **Commit et push** sert aux données des livres (texte, bible, storyboard, licence, dans `books/`) : le code de Lantern n'est jamais envoyé par ce bouton. Il enregistre les fichiers modifiés dans un commit, récupère les changements déjà présents sur GitHub, puis envoie le tout sur la branche courante. Le nombre affiché sur le bouton indique les fichiers modifiés depuis le dernier commit.
 
 Prérequis :
 
