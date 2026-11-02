@@ -1,10 +1,16 @@
-# Publication d'une version : pousser un tag « vX.Y.Z » crée la release GitHub
-# avec l'installeur Windows en pièce jointe (Lantern-installeur-X.Y.Z.zip).
+# Publication d'une version, avec l'installeur Windows en pièce jointe (Lantern-installeur-X.Y.Z.zip).
+# Deux façons : pousser un tag « vX.Y.Z », ou lancer ce workflow à la main (onglet Actions, « Run workflow »)
+# en indiquant la version ; le tag est alors créé sur le dernier commit de main.
 name: Release
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version à publier (par exemple 0.0.2)'
+        required: true
 
 permissions:
   contents: write
@@ -15,18 +21,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Archive de l'installeur
+      - name: Version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then version="${INPUT_VERSION#v}"; else version="${GITHUB_REF_NAME#v}"; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Archive de l'installeur
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
           mkdir -p out/Lantern-installeur
           cp installer/* out/Lantern-installeur/
-          (cd out && zip -r "Lantern-installeur-${version}.zip" Lantern-installeur)
+          (cd out && zip -r "Lantern-installeur-${VERSION}.zip" Lantern-installeur)
 
       - name: Release GitHub
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          notes="docs/releases/${version}.md"
+          notes="docs/releases/${VERSION}.md"
           if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
-          gh release create "$GITHUB_REF_NAME" "out/Lantern-installeur-${version}.zip" --title "Lantern ${version}" "$@"
+          gh release create "v${VERSION}" "out/Lantern-installeur-${VERSION}.zip" --target "$GITHUB_SHA" --title "Lantern ${VERSION}" "$@"
