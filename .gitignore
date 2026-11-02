@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# Images générées : elles restent sur ton PC, pas dans le dépôt
+books/*/images/

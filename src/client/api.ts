@@ -1,0 +1,33 @@
+import type { BibleEntry, Book, BookSummary, Storyboard } from './types';
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
+  return data as T;
+}
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+export const api = {
+  books: () => request<BookSummary[]>('/api/books'),
+  book: (slug: string) => request<Book>(`/api/books/${slug}`),
+  saveChapter: (slug: string, index: number, original: string, text: string) =>
+    request<Book>(`/api/books/${slug}/chapters/${index}`, json('PUT', { original, text })),
+  bible: (slug: string) => request<BibleEntry[]>(`/api/books/${slug}/bible`),
+  storyboard: (slug: string) => request<Storyboard>(`/api/books/${slug}/storyboard`),
+  saveStoryboard: (slug: string, board: Storyboard) =>
+    request<Storyboard>(`/api/books/${slug}/storyboard`, json('PUT', board)),
+  uploadImage: (slug: string, shotId: string, file: File) =>
+    request<Storyboard>(`/api/books/${slug}/shots/${shotId}/images`, {
+      method: 'POST',
+      headers: { 'Content-Type': file.type, 'X-Filename': encodeURIComponent(file.name) },
+      body: file,
+    }),
+};
+
+export const mediaUrl = (slug: string, file: string) => `/media/${slug}/${file}`;

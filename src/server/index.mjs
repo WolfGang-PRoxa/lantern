@@ -1,0 +1,76 @@
+import express from 'express';
+import path from 'node:path';
+import fs from 'node:fs';
+import {
+  ROOT,
+  listBooks,
+  getBook,
+  saveChapter,
+  getBible,
+  getStoryboard,
+  saveStoryboard,
+  addShotImage,
+  imagesDir,
+} from './library.mjs';
+
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((data) => res.json(data)).catch(next);
+
+export function createApp() {
+  const app = express();
+  app.use(express.json({ limit: '20mb' }));
+
+  app.get('/api/books', wrap(() => listBooks()));
+  app.get('/api/books/:slug', wrap((req) => getBook(req.params.slug)));
+  app.put('/api/books/:slug/chapters/:index', wrap((req) => saveChapter(req.params.slug, Number(req.params.index), req.body)));
+  app.get('/api/books/:slug/bible', wrap((req) => getBible(req.params.slug)));
+  app.get('/api/books/:slug/storyboard', wrap((req) => getStoryboard(req.params.slug)));
+  app.put('/api/books/:slug/storyboard', wrap((req) => saveStoryboard(req.params.slug, req.body)));
+  app.post(
+    '/api/books/:slug/shots/:shotId/images',
+    express.raw({ type: 'image/*', limit: '50mb' }),
+    wrap((req) =>
+      addShotImage(req.params.slug, req.params.shotId, {
+        buffer: req.body,
+        contentType: req.headers['content-type'],
+        filename: decodeURIComponent(req.headers['x-filename'] || 'image'),
+      }),
+    ),
+  );
+
+  // Images d'un livre : /media/<slug>/<plan>/<fichier>
+  app.use('/media/:slug', (req, res, next) => {
+    let dir;
+    try {
+      dir = imagesDir(req.params.slug);
+    } catch (e) {
+      return next(e);
+    }
+    express.static(dir, { fallthrough: false })(req, res, next);
+  });
+
+  // Interface construite par Vite.
+  const dist = path.join(ROOT, 'dist');
+  if (fs.existsSync(dist)) {
+    app.use(express.static(dist));
+    app.get(/^(?!\/api|\/media).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
+  } else {
+    app.get('/', (req, res) => res.type('text').send("L'interface n'est pas construite. Lance « npm start »."));
+  }
+
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    const status = err.status || (err.code === 'ENOENT' ? 404 : 500);
+    if (status === 500) console.error(err);
+    res.status(status).json({ error: err.message || 'Erreur inconnue' });
+  });
+
+  return app;
+}
+
+// Démarre le serveur sur 127.0.0.1 (accessible seulement depuis ton PC). Renvoie le port utilisé.
+export function startServer(port = 4317) {
+  return new Promise((resolve, reject) => {
+    const server = createApp().listen(port, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+    server.on('error', reject);
+  });
+}

@@ -1,0 +1,31 @@
+{
+  "name": "lantern",
+  "version": "0.1.0",
+  "description": "Lantern : du roman au storyboard, puis au film.",
+  "private": true,
+  "type": "module",
+  "main": "src/desktop/main.cjs",
+  "scripts": {
+    "build": "vite build",
+    "start": "vite build && node src/server/start.mjs --open",
+    "serve": "node src/server/start.mjs",
+    "desktop": "vite build && electron .",
+    "dev": "vite",
+    "dev:server": "node --watch src/server/start.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "marked": "^15.0.7"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.4.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0"
+  }
+}
