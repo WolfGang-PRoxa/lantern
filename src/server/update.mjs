@@ -141,10 +141,31 @@ async function changedSince(root, stamp, current, pattern) {
  * réinstalle les composants si package.json a changé, reconstruit l'interface si son code a changé.
  * Les marques dans node_modules/ et dist/ retiennent le commit pour lequel chaque étape a été faite.
  */
+// Le programme Electron (electron.exe) est téléchargé par un script d'installation du paquet « electron ».
+// Certaines versions de npm n'exécutent plus ces scripts d'office : Lantern vérifie et le lance lui-même.
+export function electronInstalled(root = ROOT) {
+  try {
+    const dir = path.join(root, 'node_modules', 'electron');
+    const exe = fs.readFileSync(path.join(dir, 'path.txt'), 'utf-8').trim();
+    return Boolean(exe) && fs.existsSync(path.join(dir, 'dist', exe));
+  } catch {
+    return false;
+  }
+}
+
+async function installElectron(root, log) {
+  if (electronInstalled(root)) return;
+  log("Téléchargement de l'application de bureau (Electron)…");
+  const { file, env } = nodeCommand();
+  await run(file, [path.join(root, 'node_modules', 'electron', 'install.js')], { cwd: root, env: { ...env, ELECTRON_SKIP_BINARY_DOWNLOAD: '' }, timeout: 10 * MINUTE });
+  if (!electronInstalled(root)) throw new Error("electron.exe est toujours absent après le téléchargement.");
+}
+
 export async function prepare({ root = ROOT, log = () => {}, canInstallDeps = true, changed = [] } = {}) {
   const current = await head(root);
   const deps =
     !fs.existsSync(path.join(root, 'node_modules', 'vite')) ||
+    (!process.versions.electron && !electronInstalled(root)) ||
     changed.some((f) => DEPS.test(f)) ||
     (await changedSince(root, readStamp(root, DEPS_STAMP), current, DEPS));
   const build =
@@ -157,10 +178,18 @@ export async function prepare({ root = ROOT, log = () => {}, canInstallDeps = tr
     if (!canInstallDeps) return { ...done, depsPending: true };
     try {
       await installDependencies(root, log);
-      writeStamp(root, DEPS_STAMP, current);
     } catch (err) {
       return { ...done, error: `Les composants de Lantern n'ont pas pu être installés : ${lines(err.stderr || err.message || '').pop() || 'erreur npm'}` };
     }
+    try {
+      await installElectron(root, log);
+    } catch (err) {
+      return {
+        ...done,
+        error: `L'application de bureau (Electron) n'a pas pu être téléchargée : ${lines(err.stderr || err.message || '').pop() || 'erreur inconnue'}. La version navigateur (« Lantern (navigateur) ») reste utilisable.`,
+      };
+    }
+    writeStamp(root, DEPS_STAMP, current);
   }
   if (build) {
     try {
