@@ -136,7 +136,7 @@ function explainPushError(err) {
   if (/Could not resolve host|CONNECT tunnel failed|Failed to connect|Connection timed out|Connection refused/i.test(text))
     return 'Impossible de joindre GitHub. Vérifie la connexion Internet, puis réessaie.';
   if (/could not read Username|Authentication failed|terminal prompts disabled|returned error: 40[13]|Permission denied|denied to/i.test(text))
-    return "GitHub a refusé la connexion. Connecte Git à ton compte GitHub (par exemple en faisant un premier « git push » dans une console, ou avec GitHub Desktop), puis réessaie.";
+    return "GitHub a refusé la connexion. Connecte-toi à GitHub dans Paramètres (bouton ⚙ en haut à droite), puis réessaie.";
   if (/rejected|non-fast-forward|fetch first/i.test(text))
     return "GitHub contient des changements plus récents qui n'ont pas pu être récupérés automatiquement.";
   const line = (err.stderr || err.message || '').trim().split('\n').filter(Boolean).pop();

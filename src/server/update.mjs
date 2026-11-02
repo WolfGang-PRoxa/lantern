@@ -47,7 +47,7 @@ export function explainNetworkError(err) {
   if (/Could not resolve host|CONNECT tunnel failed|Failed to connect|Connection timed out|Connection refused|unable to access/i.test(text) && !/returned error: 40[13]/.test(text))
     return { reason: 'offline', message: 'Impossible de joindre GitHub : pas de connexion Internet ?' };
   if (/could not read Username|Authentication failed|terminal prompts disabled|returned error: 40[13]|Repository not found|Permission denied|denied to|Cannot prompt/i.test(text))
-    return { reason: 'auth', message: "GitHub refuse l'accès au dépôt : le jeton GitHub manque, a expiré ou n'a pas accès au dépôt. Colle un nouveau jeton dans Paramètres." };
+    return { reason: 'auth', message: "GitHub refuse l'accès au dépôt : se connecter à GitHub dans Paramètres." };
   const last = lines(err.stderr || err.message || '').pop();
   return { reason: 'error', message: last || 'Erreur Git inconnue.' };
 }

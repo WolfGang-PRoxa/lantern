@@ -8,23 +8,17 @@ Le premier livre travaillé est *Livre*.
 
 L'installeur copie Lantern dans `%LOCALAPPDATA%\Programs\Lantern`, crée les raccourcis « Lantern » sur le Bureau et dans le menu Démarrer, et propose le lancement au démarrage de Windows. Lantern apparaît ensuite dans les applications installées de Windows, d'où il se désinstalle.
 
-1. Créer un jeton GitHub (voir ci-dessous) : le dépôt est privé, le jeton permet de le télécharger puis de le mettre à jour.
-2. Télécharger `Lantern-Setup-<version>.exe` depuis la page [Releases](https://github.com/WolfGang-PRoxa/lantern/releases) du dépôt, puis le lancer. L'exécutable n'est pas signé : si Windows affiche « Windows a protégé votre ordinateur », cliquer sur « Informations complémentaires », puis « Exécuter quand même ».
-3. Pendant l'installation, une fenêtre de commande s'ouvre : y coller le jeton (clic droit), puis Entrée. Git et Node.js sont installés automatiquement s'ils manquent (avec winget).
+1. Télécharger `Lantern-Setup-<version>.exe` depuis la page [Releases](https://github.com/WolfGang-PRoxa/lantern/releases) du dépôt (le dépôt est privé : être connecté à GitHub dans le navigateur), puis le lancer. L'exécutable n'est pas signé : si Windows affiche « Windows a protégé votre ordinateur », cliquer sur « Informations complémentaires », puis « Exécuter quand même ».
+2. Pendant l'installation, une fenêtre de commande s'ouvre et installe Git et Node.js s'ils manquent (avec winget).
+3. Une page GitHub s'ouvre ensuite dans le navigateur : se connecter si besoin, puis cliquer sur **Authorize** pour autoriser Git Credential Manager. L'installation continue toute seule.
 
 Relancer l'installeur plus tard répare ou met à jour l'installation existante, sans toucher aux livres.
 
 Sans l'exécutable, le dossier `installer/` du dépôt contient le même installeur en script : double-clic sur `Installer Lantern.bat`. Lancé depuis une ancienne copie de Lantern, ce script reprend aussi les images déposées sur les plans et signale les textes modifiés mais pas encore envoyés sur GitHub.
 
-### Créer le jeton GitHub
+### Connexion à GitHub
 
-1. Sur GitHub : photo de profil › **Settings** › **Developer settings** › **Personal access tokens** › **Fine-grained tokens** › **Generate new token** ([lien direct](https://github.com/settings/personal-access-tokens/new)).
-2. **Token name** : « Lantern PC ». **Expiration** : au choix ; à l'expiration, un nouveau jeton se colle dans Lantern, Paramètres.
-3. **Repository access** : **Only select repositories**, puis le dépôt **lantern**.
-4. **Permissions** › **Repository permissions** › **Contents** : **Read and write** (lecture pour les mises à jour, écriture pour le bouton « Commit et push »). **Metadata** passe en lecture seule automatiquement.
-5. **Generate token**, puis copier le jeton (`github_pat_…`) : GitHub ne l'affiche qu'une fois.
-
-Le jeton est enregistré par Git dans le Gestionnaire d'identifiants de Windows, jamais dans le dépôt.
+Lantern utilise le compte GitHub connecté dans le navigateur, sans jeton à créer : Git Credential Manager (fourni avec Git pour Windows) ouvre la page d'autorisation de GitHub, puis Windows garde l'accès dans son Gestionnaire d'identifiants, jamais dans le dépôt. Cette connexion sert aux mises à jour et au bouton « Commit et push ». Elle se refait ou se change depuis Lantern, Paramètres › Compte GitHub.
 
 ### Mises à jour
 
@@ -38,7 +32,7 @@ Le bouton ⚙ en haut à droite ouvre les paramètres propres au PC :
 | --- | --- |
 | Mettre à jour Lantern à chaque lancement | Active ou coupe la mise à jour automatique ; le bouton « Rechercher une mise à jour » la fait à la demande |
 | Lancer Lantern au démarrage de Windows | Ouvre Lantern à l'ouverture de la session |
-| Accès à GitHub | Teste l'accès au dépôt et remplace le jeton GitHub |
+| Compte GitHub | Connexion par le navigateur, changement de compte, déconnexion |
 
 Les réglages sont enregistrés dans `%APPDATA%\Lantern\settings.json`.
 
@@ -57,14 +51,14 @@ Le premier lancement installe les dépendances (une à deux minutes).
 
 En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm start` (navigateur) ou `npm run desktop` (application).
 
-## Fonctionnalités (version 0.0.1)
+## Fonctionnalités (version 0.0.2)
 
 | Vue | Fonctionnalités |
 | --- | --- |
 | Lecture | Lecture du roman chapitre par chapitre, scènes et plans affichés à côté du texte, modification et enregistrement du texte |
 | Storyboard | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation |
 | Bible | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence |
-| Paramètres | Mises à jour, démarrage avec Windows, jeton GitHub |
+| Paramètres | Mises à jour, démarrage avec Windows, compte GitHub |
 | Commit et push | Bouton en haut à droite : liste des fichiers de données modifiés (livres uniquement), choix des fichiers, message de commit, puis envoi sur GitHub |
 
 La génération d'images depuis Lantern n'est pas encore disponible. En attendant, le prompt d'un plan se copie, l'image se génère dans un service externe, puis se dépose sur le plan.

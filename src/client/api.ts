@@ -39,7 +39,8 @@ export const api = {
   update: () => request<UpdateResult>('/api/update', json('POST', {})),
   restart: () => request<{ restarting: boolean }>('/api/restart', json('POST', {})),
   github: () => request<GithubAccess>('/api/github'),
-  saveGithubToken: (token: string) => request<GithubAccess>('/api/github/token', json('PUT', { token })),
+  githubSignIn: () => request<GithubAccess>('/api/github/signin', json('POST', {})),
+  githubSignOut: () => request<GithubAccess>('/api/github/signout', json('POST', {})),
 };
 
 export const mediaUrl = (slug: string, file: string) => `/media/${slug}/${file}`;

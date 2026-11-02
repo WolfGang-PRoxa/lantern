@@ -15,7 +15,7 @@ import {
   imagesDir,
 } from './library.mjs';
 import { gitStatus, setIdentity, commitAndPush } from './git.mjs';
-import { readSettings, writeSettingsPatch, recordUpdate, getAutostart, setAutostart, githubAccess, saveGithubToken } from './settings.mjs';
+import { readSettings, writeSettingsPatch, recordUpdate, getAutostart, setAutostart, githubAccess, githubSignIn, githubSignOut } from './settings.mjs';
 import { updateLantern, currentVersion } from './update.mjs';
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((data) => res.json(data)).catch(next);
@@ -81,7 +81,8 @@ export function createApp(hooks = {}) {
     }),
   );
   app.get('/api/github', wrap(() => githubAccess()));
-  app.put('/api/github/token', jsonOnly, wrap((req) => saveGithubToken(req.body?.token)));
+  app.post('/api/github/signin', jsonOnly, wrap(() => githubSignIn()));
+  app.post('/api/github/signout', jsonOnly, wrap(() => githubSignOut()));
 
   app.get('/api/licenses', wrap(() => listLicenses()));
   app.put('/api/books/:slug/license', wrap((req) => saveLicense(req.params.slug, req.body || {})));

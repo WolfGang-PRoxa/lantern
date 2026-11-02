@@ -87,65 +87,132 @@ export async function setAutostart(enabled) {
   return getAutostart();
 }
 
-// --- Accès à GitHub (jeton personnel) ---
+// --- Connexion à GitHub (compte GitHub, par le navigateur) ---
+// Lantern s'appuie sur Git Credential Manager, fourni avec Git pour Windows : il ouvre la page de connexion de GitHub
+// dans le navigateur, puis garde l'accès dans le Gestionnaire d'identifiants de Windows. Aucun jeton à créer.
 
-// Teste la lecture du dépôt sur GitHub avec les identifiants enregistrés pour Git.
+const USERNAME_KEY = 'credential.https://github.com.username';
+const cleanRemote = (remote) => remote.replace(/\/\/[^@/]*@/, '//');
+
+function parseCredential(out) {
+  const data = {};
+  for (const line of out.split(/\r?\n/)) {
+    const i = line.indexOf('=');
+    if (i > 0) data[line.slice(0, i)] = line.slice(i + 1);
+  }
+  return data;
+}
+
+const credentialInput = (username) => `protocol=https\nhost=github.com\n${username ? `username=${username}\n` : ''}\n`;
+const configuredUsername = (root) => gitIn(root, ['config', '--get', USERNAME_KEY]).then((o) => o.trim(), () => '');
+
+// Identifiants GitHub déjà enregistrés pour Git (sans jamais ouvrir de fenêtre).
+async function storedCredential(root) {
+  try {
+    const out = await gitIn(root, ['credential', 'fill'], { input: credentialInput(await configuredUsername(root)), timeout: 15_000 });
+    const cred = parseCredential(out);
+    return cred.password ? cred : null;
+  } catch {
+    return null;
+  }
+}
+
+// Compte GitHub correspondant aux identifiants enregistrés.
+async function accountOf(cred) {
+  try {
+    const res = await fetch('https://api.github.com/user', {
+      headers: { Authorization: `Bearer ${cred.password}`, Accept: 'application/vnd.github+json', 'User-Agent': 'Lantern' },
+    });
+    if (res.status === 401) return { valid: false };
+    if (!res.ok) return { valid: true, login: cred.username || null };
+    return { valid: true, login: (await res.json()).login };
+  } catch {
+    return { valid: true, login: cred.username || null }; // Hors connexion : on ne peut pas vérifier.
+  }
+}
+
+async function credentialManagerAvailable(root) {
+  try {
+    await gitIn(root, ['credential-manager', '--version'], { timeout: 15_000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// État de la connexion : compte connecté, et accès au dépôt de Lantern.
 export async function githubAccess(root = ROOT) {
   let remote;
   try {
     remote = (await gitIn(root, ['remote', 'get-url', 'origin'])).trim();
   } catch {
-    return { ok: false, reason: 'no-repo', message: "Ce dossier n'est pas relié à GitHub (installation sans Git)." };
+    return { ok: false, connected: false, canSignIn: false, reason: 'no-repo', message: "Ce dossier n'est pas relié à GitHub (installation sans Git)." };
   }
+  const [cred, canSignIn] = await Promise.all([storedCredential(root), credentialManagerAvailable(root)]);
+  const account = cred ? await accountOf(cred) : { valid: false };
+  const base = { remote: cleanRemote(remote), connected: account.valid, login: account.login || null, canSignIn };
+  if (!account.valid)
+    return {
+      ...base,
+      ok: false,
+      reason: 'auth',
+      message: cred ? 'La connexion à GitHub a expiré : se reconnecter.' : 'Pas connecté à GitHub.',
+    };
   try {
     await gitIn(root, ['ls-remote', '--heads', 'origin'], { timeout: 30_000 });
-    return { ok: true, remote: remote.replace(/\/\/[^@/]*@/, '//'), message: 'GitHub est accessible.' };
+    return { ...base, ok: true, message: `Connecté à GitHub${account.login ? ` : ${account.login}` : ''}.` };
   } catch (err) {
-    return { ok: false, remote: remote.replace(/\/\/[^@/]*@/, '//'), ...explainNetworkError(err) };
+    const { reason, message } = explainNetworkError(err);
+    return {
+      ...base,
+      ok: false,
+      reason,
+      message: reason === 'auth' ? `Le compte ${account.login || 'connecté'} n'a pas accès au dépôt de Lantern : se connecter avec un autre compte.` : message,
+    };
   }
 }
 
-function repoFromRemote(remote) {
-  const m = /github\.com[:/]+([^/]+)\/([^/]+?)(?:\.git)?\/?$/.exec(remote);
-  return m ? { owner: m[1], repo: m[2] } : null;
+async function forgetCredential(root) {
+  const username = await configuredUsername(root);
+  const cred = await storedCredential(root);
+  const input = credentialInput(username || cred?.username);
+  await gitIn(root, ['credential', 'reject'], { input }).catch(() => {});
+  await gitIn(root, ['config', '--unset', USERNAME_KEY]).catch(() => {});
 }
 
-async function githubApi(url, token) {
-  let res;
-  try {
-    res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'Lantern' } });
-  } catch {
-    throw Object.assign(new Error('Impossible de joindre GitHub : pas de connexion Internet ?'), { status: 502 });
-  }
-  return res;
+// Connexion : Git Credential Manager ouvre la page de connexion de GitHub dans le navigateur.
+// La promesse se termine quand la connexion est faite (ou abandonnée, ou après 5 minutes).
+let signingIn = null;
+export function githubSignIn(root = ROOT) {
+  if (signingIn) return signingIn;
+  signingIn = (async () => {
+    if (!(await credentialManagerAvailable(root)))
+      throw Object.assign(new Error("Git Credential Manager est introuvable : réinstaller Git pour Windows (options par défaut), puis réessayer."), { status: 409 });
+    const helpers = (await gitIn(root, ['config', '--get-all', 'credential.helper']).catch(() => '')).trim();
+    if (!/manager/.test(helpers)) await gitIn(root, ['config', '--add', 'credential.helper', 'manager']);
+
+    await forgetCredential(root);
+    try {
+      await gitIn(root, ['ls-remote', '--heads', 'origin'], {
+        timeout: 5 * 60_000,
+        env: { GCM_INTERACTIVE: 'auto', GCM_GITHUB_AUTHMODES: 'browser', GIT_TERMINAL_PROMPT: '1' },
+      });
+    } catch (err) {
+      const { reason, message } = explainNetworkError(err);
+      if (reason === 'auth') throw Object.assign(new Error("La connexion à GitHub n'a pas abouti (fenêtre fermée, ou compte sans accès au dépôt)."), { status: 400 });
+      throw Object.assign(new Error(message), { status: 502 });
+    }
+    const cred = await storedCredential(root);
+    const account = cred ? await accountOf(cred) : null;
+    if (account?.login) await gitIn(root, ['config', USERNAME_KEY, account.login]);
+    return githubAccess(root);
+  })().finally(() => {
+    signingIn = null;
+  });
+  return signingIn;
 }
 
-// Enregistre un nouveau jeton dans le gestionnaire d'identifiants de Git (Windows : Gestionnaire d'identifiants).
-export async function saveGithubToken(token, root = ROOT) {
-  token = String(token || '').trim();
-  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(token))
-    throw Object.assign(new Error('Ce texte ne ressemble pas à un jeton GitHub (il commence par « github_pat_ »).'), { status: 400 });
-
-  const remote = (await gitIn(root, ['remote', 'get-url', 'origin']).catch(() => '')).trim();
-  const target = repoFromRemote(remote);
-  if (!target) throw Object.assign(new Error("Ce dossier n'est pas relié à un dépôt GitHub."), { status: 409 });
-
-  const user = await githubApi('https://api.github.com/user', token);
-  if (user.status === 401) throw Object.assign(new Error("GitHub ne reconnaît pas ce jeton (mal copié ou expiré)."), { status: 400 });
-  if (!user.ok) throw Object.assign(new Error(`GitHub a répondu ${user.status}.`), { status: 502 });
-  const { login } = await user.json();
-  const repo = await githubApi(`https://api.github.com/repos/${target.owner}/${target.repo}`, token);
-  if (!repo.ok)
-    throw Object.assign(new Error(`Ce jeton n'a pas accès au dépôt ${target.owner}/${target.repo} : le choisir dans « Repository access » à la création du jeton.`), { status: 400 });
-
-  // Sans gestionnaire d'identifiants configuré, Git garde le jeton dans un fichier du profil utilisateur.
-  const helpers = (await gitIn(root, ['config', '--get-all', 'credential.helper']).catch(() => '')).trim();
-  if (!helpers) await gitIn(root, ['config', 'credential.helper', 'store']);
-  await gitIn(root, ['config', 'credential.https://github.com.username', login]);
-  const base = `protocol=https\nhost=github.com\nusername=${login}\n`;
-  await gitIn(root, ['credential', 'reject'], { input: `${base}\n` }).catch(() => {});
-  await gitIn(root, ['credential', 'approve'], { input: `${base}password=${token}\n\n` });
-
-  const access = await githubAccess(root);
-  return { ...access, login };
+export async function githubSignOut(root = ROOT) {
+  await forgetCredential(root);
+  return githubAccess(root);
 }

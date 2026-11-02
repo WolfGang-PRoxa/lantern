@@ -41,9 +41,8 @@ export default function SettingsView({ onError }: Props) {
   const [restarting, setRestarting] = useState(false);
   const [access, setAccess] = useState<GithubAccess | null>(null);
   const [testing, setTesting] = useState(false);
-  const [token, setToken] = useState('');
-  const [savingToken, setSavingToken] = useState(false);
-  const [tokenError, setTokenError] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
+  const [signError, setSignError] = useState('');
 
   useEffect(() => {
     api.settings().then(setSettings, (e) => onError(e.message));
@@ -97,18 +96,28 @@ export default function SettingsView({ onError }: Props) {
     }
   }
 
-  const saveToken = async () => {
-    setSavingToken(true);
-    setTokenError('');
+  const signIn = async () => {
+    setSigningIn(true);
+    setSignError('');
     try {
-      const result = await api.saveGithubToken(token);
-      setAccess(result);
-      if (result.ok) setToken('');
-      else setTokenError(result.message);
+      setAccess(await api.githubSignIn());
     } catch (e) {
-      setTokenError((e as Error).message);
+      setSignError((e as Error).message);
+      testAccess();
     } finally {
-      setSavingToken(false);
+      setSigningIn(false);
+    }
+  };
+
+  const signOut = async () => {
+    setTesting(true);
+    setSignError('');
+    try {
+      setAccess(await api.githubSignOut());
+    } catch (e) {
+      setSignError((e as Error).message);
+    } finally {
+      setTesting(false);
     }
   };
 
@@ -186,56 +195,37 @@ export default function SettingsView({ onError }: Props) {
       </section>
 
       <section className="settings-card">
-        <h2>Accès à GitHub</h2>
+        <h2>Compte GitHub</h2>
         <div className="setting-row">
           <span className="setting-text">
             <span className={access ? (access.ok ? 'status-ok' : 'status-bad') : 'meta'}>
-              {testing ? 'Test de la connexion…' : access ? `● ${access.message}` : ''}
+              {signingIn ? 'Connexion en cours : terminer dans le navigateur…' : testing ? 'Vérification…' : access ? `● ${access.message}` : ''}
             </span>
             {access?.remote && <span className="meta">Dépôt : {access.remote}</span>}
           </span>
-          <button className="ghost" onClick={testAccess} disabled={testing}>
-            Tester
-          </button>
+          <span className="button-group">
+            {access?.connected ? (
+              <>
+                <button className="ghost" onClick={signIn} disabled={signingIn || testing || !access.canSignIn}>
+                  Changer de compte
+                </button>
+                <button className="ghost" onClick={signOut} disabled={signingIn || testing}>
+                  Se déconnecter
+                </button>
+              </>
+            ) : (
+              <button className="primary" onClick={signIn} disabled={signingIn || testing || (access !== null && !access.canSignIn)}>
+                Se connecter avec GitHub
+              </button>
+            )}
+          </span>
         </div>
+        {signError && <p className="git-error">{signError}</p>}
         <p className="meta">
-          Le jeton GitHub sert aux mises à jour et au bouton « Commit et push ». Il est gardé par Git dans le gestionnaire d'identifiants de Windows, jamais dans le
-          dépôt.
+          La connexion sert aux mises à jour et au bouton « Commit et push ». Elle s'ouvre dans le navigateur, sur la session GitHub déjà ouverte : il suffit
+          d'autoriser l'accès. Windows la garde ensuite dans son Gestionnaire d'identifiants, jamais dans le dépôt.
+          {access && !access.canSignIn && access.reason !== 'no-repo' && ' Git Credential Manager (fourni avec Git pour Windows) est nécessaire pour se connecter.'}
         </p>
-        <div className="token-row">
-          <input
-            type="password"
-            placeholder="Coller un nouveau jeton (github_pat_…)"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <button className="primary" onClick={saveToken} disabled={!token.trim() || savingToken}>
-            {savingToken ? 'Vérification…' : 'Enregistrer le jeton'}
-          </button>
-        </div>
-        {tokenError && <p className="git-error">{tokenError}</p>}
-        <details className="token-help">
-          <summary>Créer un jeton GitHub</summary>
-          <ol>
-            <li>
-              Sur GitHub, ouvrir{' '}
-              <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">
-                Settings › Developer settings › Personal access tokens › Fine-grained tokens › Generate new token
-              </a>
-              .
-            </li>
-            <li>Nom : « Lantern PC » ; expiration : au choix (un an par exemple, il faudra alors en recoller un nouveau ici).</li>
-            <li>
-              Repository access : <b>Only select repositories</b>, puis choisir <b>lantern</b>.
-            </li>
-            <li>
-              Permissions › Repository permissions › <b>Contents : Read and write</b> (lecture pour les mises à jour, écriture pour « Commit et push »).
-            </li>
-            <li>Generate token, copier le jeton (il n'est affiché qu'une fois), puis le coller ci-dessus.</li>
-          </ol>
-        </details>
       </section>
     </div>
   );

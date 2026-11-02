@@ -207,13 +207,7 @@ h1, h2 { margin: 0; }
 .update-result.warn-box { border-color: var(--accent); }
 .status-ok { color: var(--good); }
 .status-bad { color: var(--danger); }
-.token-row { display: flex; gap: 8px; }
-.token-row input { flex: 1; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: 13px ui-monospace, 'Cascadia Mono', Consolas, monospace; }
-.token-row button { flex: none; white-space: nowrap; }
-.token-help summary { cursor: pointer; color: var(--teal); font-size: 13px; }
-.token-help ol { margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
-.token-help b { color: var(--text); font-weight: 600; }
-.token-help a { color: var(--teal); }
+.button-group { display: flex; gap: 8px; flex: none; }
 @media (max-width: 640px) {
-  .setting-row, .token-row { flex-direction: column; align-items: stretch; }
+  .setting-row, .button-group { flex-direction: column; align-items: stretch; }
 }

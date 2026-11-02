@@ -1,7 +1,7 @@
 ﻿# Installation de Lantern sur un PC Windows (ou remise à jour d'une installation existante).
 # Lancement : double-clic sur « Installer Lantern.bat », dans le même dossier.
 #
-# Étapes : Git et Node.js (installés avec winget s'ils manquent), jeton GitHub, copie du dépôt dans
+# Étapes : Git et Node.js (installés avec winget s'ils manquent), connexion à GitHub, copie du dépôt dans
 # %LOCALAPPDATA%\Programs\Lantern, installation des composants, raccourcis Bureau et menu Démarrer,
 # démarrage avec Windows (au choix).
 #
@@ -19,9 +19,9 @@ $Branch = 'main'
 $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\Lantern'
 $RunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
-# Git ne doit jamais attendre une réponse au clavier : sans accès, il échoue et l'installeur l'explique.
-$env:GIT_TERMINAL_PROMPT = '0'
-$env:GCM_INTERACTIVE = 'never'
+# Connexion à GitHub par le navigateur (Git Credential Manager, fourni avec Git pour Windows) : pas de jeton à créer.
+$env:GCM_INTERACTIVE = 'auto'
+$env:GCM_GITHUB_AUTHMODES = 'browser'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 function Step($text) { Write-Host ''; Write-Host "== $text" -ForegroundColor Yellow }
@@ -38,7 +38,7 @@ function Ask($question, $default) {
 function RunGit { & git @args; if ($LASTEXITCODE -ne 0) { throw "La commande « git $($args -join ' ') » a échoué." } }
 # Git sans afficher ses erreurs ; renvoie sa sortie (le code de retour reste dans $LASTEXITCODE).
 # Windows PowerShell transforme les erreurs redirigées en exceptions si $ErrorActionPreference vaut Stop : on l'assouplit ici.
-function GitQuiet { $ErrorActionPreference = 'Continue'; & git @args 2>$null }
+function GitQuiet { $ErrorActionPreference = 'Continue'; $input | & git @args 2>$null }
 
 function EnsureTool($cmd, $wingetId, $label, $url) {
   if (Has $cmd) { Info "$label : déjà installé."; return }
@@ -49,41 +49,37 @@ function EnsureTool($cmd, $wingetId, $label, $url) {
   if (-not (Has $cmd)) { throw "$label n'a pas pu être installé automatiquement. L'installer depuis $url, puis relancer l'installeur." }
 }
 
+# Accès au dépôt avec les identifiants déjà enregistrés, sans ouvrir de fenêtre de connexion.
 function TestAccess($dir) {
-  GitQuiet -C $dir ls-remote --heads origin | Out-Null
-  return $LASTEXITCODE -eq 0
+  $env:GCM_INTERACTIVE = 'never'
+  try { GitQuiet -C $dir ls-remote --heads origin | Out-Null; return $LASTEXITCODE -eq 0 }
+  finally { $env:GCM_INTERACTIVE = 'auto' }
 }
 
-function ReadToken {
-  while ($true) {
-    $secure = Read-Host '   Coller le jeton GitHub (clic droit pour coller, rien ne s''affiche), puis Entrée' -AsSecureString
-    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-    try { $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr).Trim() } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
-    if (-not $token) { continue }
-    $headers = @{ Authorization = "Bearer $token"; 'User-Agent' = 'Lantern'; Accept = 'application/vnd.github+json' }
-    try {
-      $user = Invoke-RestMethod -Uri 'https://api.github.com/user' -Headers $headers
-    } catch {
-      Warn 'GitHub ne reconnaît pas ce jeton (mal copié ou expiré). Réessayer.'
-      continue
-    }
-    try {
-      Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo" -Headers $headers | Out-Null
-    } catch {
-      Warn "Ce jeton n'a pas accès au dépôt $Repo : dans « Repository access », choisir le dépôt lantern. Réessayer avec un autre jeton."
-      continue
-    }
-    Info "Jeton valide (compte $($user.login))."
-    return @{ Token = $token; Login = $user.login }
-  }
+# Compte GitHub enregistré pour Git (sans ouvrir de fenêtre).
+function StoredLogin {
+  $env:GCM_INTERACTIVE = 'never'
+  $env:GIT_TERMINAL_PROMPT = '0'
+  try {
+    $out = "protocol=https`nhost=github.com`n`n" | GitQuiet credential fill
+    $line = $out | Where-Object { $_ -like 'username=*' } | Select-Object -First 1
+    if ($line) { return $line.Substring(9) }
+    return $null
+  } finally { $env:GCM_INTERACTIVE = 'auto'; Remove-Item Env:GIT_TERMINAL_PROMPT -ErrorAction SilentlyContinue }
 }
 
-function SaveCredential($login, $token, $extra) {
+function ForgetLogin($dir) {
   $ErrorActionPreference = 'Continue'
-  $cred = "protocol=https`nhost=github.com`nusername=$login`n"
-  $cred + "`n" | & git @extra credential reject 2>$null
-  $cred + "password=$token`n`n" | & git @extra credential approve
-  if ($LASTEXITCODE -ne 0) { throw "Le jeton n'a pas pu être enregistré pour Git." }
+  $user = GitQuiet -C $dir config --get credential.https://github.com.username
+  $cred = "protocol=https`nhost=github.com`n"
+  if ($user) { $cred += "username=$user`n" }
+  $cred + "`n" | & git -C $dir credential reject 2>$null
+  GitQuiet -C $dir config --unset credential.https://github.com.username | Out-Null
+}
+
+function SignInNotice {
+  Info 'Une page GitHub va s''ouvrir dans le navigateur : se connecter si besoin, puis cliquer sur « Authorize ».'
+  Info 'L''installation continue ensuite toute seule.'
 }
 
 function NewShortcut($path, $target, $arguments, $icon) {
@@ -108,29 +104,25 @@ try {
 
   $isInstalled = Test-Path (Join-Path $InstallDir '.git')
 
-  # Sans gestionnaire d'identifiants configuré pour Git, le jeton est gardé dans un fichier du profil utilisateur.
-  $helper = GitQuiet config --get credential.helper
+  # La connexion à GitHub passe par Git Credential Manager.
+  GitQuiet credential-manager --version | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'Git Credential Manager est introuvable : réinstaller Git pour Windows (options par défaut), puis relancer l''installeur.' }
+  $helper = GitQuiet config --get-all credential.helper
   $extra = @()
-  if (-not $helper) { $extra = @('-c', 'credential.helper=store') }
+  if (-not ($helper -match 'manager')) { $extra = @('-c', 'credential.helper=manager') }
 
-  Step 'Accès à GitHub'
-  $login = $null
-  if ($isInstalled -and (TestAccess $InstallDir)) {
-    Info 'Lantern a déjà accès au dépôt sur GitHub.'
-    if (Ask 'Remplacer le jeton GitHub ?' $false) { $access = ReadToken; $login = $access.Login; SaveCredential $access.Login $access.Token $extra }
-  } else {
-    Info 'Le dépôt est privé : Lantern a besoin d''un jeton GitHub (voir le README, section « Créer le jeton GitHub »).'
-    $access = ReadToken
-    $login = $access.Login
-    SaveCredential $access.Login $access.Token $extra
-  }
-
-  Step 'Récupération de Lantern'
+  Step 'Connexion à GitHub et récupération de Lantern'
   if ($isInstalled) {
-    if ($login) { RunGit -C $InstallDir config credential.https://github.com.username $login }
-    if ($extra.Count) { RunGit -C $InstallDir config credential.helper store }
+    if (-not ((GitQuiet -C $InstallDir config --get-all credential.helper) -match 'manager')) { RunGit -C $InstallDir config --add credential.helper manager }
+    if (TestAccess $InstallDir) {
+      $who = StoredLogin
+      Info "Déjà connecté à GitHub$(if ($who) { " ($who)" })."
+      if (Ask 'Se connecter avec un autre compte GitHub ?' $false) { ForgetLogin $InstallDir; SignInNotice }
+    } else {
+      SignInNotice
+    }
     & git -C $InstallDir fetch --quiet origin $Branch
-    if ($LASTEXITCODE -ne 0) { throw 'Impossible de récupérer Lantern sur GitHub (connexion ou jeton).' }
+    if ($LASTEXITCODE -ne 0) { throw 'Impossible de récupérer Lantern sur GitHub (connexion refusée, ou compte sans accès au dépôt).' }
     GitQuiet -C $InstallDir merge --ff-only --quiet "origin/$Branch" | Out-Null
     if ($LASTEXITCODE -ne 0) { Warn 'Mise à jour impossible pour l''instant (modifications locales en conflit) : la version installée est conservée.' }
     else { Info 'Installation existante mise à jour.' }
@@ -139,12 +131,15 @@ try {
       throw "Le dossier $InstallDir existe déjà et n'est pas une installation de Lantern. Le renommer ou le supprimer, puis relancer l'installeur."
     }
     New-Item -ItemType Directory -Force -Path (Split-Path $InstallDir) | Out-Null
-    $cloneArgs = $extra + @('-c', "credential.https://github.com.username=$login", 'clone', '--branch', $Branch, "https://github.com/$Repo.git", $InstallDir)
-    RunGit @cloneArgs
-    RunGit -C $InstallDir config credential.https://github.com.username $login
-    if ($extra.Count) { RunGit -C $InstallDir config credential.helper store }
+    SignInNotice
+    $cloneArgs = $extra + @('clone', '--branch', $Branch, "https://github.com/$Repo.git", $InstallDir)
+    & git @cloneArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Impossible de récupérer Lantern sur GitHub (connexion refusée, ou compte sans accès au dépôt).' }
+    if ($extra.Count) { RunGit -C $InstallDir config --add credential.helper manager }
     Info 'Lantern est copié.'
   }
+  $login = StoredLogin
+  if ($login) { RunGit -C $InstallDir config credential.https://github.com.username $login; Info "Compte GitHub : $login." }
 
   # Ancienne copie de Lantern (celle d'où l'installeur est lancé) : récupère les images et l'identité Git.
   $source = Split-Path $PSScriptRoot

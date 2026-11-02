@@ -1,7 +1,7 @@
 ﻿; Installeur Windows de Lantern (Inno Setup 6) : produit Lantern-Setup-<version>.exe.
 ; Construit par .github/workflows/release.yml :  ISCC.exe /DAppVersion=0.0.1 installer\lantern.iss
 ;
-; L'installeur ne contient que install.ps1 : ce script installe Git et Node.js si besoin, demande le jeton GitHub,
+; L'installeur ne contient que install.ps1 : ce script installe Git et Node.js si besoin, connecte GitHub par le navigateur,
 ; télécharge Lantern depuis le dépôt privé et prépare l'application. Les mises à jour se font ensuite au lancement.
 
 #ifndef AppVersion
@@ -60,7 +60,7 @@ Type: filesandordirs; Name: "{app}"
 var
   InstallFailed: Boolean;
 
-// Le script d'installation s'ouvre dans une fenêtre de commande : il pose ses questions (jeton GitHub) et affiche sa progression.
+// Le script d'installation s'ouvre dans une fenêtre de commande : il affiche sa progression, et la connexion à GitHub s'ouvre dans le navigateur.
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Params: String;

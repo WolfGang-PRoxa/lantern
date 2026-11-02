@@ -96,4 +96,12 @@ export type UpdateResult = {
   reloadNeeded: boolean;
 };
 
-export type GithubAccess = { ok: boolean; reason?: string; message: string; remote?: string; login?: string };
+export type GithubAccess = {
+  ok: boolean;
+  connected?: boolean;
+  canSignIn?: boolean;
+  reason?: string;
+  message: string;
+  remote?: string;
+  login?: string | null;
+};
