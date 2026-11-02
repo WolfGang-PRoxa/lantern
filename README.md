@@ -1,36 +1,36 @@
 # Lantern
 
-Lantern transforme un roman en pré-production de film : on lit le texte, on le découpe en scènes et en plans, on construit la bible des personnages, puis on trie les images générées pour chaque plan. Plus tard, les plans s'exporteront vers un modèle vidéo.
+Lantern transforme un roman en pré-production de film : lecture du texte, découpage en scènes et en plans, bible des personnages, puis tri des images générées pour chaque plan. À terme, les plans pourront être exportés vers un modèle de génération vidéo.
 
-Le premier livre travaillé est *Livre*, le roman de Romain.
+Le premier livre travaillé est *Livre*.
 
-## Lancer Lantern sur ton PC (Windows)
+## Lancement (Windows)
 
-Une seule fois : installer [Node.js](https://nodejs.org) (version LTS).
+Prérequis : [Node.js](https://nodejs.org), version LTS.
 
-Ensuite, deux façons de lancer :
+Deux modes de lancement :
 
-- **Dans ton navigateur** : double-clic sur `Lantern.bat`. Lantern s'ouvre sur http://localhost:4317. Laisse la fenêtre noire ouverte tant que tu travailles.
-- **Comme une application** : double-clic sur `Lantern (application).bat`. Lantern s'ouvre dans sa propre fenêtre.
+- **Navigateur** : double-clic sur `Lantern.bat`. Lantern s'ouvre sur http://localhost:4317. La fenêtre de commande doit rester ouverte pendant l'utilisation.
+- **Application** : double-clic sur `Lantern (application).bat`. Lantern s'ouvre dans sa propre fenêtre.
 
-Le premier lancement installe ce qu'il faut (une à deux minutes).
+Le premier lancement installe les dépendances (une à deux minutes).
 
-En ligne de commande, ou sur Mac et Linux : `npm install` une fois, puis `npm start` (navigateur) ou `npm run desktop` (application).
+En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm start` (navigateur) ou `npm run desktop` (application).
 
-## Ce que fait la version actuelle (0.1)
+## Fonctionnalités (version 0.1)
 
-| Vue | Ce que tu peux faire |
+| Vue | Fonctionnalités |
 | --- | --- |
-| Lecture | Lire le roman chapitre par chapitre, voir les scènes et les plans à côté du texte, **modifier le texte** et l'enregistrer |
-| Storyboard | Voir tous les plans, copier leur prompt complet, déposer les images générées, les marquer favorite, gardée ou rejetée, noter la réalisation |
-| Bible | Lire les fiches personnages, créatures et le style visuel, copier les prompts des planches de référence |
+| Lecture | Lecture du roman chapitre par chapitre, scènes et plans affichés à côté du texte, modification et enregistrement du texte |
+| Storyboard | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation |
+| Bible | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence |
 
-La génération d'images directement depuis Lantern viendra quand le service en ligne sera choisi. En attendant : copie le prompt, génère l'image dans ton service, puis glisse-la sur le plan.
+La génération d'images depuis Lantern n'est pas encore disponible. En attendant, le prompt d'un plan se copie, l'image se génère dans un service externe, puis se dépose sur le plan.
 
-## Règles du projet
+## Règles
 
-- **Le texte du roman n'est modifié que par son auteur**, dans la vue Lecture. Lantern ne réécrit jamais le roman de lui-même.
-- Les images déposées restent sur ton PC (`books/<livre>/images/`) et ne sont pas envoyées sur GitHub.
+- **Le texte du roman n'est modifié que par son auteur**, depuis la vue Lecture. Lantern ne réécrit jamais le roman de lui-même.
+- Les images déposées restent en local (`books/<livre>/images/`) et ne sont pas versionnées.
 
 ## Organisation du dépôt
 
@@ -42,7 +42,7 @@ La génération d'images directement depuis Lantern viendra quand le service en 
 | `src/desktop/` | La version application de bureau (Electron) |
 | `docs/` | Notes de conception |
 
-Pour ajouter un livre : créer `books/<nom>/` avec un `book.json` (titre, fichier texte) et le texte.
+Ajout d'un livre : créer `books/<nom>/` avec un fichier `book.json` (titre, fichier texte) et le texte.
 
 ## Documents
 
