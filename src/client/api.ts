@@ -1,4 +1,4 @@
-import type { BibleEntry, Book, BookSummary, GitPushResult, GitStatus, LicenseOption, Storyboard } from './types';
+import type { BibleEntry, Book, BookSummary, GithubAccess, GitPushResult, GitStatus, LicenseOption, Settings, Storyboard, UpdateResult } from './types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -34,6 +34,12 @@ export const api = {
   gitStatus: () => request<GitStatus>('/api/git/status'),
   gitIdentity: (identity: { name: string; email: string }) => request<{ name: string; email: string }>('/api/git/identity', json('PUT', identity)),
   gitPush: (message: string, paths: string[]) => request<GitPushResult>('/api/git/push', json('POST', { message, paths })),
+  settings: () => request<Settings>('/api/settings'),
+  saveSettings: (patch: { autoUpdate?: boolean; autostart?: boolean }) => request<Settings>('/api/settings', json('PUT', patch)),
+  update: () => request<UpdateResult>('/api/update', json('POST', {})),
+  restart: () => request<{ restarting: boolean }>('/api/restart', json('POST', {})),
+  github: () => request<GithubAccess>('/api/github'),
+  saveGithubToken: (token: string) => request<GithubAccess>('/api/github/token', json('PUT', { token })),
 };
 
 export const mediaUrl = (slug: string, file: string) => `/media/${slug}/${file}`;

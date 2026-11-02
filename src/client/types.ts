@@ -75,3 +75,25 @@ export type GitPushResult = {
   reloadNeeded: boolean;
   branch: string;
 };
+
+export type UpdateStatus = 'updated' | 'up-to-date' | 'offline' | 'auth' | 'skipped' | 'error';
+
+export type Settings = {
+  autoUpdate: boolean;
+  lastCheck: { at: string; status: UpdateStatus; message: string } | null;
+  lastUpdate: { at: string; commits: { hash: string; subject: string }[] } | null;
+  autostart: { available: boolean; enabled: boolean; reason?: string };
+  version: { app: string; commit: string | null; date: string | null; branch: string | null };
+  mode: 'desktop' | 'browser';
+  canRestart: boolean;
+};
+
+export type UpdateResult = {
+  status: UpdateStatus;
+  message: string;
+  commits: { hash: string; subject: string }[];
+  restartNeeded: boolean;
+  reloadNeeded: boolean;
+};
+
+export type GithubAccess = { ok: boolean; reason?: string; message: string; remote?: string; login?: string };

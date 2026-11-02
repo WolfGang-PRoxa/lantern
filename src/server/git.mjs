@@ -43,9 +43,9 @@ function git(args, { timeout = MINUTE } = {}) {
 
 const tryGit = (args, opts) => git(args, opts).then((out) => out.trim(), () => '');
 
-// Une seule opération Git à la fois.
+// Une seule opération Git à la fois (partagé avec les mises à jour de Lantern).
 let queue = Promise.resolve();
-function exclusive(fn) {
+export function exclusive(fn) {
   const run = queue.then(fn, fn);
   queue = run.catch(() => {});
   return run;

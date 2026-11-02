@@ -1,0 +1,32 @@
+# Publication d'une version : pousser un tag « vX.Y.Z » crée la release GitHub
+# avec l'installeur Windows en pièce jointe (Lantern-installeur-X.Y.Z.zip).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Archive de l'installeur
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p out/Lantern-installeur
+          cp installer/* out/Lantern-installeur/
+          (cd out && zip -r "Lantern-installeur-${version}.zip" Lantern-installeur)
+
+      - name: Release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          notes="docs/releases/${version}.md"
+          if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
+          gh release create "$GITHUB_REF_NAME" "out/Lantern-installeur-${version}.zip" --title "Lantern ${version}" "$@"

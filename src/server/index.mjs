@@ -15,12 +15,17 @@ import {
   imagesDir,
 } from './library.mjs';
 import { gitStatus, setIdentity, commitAndPush } from './git.mjs';
+import { readSettings, writeSettingsPatch, recordUpdate, getAutostart, setAutostart, githubAccess, saveGithubToken } from './settings.mjs';
+import { updateLantern, currentVersion } from './update.mjs';
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((data) => res.json(data)).catch(next);
 
-export function createApp() {
+// hooks.mode : 'desktop' (fenêtre Electron) ou 'browser'.
+// hooks.restart() : relance Lantern pour charger le nouveau code ; hooks.onUpdated(result) : informe le lanceur.
+export function createApp(hooks = {}) {
   const app = express();
   app.use(express.json({ limit: '20mb' }));
+  const mode = hooks.mode || 'browser';
 
   app.get('/api/books', wrap(() => listBooks()));
 
@@ -29,6 +34,55 @@ export function createApp() {
   app.get('/api/git/status', wrap(() => gitStatus()));
   app.put('/api/git/identity', jsonOnly, wrap((req) => setIdentity(req.body)));
   app.post('/api/git/push', jsonOnly, wrap((req) => commitAndPush(req.body)));
+
+  // Paramètres de ce PC : mises à jour, démarrage avec Windows, accès à GitHub.
+  const settingsView = async () => {
+    const [settings, autostart, version] = await Promise.all([readSettings(), getAutostart(), currentVersion()]);
+    return {
+      autoUpdate: settings.autoUpdate,
+      lastCheck: settings.lastCheck || null,
+      lastUpdate: settings.lastUpdate || null,
+      autostart,
+      version,
+      mode,
+      canRestart: typeof hooks.restart === 'function',
+    };
+  };
+  app.get('/api/settings', wrap(settingsView));
+  app.put(
+    '/api/settings',
+    jsonOnly,
+    wrap(async (req) => {
+      const { autoUpdate, autostart } = req.body || {};
+      if (typeof autoUpdate === 'boolean') {
+        await writeSettingsPatch({ autoUpdate });
+      }
+      if (typeof autostart === 'boolean') await setAutostart(autostart);
+      return settingsView();
+    }),
+  );
+  app.post(
+    '/api/update',
+    jsonOnly,
+    wrap(async () => {
+      const result = await updateLantern();
+      await recordUpdate(result);
+      hooks.onUpdated?.(result);
+      return { ...result, restartNeeded: result.status === 'updated' && (result.needs.server || result.needs.desktop || result.depsPending), reloadNeeded: result.status === 'updated' };
+    }),
+  );
+  app.post(
+    '/api/restart',
+    jsonOnly,
+    wrap(async () => {
+      if (typeof hooks.restart !== 'function') throw Object.assign(new Error('Relance automatique indisponible : fermer Lantern puis le relancer.'), { status: 409 });
+      setTimeout(() => hooks.restart(), 300);
+      return { restarting: true };
+    }),
+  );
+  app.get('/api/github', wrap(() => githubAccess()));
+  app.put('/api/github/token', jsonOnly, wrap((req) => saveGithubToken(req.body?.token)));
+
   app.get('/api/licenses', wrap(() => listLicenses()));
   app.put('/api/books/:slug/license', wrap((req) => saveLicense(req.params.slug, req.body || {})));
   app.get('/api/books/:slug', wrap((req) => getBook(req.params.slug)));
@@ -79,9 +133,9 @@ export function createApp() {
 }
 
 // Démarre le serveur sur 127.0.0.1 (accessible seulement depuis ton PC). Renvoie le port utilisé.
-export function startServer(port = 4317) {
+export function startServer(port = 4317, hooks = {}) {
   return new Promise((resolve, reject) => {
-    const server = createApp().listen(port, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+    const server = createApp(hooks).listen(port, '127.0.0.1', () => resolve({ server, port: server.address().port }));
     server.on('error', reject);
   });
 }

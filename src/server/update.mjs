@@ -1,0 +1,261 @@
+// Mise à jour de Lantern depuis GitHub : récupère les nouveautés de la branche courante,
+// réinstalle les dépendances si elles ont changé, puis reconstruit l'interface.
+// Les données des livres modifiées sur le PC (texte, bible, storyboard…) sont conservées.
+import { execFile, exec } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { ROOT } from './library.mjs';
+import { exclusive } from './git.mjs';
+
+const MINUTE = 60_000;
+
+// Fichiers dont le changement demande une action après la mise à jour.
+const DEPS = /^package(-lock)?\.json$/;
+const CLIENT = /^(src\/client\/|index\.html$|vite\.config|tsconfig|package(-lock)?\.json$)/;
+const SERVER = /^(src\/server\/|package(-lock)?\.json$)/;
+const DESKTOP = /^(src\/desktop\/|package(-lock)?\.json$)/;
+
+function run(file, args, { cwd, timeout = MINUTE, env = {}, input } = {}) {
+  return new Promise((resolve, reject) => {
+    const child = execFile(
+      file,
+      args,
+      { cwd, timeout, windowsHide: true, maxBuffer: 20 * 1024 * 1024, env: { ...process.env, ...env } },
+      (error, stdout, stderr) => {
+        if (error) return reject(Object.assign(error, { stdout, stderr }));
+        resolve(stdout);
+      },
+    );
+    if (input) child.stdin?.write(input);
+    child.stdin?.end();
+  });
+}
+
+// Git sans aucune question interactive : sans accès, la commande échoue au lieu d'attendre une réponse.
+export const GIT_ENV = { GIT_PAGER: 'cat', GIT_EDITOR: 'true', GIT_MERGE_AUTOEDIT: 'no', GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', LC_ALL: 'C' };
+
+export function gitIn(root, args, opts = {}) {
+  return run('git', args, { cwd: root, ...opts, env: { ...GIT_ENV, ...(opts.env || {}) } });
+}
+
+const lines = (out) => out.split('\n').map((l) => l.trim()).filter(Boolean);
+
+export function explainNetworkError(err) {
+  const text = `${err.stderr || ''}\n${err.message || ''}`;
+  if (err.killed || err.signal === 'SIGTERM') return { reason: 'offline', message: 'GitHub ne répond pas (connexion Internet ?).' };
+  if (/Could not resolve host|CONNECT tunnel failed|Failed to connect|Connection timed out|Connection refused|unable to access/i.test(text) && !/returned error: 40[13]/.test(text))
+    return { reason: 'offline', message: 'Impossible de joindre GitHub : pas de connexion Internet ?' };
+  if (/could not read Username|Authentication failed|terminal prompts disabled|returned error: 40[13]|Repository not found|Permission denied|denied to|Cannot prompt/i.test(text))
+    return { reason: 'auth', message: "GitHub refuse l'accès au dépôt : le jeton GitHub manque, a expiré ou n'a pas accès au dépôt. Colle un nouveau jeton dans Paramètres." };
+  const last = lines(err.stderr || err.message || '').pop();
+  return { reason: 'error', message: last || 'Erreur Git inconnue.' };
+}
+
+// Exécutable Node pour lancer Vite : dans l'application de bureau, Electron sait aussi se comporter comme Node.
+function nodeCommand() {
+  return process.versions.electron ? { file: process.execPath, env: { ELECTRON_RUN_AS_NODE: '1' } } : { file: process.execPath, env: {} };
+}
+
+export async function buildClient(root = ROOT, log = () => {}) {
+  log("Construction de l'interface…");
+  const { file, env } = nodeCommand();
+  await run(file, [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--logLevel', 'error'], { cwd: root, env, timeout: 5 * MINUTE });
+}
+
+export function installDependencies(root = ROOT, log = () => {}) {
+  log('Installation des composants (une à deux minutes)…');
+  return new Promise((resolve, reject) => {
+    exec('npm install --no-audit --no-fund', { cwd: root, timeout: 10 * MINUTE, windowsHide: true, maxBuffer: 20 * 1024 * 1024 }, (error, stdout, stderr) =>
+      error ? reject(Object.assign(error, { stdout, stderr })) : resolve(stdout),
+    );
+  });
+}
+
+// Electron ne peut pas remplacer ses propres fichiers pendant qu'il tourne : si sa version change,
+// l'installation des composants se fait après la fermeture de la fenêtre.
+export function electronOutdated(root = ROOT) {
+  try {
+    const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf-8'));
+    const wanted = lock.packages?.['node_modules/electron']?.version;
+    const installed = createRequire(path.join(root, 'package.json'))('electron/package.json').version;
+    return Boolean(wanted && installed !== wanted);
+  } catch {
+    return true;
+  }
+}
+
+function inProgress(root) {
+  const gitDir = path.join(root, '.git');
+  return ['rebase-merge', 'rebase-apply', 'MERGE_HEAD', 'CHERRY_PICK_HEAD'].some((f) => fs.existsSync(path.join(gitDir, f)));
+}
+
+// Version installée : commit courant et sa date.
+export async function currentVersion(root = ROOT) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf-8'));
+  let commit = null;
+  let date = null;
+  let branch = null;
+  try {
+    [commit, date] = (await gitIn(root, ['log', '-1', '--format=%h%x09%cI'])).trim().split('\t');
+    branch = (await gitIn(root, ['symbolic-ref', '--quiet', '--short', 'HEAD'])).trim() || null;
+  } catch {
+    // Pas un dépôt Git (copie téléchargée en ZIP) : seule la version du paquet est connue.
+  }
+  return { app: pkg.version, commit, date, branch };
+}
+
+const DEPS_STAMP = ['node_modules', '.lantern-deps'];
+const BUILD_STAMP = ['dist', '.lantern-build'];
+
+const readStamp = (root, parts) => {
+  try {
+    return fs.readFileSync(path.join(root, ...parts), 'utf-8').trim() || null;
+  } catch {
+    return null;
+  }
+};
+const writeStamp = (root, parts, commit) => {
+  if (!commit) return;
+  try {
+    fs.writeFileSync(path.join(root, ...parts), commit + '\n');
+  } catch {
+    // Sans marque, la prochaine vérification refera simplement le travail.
+  }
+};
+
+const head = (root) => gitIn(root, ['rev-parse', 'HEAD']).then((o) => o.trim(), () => null);
+
+// Le code a-t-il changé (selon `pattern`) depuis le commit marqué ? Sans marque : on suppose que non.
+async function changedSince(root, stamp, current, pattern) {
+  if (!stamp || !current || stamp === current) return false;
+  try {
+    return lines(await gitIn(root, ['diff', '--name-only', stamp, current])).some((f) => pattern.test(f));
+  } catch {
+    return true; // Commit inconnu : mieux vaut refaire.
+  }
+}
+
+/**
+ * Remet l'installation en ordre après un changement du code (mise à jour, git pull, commit et push) :
+ * réinstalle les composants si package.json a changé, reconstruit l'interface si son code a changé.
+ * Les marques dans node_modules/ et dist/ retiennent le commit pour lequel chaque étape a été faite.
+ */
+export async function prepare({ root = ROOT, log = () => {}, canInstallDeps = true, changed = [] } = {}) {
+  const current = await head(root);
+  const deps =
+    !fs.existsSync(path.join(root, 'node_modules', 'vite')) ||
+    changed.some((f) => DEPS.test(f)) ||
+    (await changedSince(root, readStamp(root, DEPS_STAMP), current, DEPS));
+  const build =
+    !fs.existsSync(path.join(root, 'dist', 'index.html')) ||
+    deps ||
+    changed.some((f) => CLIENT.test(f)) ||
+    (await changedSince(root, readStamp(root, BUILD_STAMP), current, CLIENT));
+  const done = { deps, build, depsPending: false, error: null };
+  if (deps) {
+    if (!canInstallDeps) return { ...done, depsPending: true };
+    try {
+      await installDependencies(root, log);
+      writeStamp(root, DEPS_STAMP, current);
+    } catch (err) {
+      return { ...done, error: `Les composants de Lantern n'ont pas pu être installés : ${lines(err.stderr || err.message || '').pop() || 'erreur npm'}` };
+    }
+  }
+  if (build) {
+    try {
+      await buildClient(root, log);
+      writeStamp(root, BUILD_STAMP, current);
+    } catch (err) {
+      return { ...done, error: `L'interface n'a pas pu être reconstruite : ${lines(err.stderr || err.message || '').pop() || 'erreur Vite'}` };
+    }
+  }
+  return done;
+}
+
+/**
+ * Cherche et applique une mise à jour, puis remet l'installation en ordre (voir prepare).
+ * Renvoie { status, message, commits, files, needs: { server, desktop }, depsPending }.
+ * status : 'updated' | 'up-to-date' | 'offline' | 'auth' | 'skipped' | 'error'.
+ * Ne lève pas d'erreur : un échec est décrit dans le résultat, et Lantern démarre quand même.
+ */
+export function updateLantern({ root = ROOT, log = () => {}, fetchTimeout = MINUTE, canInstallDeps = !process.versions.electron || !electronOutdated(root) } = {}) {
+  return exclusive(async () => {
+    const result = { status: 'up-to-date', message: 'Lantern est à jour.', commits: [], files: [], needs: { server: false, desktop: false }, depsPending: false };
+    await fetchAndMerge(root, log, fetchTimeout, result);
+    result.needs = { server: result.files.some((f) => SERVER.test(f)), desktop: result.files.some((f) => DESKTOP.test(f)) };
+
+    const prepared = await prepare({ root, log, canInstallDeps, changed: result.files });
+    result.depsPending = prepared.depsPending;
+    if (prepared.error) Object.assign(result, { status: 'error', message: prepared.error });
+    return result;
+  });
+}
+
+async function fetchAndMerge(root, log, fetchTimeout, result) {
+  const skip = (status, message) => Object.assign(result, { status, message });
+
+  try {
+    await gitIn(root, ['--version']);
+  } catch {
+    return skip('skipped', "Git n'est pas installé : mises à jour impossibles.");
+  }
+  if ((await gitIn(root, ['rev-parse', '--show-toplevel']).catch(() => '')).trim() === '')
+    return skip('skipped', "Ce dossier n'est pas une installation Git de Lantern : mises à jour impossibles.");
+  const branch = (await gitIn(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']).catch(() => '')).trim();
+  if (!branch) return skip('skipped', "Le dépôt n'est sur aucune branche : mise à jour ignorée.");
+  if (!(await gitIn(root, ['remote', 'get-url', 'origin']).catch(() => '')).trim()) return skip('skipped', "Le dépôt n'a pas de dépôt distant « origin ».");
+  if (inProgress(root)) return skip('skipped', 'Une opération Git est en cours dans le dossier de Lantern : mise à jour ignorée.');
+
+  log('Recherche de mises à jour…');
+  try {
+    await gitIn(root, ['fetch', '--quiet', 'origin', branch], { timeout: fetchTimeout });
+  } catch (err) {
+    const { reason, message } = explainNetworkError(err);
+    return skip(reason, message);
+  }
+
+  const remote = `origin/${branch}`;
+  const incoming = Number((await gitIn(root, ['rev-list', '--count', `HEAD..${remote}`])).trim()) || 0;
+  if (!incoming) return result;
+
+  const files = lines(await gitIn(root, ['diff', '--name-only', `HEAD...${remote}`]));
+  const commits = lines(await gitIn(root, ['log', '--format=%h%x09%s', '-n', '30', `HEAD..${remote}`])).map((l) => {
+    const [hash, ...subject] = l.split('\t');
+    return { hash, subject: subject.join('\t') };
+  });
+
+  // Modifications faites sur ce PC : pas encore enregistrées (status), ou enregistrées mais pas envoyées.
+  const dirty = (await gitIn(root, ['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all']))
+    .split('\0')
+    .filter(Boolean)
+    .map((e) => e.slice(3));
+  const ahead = Number((await gitIn(root, ['rev-list', '--count', `${remote}..HEAD`])).trim()) || 0;
+  const committed = ahead ? lines(await gitIn(root, ['diff', '--name-only', `${remote}...HEAD`])) : [];
+  const touched = new Set([...dirty, ...committed]);
+  const overlap = files.filter((f) => touched.has(f));
+  if (overlap.length) {
+    const list = overlap.slice(0, 3).join(', ') + (overlap.length > 3 ? '…' : '');
+    return skip(
+      'skipped',
+      `Mise à jour en attente : elle modifie des fichiers aussi modifiés sur ce PC (${list}). Envoie d'abord ces modifications avec « Commit et push », puis relance la mise à jour.`,
+    );
+  }
+
+  log(`Mise à jour de Lantern (${incoming} nouveauté${incoming > 1 ? 's' : ''})…`);
+  try {
+    if (ahead) await gitIn(root, ['rebase', '--autostash', '--quiet', remote]);
+    else await gitIn(root, ['merge', '--ff-only', '--quiet', remote]);
+  } catch (err) {
+    if (ahead) await gitIn(root, ['rebase', '--abort']).catch(() => {});
+    const last = lines(err.stderr || err.message || '').slice(-2).join(' ');
+    return skip('error', `La mise à jour n'a pas pu être appliquée : ${last}`);
+  }
+  Object.assign(result, {
+    status: 'updated',
+    message: `Lantern a été mis à jour (${incoming} nouveauté${incoming > 1 ? 's' : ''}).`,
+    files,
+    commits,
+  });
+  return result;
+}

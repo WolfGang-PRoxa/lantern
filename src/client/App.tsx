@@ -6,8 +6,9 @@ import StoryboardView from './views/StoryboardView';
 import BibleView from './views/BibleView';
 import LicenseDialog from './views/LicenseDialog';
 import GitDialog from './views/GitDialog';
+import SettingsView from './views/SettingsView';
 
-type View = 'lecture' | 'storyboard' | 'bible';
+type View = 'lecture' | 'storyboard' | 'bible' | 'parametres';
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'lecture', label: 'Lecture' },
@@ -142,6 +143,14 @@ export default function App() {
             Commit et push{(changes || unpushed) > 0 && <span className="git-count">{changes || unpushed}</span>}
           </button>
         )}
+        <button
+          className={view === 'parametres' ? 'settings-button active' : 'settings-button'}
+          onClick={() => setView('parametres')}
+          title="Paramètres"
+          aria-label="Paramètres"
+        >
+          ⚙
+        </button>
       </header>
 
       {error && (
@@ -167,7 +176,9 @@ export default function App() {
           }} onError={setError} />
       )}
 
-      {!book || !board ? (
+      {view === 'parametres' ? (
+        <SettingsView onError={setError} />
+      ) : !book || !board ? (
         <div className="loading">Chargement…</div>
       ) : view === 'lecture' ? (
         <Reader
