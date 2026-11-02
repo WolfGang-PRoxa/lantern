@@ -1,4 +1,4 @@
-import type { BibleEntry, Book, BookSummary, Storyboard } from './types';
+import type { BibleEntry, Book, BookSummary, LicenseOption, Storyboard } from './types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -16,6 +16,9 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const api = {
   books: () => request<BookSummary[]>('/api/books'),
   book: (slug: string) => request<Book>(`/api/books/${slug}`),
+  licenses: () => request<LicenseOption[]>('/api/licenses'),
+  saveLicense: (slug: string, license: { id: string; holder: string; year: string }) =>
+    request<Book>(`/api/books/${slug}/license`, json('PUT', license)),
   saveChapter: (slug: string, index: number, original: string, text: string) =>
     request<Book>(`/api/books/${slug}/chapters/${index}`, json('PUT', { original, text })),
   bible: (slug: string) => request<BibleEntry[]>(`/api/books/${slug}/bible`),

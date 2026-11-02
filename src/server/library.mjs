@@ -4,6 +4,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LICENSES, findLicense, licenseText } from './licenses.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(here, '../..');
@@ -39,7 +40,7 @@ export async function listBooks() {
     if (!entry.isDirectory() || !SAFE_ID.test(entry.name)) continue;
     try {
       const meta = await readJson(path.join(BOOKS_DIR, entry.name, 'book.json'));
-      books.push({ slug: entry.name, title: meta.title, author: meta.author });
+      books.push({ slug: entry.name, title: meta.title, author: meta.author, license: describeLicense(meta.license) });
     } catch {
       // Dossier sans book.json : ignoré.
     }
@@ -76,9 +77,38 @@ async function readText(slug) {
   return { meta, file, eol, endsWithEol, lines: body.split(eol) };
 }
 
+function describeLicense(license) {
+  const lic = license && findLicense(license.id);
+  return lic ? { ...license, name: lic.name, short: lic.short, url: lic.url, summary: lic.summary } : null;
+}
+
 export async function getBook(slug) {
   const { meta, lines } = await readText(slug);
-  return { slug, ...meta, lines, chapters: splitChapters(lines) };
+  let licenseFileText = '';
+  if (meta.license?.file) {
+    licenseFileText = await fs.readFile(path.join(bookDir(slug), path.basename(meta.license.file)), 'utf-8').catch(() => '');
+  }
+  return { slug, ...meta, license: describeLicense(meta.license), licenseText: licenseFileText, lines, chapters: splitChapters(lines) };
+}
+
+export const listLicenses = () => LICENSES;
+
+// Associe une licence à un livre : enregistrée dans book.json et rédigée dans LICENSE.md.
+export async function saveLicense(slug, { id, holder, year }) {
+  const dir = bookDir(slug);
+  const metaFile = path.join(dir, 'book.json');
+  const meta = await readJson(metaFile);
+  const y = String(year || new Date().getFullYear()).trim();
+  if (!/^\d{4}(-\d{4})?$/.test(y)) {
+    const err = new Error('Année invalide (ex. 2026 ou 2025-2026)');
+    err.status = 400;
+    throw err;
+  }
+  const text = licenseText({ id, holder, year: y }, meta.title);
+  await fs.writeFile(path.join(dir, 'LICENSE.md'), text, 'utf-8');
+  meta.license = { id, holder: holder.trim(), year: y, file: 'LICENSE.md' };
+  await writeJson(metaFile, meta);
+  return getBook(slug);
 }
 
 // Remplace le corps d'un chapitre par le texte saisi par l'auteur.

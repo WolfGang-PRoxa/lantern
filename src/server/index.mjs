@@ -5,6 +5,8 @@ import {
   ROOT,
   listBooks,
   getBook,
+  listLicenses,
+  saveLicense,
   saveChapter,
   getBible,
   getStoryboard,
@@ -20,6 +22,8 @@ export function createApp() {
   app.use(express.json({ limit: '20mb' }));
 
   app.get('/api/books', wrap(() => listBooks()));
+  app.get('/api/licenses', wrap(() => listLicenses()));
+  app.put('/api/books/:slug/license', wrap((req) => saveLicense(req.params.slug, req.body || {})));
   app.get('/api/books/:slug', wrap((req) => getBook(req.params.slug)));
   app.put('/api/books/:slug/chapters/:index', wrap((req) => saveChapter(req.params.slug, Number(req.params.index), req.body)));
   app.get('/api/books/:slug/bible', wrap((req) => getBible(req.params.slug)));

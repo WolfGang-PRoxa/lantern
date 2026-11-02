@@ -1,4 +1,8 @@
-export type BookSummary = { slug: string; title: string; author?: string };
+export type LicenseOption = { id: string; name: string; short: string; url: string; summary: string };
+
+export type BookLicense = LicenseOption & { holder: string; year: string; file: string };
+
+export type BookSummary = { slug: string; title: string; author?: string; license: BookLicense | null };
 
 export type Chapter = {
   index: number;
@@ -8,7 +12,7 @@ export type Chapter = {
   endLine: number;
 };
 
-export type Book = BookSummary & { lines: string[]; chapters: Chapter[] };
+export type Book = BookSummary & { licenseText: string; lines: string[]; chapters: Chapter[] };
 
 export type ImageStatus = 'a-trier' | 'gardee' | 'favorite' | 'rejetee';
 

@@ -29,6 +29,7 @@ La génération d'images depuis Lantern n'est pas encore disponible. En attendan
 
 ## Règles
 
+- **Chaque livre a sa licence**, choisie depuis le badge à côté du titre dans l'application. Elle est enregistrée dans `book.json` et rédigée dans le fichier `LICENSE.md` du livre. *Livre* est sous licence **tous droits réservés** ([books/livre/LICENSE.md](books/livre/LICENSE.md)).
 - **Le texte du roman n'est modifié que par son auteur**, depuis la vue Lecture. Lantern ne réécrit jamais le roman de lui-même.
 - Les images déposées restent en local (`books/<livre>/images/`) et ne sont pas versionnées.
 
@@ -36,13 +37,13 @@ La génération d'images depuis Lantern n'est pas encore disponible. En attendan
 
 | Dossier | Contenu |
 | --- | --- |
-| `books/livre/` | Le roman (`livre.txt`), sa bible (`bible/`) et son storyboard (`storyboard.json`) |
+| `books/livre/` | Le roman (`livre.txt`), sa licence (`LICENSE.md`), sa bible (`bible/`) et son storyboard (`storyboard.json`) |
 | `src/client/` | L'interface (React) |
 | `src/server/` | Le serveur local qui lit et écrit les fichiers des livres |
 | `src/desktop/` | La version application de bureau (Electron) |
 | `docs/` | Notes de conception |
 
-Ajout d'un livre : créer `books/<nom>/` avec un fichier `book.json` (titre, fichier texte) et le texte.
+Ajout d'un livre : créer `books/<nom>/` avec un fichier `book.json` (titre, fichier texte) et le texte, puis choisir sa licence dans l'application.
 
 ## Documents
 

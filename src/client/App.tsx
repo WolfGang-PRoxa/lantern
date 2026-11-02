@@ -4,6 +4,7 @@ import type { BibleEntry, Book, BookSummary, Storyboard } from './types';
 import Reader from './views/Reader';
 import StoryboardView from './views/StoryboardView';
 import BibleView from './views/BibleView';
+import LicenseDialog from './views/LicenseDialog';
 
 type View = 'lecture' | 'storyboard' | 'bible';
 
@@ -22,6 +23,7 @@ export default function App() {
   const [view, setView] = useState<View>(() => (localStorage.getItem('lantern.view') as View) || 'lecture');
   const [focusLine, setFocusLine] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [showLicense, setShowLicense] = useState(false);
 
   useEffect(() => {
     api.books().then((list) => {
@@ -77,6 +79,15 @@ export default function App() {
         ) : (
           <div className="book-title">{book?.title}</div>
         )}
+        {book && (
+          <button
+            className={book.license ? 'license-badge' : 'license-badge missing'}
+            onClick={() => setShowLicense(true)}
+            title={book.license ? `${book.license.name} · © ${book.license.year} ${book.license.holder}` : 'Aucune licence associée'}
+          >
+            {book.license ? book.license.short : 'Sans licence'}
+          </button>
+        )}
         <nav className="tabs">
           {VIEWS.map((v) => (
             <button key={v.id} className={view === v.id ? 'tab active' : 'tab'} onClick={() => setView(v.id)}>
@@ -90,6 +101,10 @@ export default function App() {
         <div className="error" role="alert">
           {error} <button onClick={() => setError('')}>Fermer</button>
         </div>
+      )}
+
+      {showLicense && book && (
+        <LicenseDialog book={book} onClose={() => setShowLicense(false)} onSaved={setBook} onError={setError} />
       )}
 
       {!book || !board ? (
