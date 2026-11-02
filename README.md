@@ -6,15 +6,15 @@ Le premier livre travaillé est *Livre*.
 
 ## Installation (Windows)
 
-L'installeur copie Lantern dans `%LOCALAPPDATA%\Programs\Lantern`, crée les raccourcis « Lantern » sur le Bureau et dans le menu Démarrer, et propose le lancement au démarrage de Windows.
+L'installeur copie Lantern dans `%LOCALAPPDATA%\Programs\Lantern`, crée les raccourcis « Lantern » sur le Bureau et dans le menu Démarrer, et propose le lancement au démarrage de Windows. Lantern apparaît ensuite dans les applications installées de Windows, d'où il se désinstalle.
 
 1. Créer un jeton GitHub (voir ci-dessous) : le dépôt est privé, le jeton permet de le télécharger puis de le mettre à jour.
-2. Télécharger `Lantern-installeur-<version>.zip` depuis la page [Releases](https://github.com/WolfGang-PRoxa/lantern/releases) du dépôt, puis l'extraire.
-3. Double-clic sur `Installer Lantern.bat`, puis suivre les questions. Git et Node.js sont installés automatiquement s'ils manquent (avec winget).
+2. Télécharger `Lantern-Setup-<version>.exe` depuis la page [Releases](https://github.com/WolfGang-PRoxa/lantern/releases) du dépôt, puis le lancer. L'exécutable n'est pas signé : si Windows affiche « Windows a protégé votre ordinateur », cliquer sur « Informations complémentaires », puis « Exécuter quand même ».
+3. Pendant l'installation, une fenêtre de commande s'ouvre : y coller le jeton (clic droit), puis Entrée. Git et Node.js sont installés automatiquement s'ils manquent (avec winget).
 
 Relancer l'installeur plus tard répare ou met à jour l'installation existante, sans toucher aux livres.
 
-Si l'installeur est lancé depuis une ancienne copie de Lantern (dossier `installer/` de cette copie), les images déposées sur les plans sont reprises, et les textes modifiés mais pas encore envoyés sur GitHub sont signalés.
+Sans l'exécutable, le dossier `installer/` du dépôt contient le même installeur en script : double-clic sur `Installer Lantern.bat`. Lancé depuis une ancienne copie de Lantern, ce script reprend aussi les images déposées sur les plans et signale les textes modifiés mais pas encore envoyés sur GitHub.
 
 ### Créer le jeton GitHub
 
@@ -44,7 +44,7 @@ Les réglages sont enregistrés dans `%APPDATA%\Lantern\settings.json`.
 
 ### Désinstallation
 
-Supprimer le dossier `%LOCALAPPDATA%\Programs\Lantern` (les images déposées s'y trouvent, dans `books/<livre>/images/`), les raccourcis « Lantern », et couper le démarrage avec Windows dans les paramètres avant la suppression.
+Depuis les applications installées de Windows (Paramètres › Applications), entrée « Lantern ». La désinstallation supprime le dossier `%LOCALAPPDATA%\Programs\Lantern`, y compris les images déposées sur les plans (`books/<livre>/images/`), ainsi que les raccourcis et le démarrage avec Windows.
 
 ## Lancement sans installation
 
@@ -95,7 +95,7 @@ Si les changements récupérés sur GitHub touchent les mêmes lignes que les mo
 | `src/client/` | L'interface (React) |
 | `src/server/` | Le serveur local : lecture et écriture des livres, commits et push, mises à jour, paramètres |
 | `src/desktop/` | La version application de bureau (Electron) et son icône |
-| `installer/` | L'installeur Windows (`Installer Lantern.bat` et `install.ps1`) |
+| `installer/` | L'installeur Windows : `install.ps1` (étapes), `lantern.iss` (exécutable Inno Setup), `Installer Lantern.bat` (lancement du script) |
 | `docs/releases/` | Notes de version |
 | `docs/` | Notes de conception |
 

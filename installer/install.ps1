@@ -4,6 +4,14 @@
 # Étapes : Git et Node.js (installés avec winget s'ils manquent), jeton GitHub, copie du dépôt dans
 # %LOCALAPPDATA%\Programs\Lantern, installation des composants, raccourcis Bureau et menu Démarrer,
 # démarrage avec Windows (au choix).
+#
+# -FromSetup : lancé par Lantern-Setup.exe, qui crée lui-même les raccourcis et propose l'ouverture de Lantern.
+# -Autostart on|off : démarrage avec Windows choisi d'avance (sinon la question est posée).
+
+param(
+  [switch]$FromSetup,
+  [ValidateSet('ask', 'on', 'off')][string]$Autostart = 'ask'
+)
 
 $ErrorActionPreference = 'Stop'
 $Repo = 'WolfGang-PRoxa/lantern'
@@ -172,19 +180,22 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'L''installation des composants a échoué (voir les messages ci-dessus).' }
   } finally { Pop-Location }
 
-  Step 'Raccourcis'
   $electron = Join-Path $InstallDir 'node_modules\electron\dist\electron.exe'
-  $icon = Join-Path $InstallDir 'src\desktop\lantern.ico'
-  $programs = [Environment]::GetFolderPath('Programs')
-  $desktop = [Environment]::GetFolderPath('Desktop')
-  NewShortcut (Join-Path $desktop 'Lantern.lnk') $electron "`"$InstallDir`"" $icon
-  NewShortcut (Join-Path $programs 'Lantern.lnk') $electron "`"$InstallDir`"" $icon
-  NewShortcut (Join-Path $programs 'Lantern (navigateur).lnk') (Join-Path $InstallDir 'Lantern.bat') '' $icon
-  Info 'Raccourcis « Lantern » créés sur le Bureau et dans le menu Démarrer.'
+  if (-not $FromSetup) {
+    Step 'Raccourcis'
+    $icon = Join-Path $InstallDir 'src\desktop\lantern.ico'
+    $programs = [Environment]::GetFolderPath('Programs')
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    NewShortcut (Join-Path $desktop 'Lantern.lnk') $electron "`"$InstallDir`"" $icon
+    NewShortcut (Join-Path $programs 'Lantern.lnk') $electron "`"$InstallDir`"" $icon
+    NewShortcut (Join-Path $programs 'Lantern (navigateur).lnk') (Join-Path $InstallDir 'Lantern.bat') '' $icon
+    Info 'Raccourcis « Lantern » créés sur le Bureau et dans le menu Démarrer.'
+  }
 
   Step 'Démarrage avec Windows'
   $current = (Get-ItemProperty -Path $RunKey -Name 'Lantern' -ErrorAction SilentlyContinue).Lantern
-  if (Ask 'Lancer Lantern automatiquement au démarrage de Windows ?' ([bool]$current)) {
+  $enable = if ($Autostart -eq 'ask') { Ask 'Lancer Lantern automatiquement au démarrage de Windows ?' ([bool]$current) } else { $Autostart -eq 'on' }
+  if ($enable) {
     Set-ItemProperty -Path $RunKey -Name 'Lantern' -Value "`"$electron`" `"$InstallDir`" --autostart"
     Info 'Activé (modifiable dans Lantern, Paramètres).'
   } elseif ($current) {
@@ -196,9 +207,11 @@ try {
 
   Write-Host ''
   Write-Host '  Lantern est installé.' -ForegroundColor Green
-  if (Ask 'Ouvrir Lantern maintenant ?' $true) { Start-Process -FilePath $electron -ArgumentList "`"$InstallDir`"", '--skip-update' -WorkingDirectory $InstallDir }
+  if ($FromSetup) { Start-Sleep -Seconds 2 }
+  elseif (Ask 'Ouvrir Lantern maintenant ?' $true) { Start-Process -FilePath $electron -ArgumentList "`"$InstallDir`"", '--skip-update' -WorkingDirectory $InstallDir }
 } catch {
   Write-Host ''
   Write-Host "  Erreur : $($_.Exception.Message)" -ForegroundColor Red
+  if ($FromSetup) { Read-Host '  Appuyer sur Entrée pour fermer cette fenêtre' | Out-Null }
   exit 1
 }
