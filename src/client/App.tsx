@@ -101,7 +101,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden>◉</span> Lantern
+          <img className="brand-mark" src="/favicon.png" alt="" aria-hidden /> Lantern
         </div>
         {books.length > 1 ? (
           <select value={slug} onChange={(e) => setSlug(e.target.value)}>

@@ -32,8 +32,8 @@ h1, h2 { margin: 0; }
 
 /* Barre du haut */
 .topbar { display: flex; align-items: center; gap: 20px; padding: 0 16px; height: 52px; border-bottom: 1px solid var(--line); background: var(--panel); flex: none; }
-.brand { font-weight: 700; letter-spacing: 0.04em; font-size: 16px; }
-.brand-mark { color: var(--accent); }
+.brand { font-weight: 700; letter-spacing: 0.04em; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.brand-mark { width: 24px; height: 24px; display: block; }
 .book-title { color: var(--muted); font-family: var(--serif); font-style: italic; }
 .topbar select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
 .tabs { margin-left: auto; display: flex; gap: 4px; }

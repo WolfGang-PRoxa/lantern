@@ -12,7 +12,7 @@ const MINUTE = 60_000;
 
 // Fichiers dont le changement demande une action après la mise à jour.
 const DEPS = /^package(-lock)?\.json$/;
-const CLIENT = /^(src\/client\/|index\.html$|vite\.config|tsconfig|package(-lock)?\.json$)/;
+const CLIENT = /^(src\/client\/|public\/|index\.html$|vite\.config|tsconfig|package(-lock)?\.json$)/;
 const SERVER = /^(src\/server\/|package(-lock)?\.json$)/;
 const DESKTOP = /^(src\/desktop\/|package(-lock)?\.json$)/;
 

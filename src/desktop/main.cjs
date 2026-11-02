@@ -3,6 +3,7 @@
 const { app, BrowserWindow, shell, dialog } = require('electron');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -47,12 +48,18 @@ function restart() {
 const SPLASH = `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;height:100%;background:#0b1116;color:#dce6ec;font:14px system-ui,'Segoe UI',sans-serif;-webkit-app-region:drag}
 body{display:flex;flex-direction:column;justify-content:center;padding:0 28px;gap:8px}
-b{font-size:18px;letter-spacing:.04em}b span{color:#e8a948}#s{color:#8ea2ae}
-</style><b><span>◉</span> Lantern</b><div id="s">Démarrage…</div>`;
+b{font-size:18px;letter-spacing:.04em;display:flex;align-items:center;gap:10px}b img{width:32px;height:32px}#s{color:#8ea2ae}
+</style><b><img src="ICON" alt=""> Lantern</b><div id="s">Démarrage…</div>`;
 
 function showSplash() {
   splash = new BrowserWindow({ width: 420, height: 130, frame: false, resizable: false, backgroundColor: '#0b1116', icon: ICON, show: false });
-  splash.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(SPLASH)}`);
+  let icon = '';
+  try {
+    icon = `data:image/png;base64,${fs.readFileSync(ICON).toString('base64')}`;
+  } catch {
+    // Sans icône, la fenêtre de démarrage reste lisible.
+  }
+  splash.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(SPLASH.replace('ICON', icon))}`);
   splash.once('ready-to-show', () => splash && splash.show());
 }
 
