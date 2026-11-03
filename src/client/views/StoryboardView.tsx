@@ -1,7 +1,7 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { api, mediaUrl } from '../api';
 import { resolvePrompt, unresolvedTokens } from '../prompts';
-import { parseLinks } from '../search';
+import { locate, parseLinks } from '../search';
 import type { BibleEntry, ImageStatus, Scene, Shot, Storyboard } from '../types';
 
 type Props = {
@@ -10,6 +10,7 @@ type Props = {
   bible: BibleEntry[];
   onChange: (b: Storyboard) => void;
   onBoardReplaced: (b: Storyboard) => void;
+  lines: string[];
   onGoToLine: (line: number, text?: string) => void;
   onError: (msg: string) => void;
 };
@@ -163,8 +164,15 @@ function ShotCard({
   );
 }
 
-export default function StoryboardView({ slug, board, bible, onChange, onBoardReplaced, onGoToLine, onError }: Props) {
+export default function StoryboardView({ slug, board, bible, lines, onChange, onBoardReplaced, onGoToLine, onError }: Props) {
   const [showRejected, setShowRejected] = useState(false);
+
+  // Passages cités qui n'existent plus dans le texte (sans doute déjà corrigés).
+  const missing = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of board.remarks) for (const part of parseLinks(r)) if (typeof part !== 'string' && !locate(lines, part.line, part.text)) set.add(`${part.line}|${part.text}`);
+    return set;
+  }, [board.remarks, lines]);
 
   const updateShot = (sceneId: string, shotId: string, patch: Partial<Shot>) =>
     onChange({
@@ -198,7 +206,16 @@ export default function StoryboardView({ slug, board, bible, onChange, onBoardRe
                   typeof part === 'string' ? (
                     <Fragment key={j}>{part}</Fragment>
                   ) : (
-                    <button key={j} className="text-link" onClick={() => onGoToLine(part.line, part.text)} title={`Voir dans le texte (ligne ${part.line})`}>
+                    <button
+                      key={j}
+                      className={missing.has(`${part.line}|${part.text}`) ? 'text-link missing' : 'text-link'}
+                      onClick={() => onGoToLine(part.line, part.text)}
+                      title={
+                        missing.has(`${part.line}|${part.text}`)
+                          ? `Passage introuvable dans le texte actuel (sans doute déjà corrigé) : ouvre la ligne ${part.line}`
+                          : `Voir dans le texte (ligne ${part.line})`
+                      }
+                    >
                       {part.label}
                     </button>
                   ),
@@ -206,6 +223,12 @@ export default function StoryboardView({ slug, board, bible, onChange, onBoardRe
               </li>
             ))}
           </ul>
+          {missing.size > 0 && (
+            <p className="remarks-missing">
+              Liens en pointillés gris : {missing.size} passage{missing.size > 1 ? 's' : ''} introuvable{missing.size > 1 ? 's' : ''} dans le texte actuel, sans doute déjà
+              corrigé{missing.size > 1 ? 's' : ''}.
+            </p>
+          )}
         </details>
       )}
 

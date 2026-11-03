@@ -51,7 +51,7 @@ Le premier lancement installe les dépendances (une à deux minutes).
 
 En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm start` (navigateur) ou `npm run desktop` (application).
 
-## Fonctionnalités (version 0.2.2)
+## Fonctionnalités (version 0.2.3)
 
 | Vue | Fonctionnalités |
 | --- | --- |
@@ -99,11 +99,11 @@ Ctrl+F ouvre la recherche dans Édition et dans le mode lecture, sur tout le liv
 
 ### Points relevés dans le texte
 
-Les remarques du storyboard (`remarks` dans `storyboard.json`) peuvent pointer vers le texte : `[texte affiché](L15)` ouvre Édition à la ligne 15 et surligne « texte affiché » ; `[texte affiché](L20 "passage")` surligne « passage ». Si des lignes ont été ajoutées ou retirées depuis, le passage est cherché dans les lignes voisines.
+Les remarques du storyboard (`remarks` dans `storyboard.json`) peuvent pointer vers le texte : `[texte affiché](L15)` ouvre Édition à la ligne 15 et surligne « texte affiché » ; `[texte affiché](L20 "passage")` surligne « passage ». Si des lignes ont été ajoutées ou retirées depuis, le passage est cherché dans les lignes voisines, puis dans tout le livre. Un passage qui n'existe plus (sans doute déjà corrigé) apparaît en pointillés gris dans la liste ; un clic ouvre alors la ligne indiquée et le signale.
 
 ## Envoi des modifications sur GitHub
 
-Le bouton **Commit et push** sert aux données des livres (texte, bible, storyboard, licence, style, dans `books/`) : le code de Lantern n'est jamais envoyé par ce bouton. Il enregistre les fichiers modifiés dans un commit, puis l'envoie sur la branche courante. Si la branche a avancé sur GitHub entre-temps, Git fusionne le commit avec elle sans modifier les fichiers du PC : le code installé reste celui de la dernière release, et les changements venus de GitHub (code ou données) arrivent avec la release suivante. Le nombre affiché sur le bouton indique les fichiers modifiés depuis le dernier commit.
+Le bouton **Commit et push** sert aux données des livres (texte, bible, storyboard, licence, style, dans `books/`) : le code de Lantern n'est jamais envoyé par ce bouton. Il enregistre les fichiers modifiés dans un commit, puis l'envoie sur la branche courante. Si la branche a avancé sur GitHub entre-temps, Git fusionne le commit avec elle sans modifier les fichiers du PC : le code installé reste celui de la dernière release, et les changements venus de GitHub (code ou données) arrivent avec la release suivante. Le nombre affiché sur le bouton indique les fichiers modifiés depuis le dernier commit. Une fois « Commit et push » lancé, la fenêtre se ferme : l'envoi se fait en arrière-plan (le bouton affiche « Envoi en cours… ») et Lantern reste utilisable ; une notification en bas à droite donne le résultat.
 
 Prérequis :
 

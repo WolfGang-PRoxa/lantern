@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
-import type { GitFile, GitPushResult, GitStatus } from '../types';
+import type { GitFile, GitStatus } from '../types';
 
-type Props = { onClose: () => void; onStatus: (s: GitStatus) => void };
+// onPush : l'envoi part en arrière-plan (la fenêtre se ferme aussitôt, Lantern reste utilisable).
+type Props = { onClose: () => void; onStatus: (s: GitStatus) => void; onPush: (message: string, paths: string[]) => void };
 
 // Nom lisible d'un fichier du dépôt, pour proposer un message de commit.
 function describe(path: string): string {
@@ -24,14 +25,13 @@ export function suggestMessage(files: GitFile[]): string {
   return `Mise à jour : ${text}`;
 }
 
-export default function GitDialog({ onClose, onStatus }: Props) {
+export default function GitDialog({ onClose, onStatus, onPush }: Props) {
   const [status, setStatus] = useState<GitStatus | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState('');
   const [touchedMessage, setTouchedMessage] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<GitPushResult | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
 
@@ -72,18 +72,7 @@ export default function GitDialog({ onClose, onStatus }: Props) {
       return next;
     });
 
-  const push = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      setResult(await api.gitPush(message.trim(), chosen.map((f) => f.path)));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-      refresh();
-    }
-  };
+  const push = () => onPush(message.trim(), chosen.map((f) => f.path));
 
   const saveIdentity = async () => {
     setBusy(true);
@@ -136,30 +125,6 @@ export default function GitDialog({ onClose, onStatus }: Props) {
             Enregistrer
           </button>
         </div>
-      </>
-    );
-  } else if (result) {
-    body = (
-      <>
-        <p className="git-ok">
-          {result.pushed
-            ? `Envoyé sur GitHub (branche ${result.branch}${result.committed ? `, commit ${result.committed}` : ''}).`
-            : 'Tout est déjà à jour sur GitHub.'}
-        </p>
-        {result.received > 0 && (
-          <p className="hint">
-            {result.received} modification{result.received > 1 ? 's' : ''} venue{result.received > 1 ? 's' : ''} de GitHub {result.received > 1 ? 'ont' : 'a'} aussi été
-            récupérée{result.received > 1 ? 's' : ''}.
-            {result.restartNeeded ? ' Le code de Lantern a changé : ferme et relance Lantern pour en profiter.' : ''}
-          </p>
-        )}
-        {result.reloadNeeded && (
-          <div className="dialog-actions">
-            <button className="primary" onClick={() => window.location.reload()}>
-              Recharger les fichiers
-            </button>
-          </div>
-        )}
       </>
     );
   } else {

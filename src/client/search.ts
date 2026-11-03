@@ -70,7 +70,8 @@ export function findAll(folded: Folded[], query: string, firstLine = 1): Match[]
   return out;
 }
 
-// Retrouve un passage cité près de la ligne indiquée (le texte a pu bouger de quelques lignes depuis).
+// Retrouve un passage cité : à la ligne indiquée ou dans les lignes voisines (le texte a pu bouger depuis),
+// sinon l'occurrence la plus proche dans tout le texte. null si le passage n'existe plus.
 export function locate(lines: string[], line: number, text: string, radius = 40): Match | null {
   if (!text.trim()) return null;
   for (let d = 0; d <= radius; d++) {
@@ -80,7 +81,14 @@ export function locate(lines: string[], line: number, text: string, radius = 40)
       if (hit) return { line: n, ...hit };
     }
   }
-  return null;
+  let best: Match | null = null;
+  lines.forEach((l, i) => {
+    const n = i + 1;
+    if (Math.abs(n - line) <= radius || (best && Math.abs(best.line - line) <= Math.abs(n - line))) return;
+    const [hit] = findIn(foldWithMap(l), text);
+    if (hit) best = { line: n, ...hit };
+  });
+  return best;
 }
 
 // Liens vers le texte dans les remarques : [texte affiché](L15) ou [texte affiché](L15 "passage à surligner").

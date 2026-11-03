@@ -34,6 +34,9 @@ export default function App() {
   const [showGit, setShowGit] = useState(false);
   const [git, setGit] = useState<GitStatus | null>(null);
   const [reading, setReading] = useState<number | null>(null);
+  // Envoi sur GitHub en arrière-plan, et son résultat affiché dans une notification.
+  const [pushing, setPushing] = useState(false);
+  const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string; reload?: boolean; id: number } | null>(null);
   const pendingSaves = useRef(new Set<Promise<unknown>>());
 
   // État Git (nombre de fichiers modifiés), rafraîchi régulièrement et au retour sur la fenêtre.
@@ -89,6 +92,34 @@ export default function App() {
     },
     [slug, refreshGit],
   );
+
+  const startPush = (message: string, paths: string[]) => {
+    setShowGit(false);
+    setPushing(true);
+    setToast(null);
+    api.gitPush(message, paths).then(
+      (r) => {
+        const received = r.received > 0 ? ` ${r.received} modification${r.received > 1 ? 's' : ''} venue${r.received > 1 ? 's' : ''} de GitHub ${r.received > 1 ? 'ont' : 'a'} aussi été récupérée${r.received > 1 ? 's' : ''}.` : '';
+        setToast({
+          kind: 'ok',
+          text: (r.pushed ? `Envoyé sur GitHub${r.committed ? ` (commit ${r.committed})` : ''}.` : 'Tout est déjà à jour sur GitHub.') + received,
+          reload: r.reloadNeeded,
+          id: Date.now(),
+        });
+      },
+      (e) => setToast({ kind: 'error', text: `Échec de l'envoi : ${(e as Error).message}`, id: Date.now() }),
+    ).finally(() => {
+      setPushing(false);
+      refreshGit();
+    });
+  };
+
+  // Une notification de réussite s'efface seule ; un échec reste affiché jusqu'à sa fermeture.
+  useEffect(() => {
+    if (toast?.kind !== 'ok' || toast.reload) return;
+    const t = window.setTimeout(() => setToast((cur) => (cur?.id === toast.id ? null : cur)), 5000);
+    return () => window.clearTimeout(t);
+  }, [toast]);
 
   // Attend la fin des enregistrements en cours (une note quittée juste avant le clic, par exemple).
   const openGit = async () => {
@@ -207,8 +238,9 @@ export default function App() {
         {git && (
           <button
             key={bump}
-            className={`git-button${changes || unpushed ? ' pending' : ''}${bump ? ' bump' : ''}`}
+            className={`git-button${pushing ? ' pushing' : changes || unpushed ? ' pending' : ''}${bump && !pushing ? ' bump' : ''}`}
             onClick={openGit}
+            disabled={pushing}
             title={
               changes
                 ? `${changes} fichier${changes > 1 ? 's' : ''} modifié${changes > 1 ? 's' : ''} depuis le dernier commit`
@@ -217,7 +249,15 @@ export default function App() {
                   : 'Tout est enregistré dans Git'
             }
           >
-            Commit et push{(changes || unpushed) > 0 && <span className="git-count">{changes || unpushed}</span>}
+            {pushing ? (
+              <>
+                <span className="git-spinner" aria-hidden /> Envoi en cours…
+              </>
+            ) : (
+              <>
+                Commit et push{(changes || unpushed) > 0 && <span className="git-count">{changes || unpushed}</span>}
+              </>
+            )}
           </button>
         )}
         <button
@@ -243,7 +283,27 @@ export default function App() {
             refreshGit();
           }}
           onStatus={setGit}
+          onPush={startPush}
         />
+      )}
+
+      {toast && (
+        <div className={`toast ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
+          <span>{toast.text}</span>
+          {toast.reload && (
+            <button className="ghost small" onClick={() => window.location.reload()}>
+              Recharger les fichiers
+            </button>
+          )}
+          {toast.kind === 'error' && (
+            <button className="ghost small" onClick={openGit}>
+              Réessayer
+            </button>
+          )}
+          <button className="toast-close" onClick={() => setToast(null)} aria-label="Fermer">
+            ×
+          </button>
+        </div>
       )}
 
       {showLicense && book && (
@@ -270,7 +330,7 @@ export default function App() {
           onError={setError}
         />
       ) : view === 'storyboard' ? (
-        <StoryboardView slug={slug} board={board} bible={bible} onChange={saveBoard} onBoardReplaced={(b) => {
+        <StoryboardView slug={slug} board={board} bible={bible} lines={book.lines} onChange={saveBoard} onBoardReplaced={(b) => {
           setBoard(b);
           refreshGit();
         }} onGoToLine={goToLine} onError={setError} />

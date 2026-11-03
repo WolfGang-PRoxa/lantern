@@ -58,6 +58,9 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
   const [edit, setEdit] = useState<{ index: number; original: string; text: string } | null>(null);
   const [saveState, setSaveState] = useState<'idle' | 'pending' | 'saving' | 'saved' | 'error'>('idle');
   const [pin, setPin] = useState<Pin | null>(null);
+  // Passage cité introuvable (texte modifié depuis le point relevé), et ligne montrée à la place.
+  const [missing, setMissing] = useState<{ text: string; line: number } | null>(null);
+  const [flash, setFlash] = useState<{ line: number; key: number } | null>(null);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const [current, setCurrent] = useState(0);
@@ -179,26 +182,31 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
 
   useEffect(() => {
     if (focus == null) return;
-    const c = chapterOfLine(book.chapters, focus.line);
-    let target = focus.line;
-    if (c) {
-      setChapterIndex(c.index);
-      const body = bodyOf(book, c);
-      const text = storedDraft(book.slug, c.index, body) ?? body;
-      // Le passage est cherché dans le texte tel qu'il est affiché (brouillon compris), près de la ligne indiquée.
-      const local = focus.line - c.startLine + 1;
-      const hit = focus.text ? locate(text.split('\n'), Math.max(1, local), focus.text) : null;
-      setPin(hit ? { ...hit, chapter: c.index } : null);
-      if (hit) target = c.startLine + hit.line - 1;
-    } else {
-      setPin(null);
-    }
+    // Le passage est cherché près de la ligne indiquée, puis dans tout le livre : des lignes ajoutées ou
+    // retirées depuis le point relevé peuvent l'avoir déplacé, jusque dans un autre chapitre.
+    const hit = focus.text ? locate(book.lines, focus.line, focus.text) : null;
+    const target = hit?.line ?? focus.line;
+    const c = chapterOfLine(book.chapters, target);
+    if (c) setChapterIndex(c.index);
+    setPin(hit && c && hit.line >= c.startLine ? { line: hit.line - c.startLine + 1, start: hit.start, end: hit.end, chapter: c.index } : null);
+    setMissing(focus.text && !hit ? { text: focus.text, line: target } : null);
+    setFlash(hit ? null : { line: target, key: Date.now() });
     const scene = board.scenes.find((s) => target >= s.lines[0] && target <= s.lines[1]);
     setActiveScene(scene ? scene.id : null);
-    requestAnimationFrame(() => {
-      (document.getElementById('pin-mark') ?? document.getElementById(`l-${target}`))?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // Le défilement attend que le chapitre demandé soit affiché (quelques images au plus).
+    let tries = 0;
+    let frame = 0;
+    const scroll = () => {
+      const el = hit ? document.getElementById('pin-mark') : document.getElementById(`l-${target}`);
+      if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      else if (++tries < 60) {
+        frame = requestAnimationFrame(scroll);
+        return;
+      }
       onFocused();
-    });
+    };
+    frame = requestAnimationFrame(scroll);
+    return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus]);
 
@@ -291,9 +299,14 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
   // L'éditeur grandit avec son texte : la page défile, et le surlignage placé derrière reste aligné.
   useLayoutEffect(() => {
     const el = editorRef.current;
+    const pane = textRef.current;
     if (!el) return;
+    // La mesure passe par une hauteur « auto » : la position de défilement est remise juste après,
+    // sinon la page remonterait d'un coup (pendant la frappe, ou en arrivant sur un passage cité).
+    const top = pane?.scrollTop ?? 0;
     el.style.height = 'auto';
     el.style.height = `${Math.max(el.scrollHeight, window.innerHeight * 0.7)}px`;
+    if (pane && pane.scrollTop !== top) pane.scrollTop = top;
   }, [draft, chapter?.index]);
 
   if (!chapter) return <div className="loading">Aucun chapitre reconnu dans ce texte.</div>;
@@ -330,9 +343,9 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
       parts.push(text.slice(at) || (at ? '' : '​'));
       return (
         <div
-          key={i}
+          key={flash?.line === n ? `${i}-${flash.key}` : i}
           id={`l-${n}`}
-          className={`bl${inScene ? ' in-scene' : ''}${scene ? ' scene-start' : ''}`}
+          className={`bl${inScene ? ' in-scene' : ''}${scene ? ' scene-start' : ''}${flash?.line === n ? ' flash' : ''}`}
         >
           {scene && <span className="scene-tag" title={scene.title}>{scene.id}</span>}
           <span className="gutter">{n}</span>
@@ -343,6 +356,8 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
 
   const selectChapter = (i: number) => {
     setChapterIndex(i);
+    setMissing(null);
+    setFlash(null);
     setActiveScene(null);
     setPin(null);
     textRef.current?.scrollTo({ top: 0 });
@@ -396,6 +411,15 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
             placeholder="Rechercher dans tout le livre"
             where={where}
           />
+        )}
+
+        {missing && (
+          <div className="missing-passage" role="status">
+            <span>
+              Passage « {missing.text} » introuvable dans le texte actuel : il a sans doute été modifié depuis ce point relevé. La ligne {missing.line} est affichée à la place.
+            </span>
+            <button onClick={() => setMissing(null)} aria-label="Fermer">×</button>
+          </div>
         )}
 
         <p className="hint">
