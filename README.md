@@ -56,12 +56,27 @@ En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm
 | Vue | Fonctionnalités |
 | --- | --- |
 | Lecture | Lecture du roman chapitre par chapitre, scènes et plans affichés à côté du texte, modification et enregistrement du texte |
+| Mode lecture | Bouton « Mode lecture » en haut (ou touche L) : le livre seul, en plein écran si voulu, avec des pages à tourner (voir ci-dessous) |
 | Storyboard | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation |
 | Bible | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence |
 | Paramètres | Mises à jour, démarrage avec Windows, compte GitHub |
 | Commit et push | Bouton en haut à droite : liste des fichiers de données modifiés (livres uniquement), choix des fichiers, message de commit, puis envoi sur GitHub |
 
 La génération d'images depuis Lantern n'est pas encore disponible. En attendant, le prompt d'un plan se copie, l'image se génère dans un service externe, puis se dépose sur le plan.
+
+### Mode lecture
+
+Le mode lecture masque tout sauf le livre et reprend là où la lecture s'était arrêtée (ou au début du chapitre ouvert dans Lecture). Le bouton **Aa** règle l'affichage ; les réglages et la position de lecture sont gardés sur le PC.
+
+| Réglage | Choix |
+| --- | --- |
+| Affichage | Page (une page à la fois), Double page (livre ouvert, à partir d'une fenêtre assez large), Défilement (tout le livre en continu) |
+| Thème | Papier, Sépia, Nuit, Lantern |
+| Texte | Taille, police (Palatino, Georgia, sans empattement), interligne, marges, justification |
+| Illustrations du storyboard | Affiche l'image favorite (ou gardée) de chaque plan au début de son passage |
+| Animation des pages | Glissement lors du changement de page |
+
+Tourner les pages : flèches du clavier, Espace, Page précédente / suivante, molette, clic sur le bord gauche ou droit de la page, ou glissement du doigt sur écran tactile. Un clic au centre affiche ou masque les barres, qui s'effacent aussi seules pendant la lecture. **Sommaire** mène à un chapitre, la barre du bas à n'importe quelle page. F passe en plein écran, Échap quitte le mode lecture.
 
 ## Envoi des modifications sur GitHub
 

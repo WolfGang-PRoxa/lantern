@@ -7,6 +7,8 @@ import BibleView from './views/BibleView';
 import LicenseDialog from './views/LicenseDialog';
 import GitDialog from './views/GitDialog';
 import SettingsView from './views/SettingsView';
+import ReadingMode from './views/ReadingMode';
+import { chapterOfLine } from './text';
 
 type View = 'lecture' | 'storyboard' | 'bible' | 'parametres';
 
@@ -28,6 +30,7 @@ export default function App() {
   const [showLicense, setShowLicense] = useState(false);
   const [showGit, setShowGit] = useState(false);
   const [git, setGit] = useState<GitStatus | null>(null);
+  const [reading, setReading] = useState<number | null>(null);
   const pendingSaves = useRef(new Set<Promise<unknown>>());
 
   // État Git (nombre de fichiers modifiés), rafraîchi régulièrement et au retour sur la fenêtre.
@@ -92,6 +95,39 @@ export default function App() {
   const changes = git?.available ? git.files.length : 0;
   const unpushed = git?.available ? git.ahead : 0;
 
+  // Le mode lecture reprend à la dernière ligne lue si elle est dans le chapitre ouvert dans Lecture,
+  // sinon au début de ce chapitre. En sortant, Lecture s'ouvre sur le chapitre atteint.
+  const openReading = () => {
+    if (!book) return;
+    const chapter = book.chapters[Number(localStorage.getItem(`lantern.${book.slug}.chapter`)) || 0] ?? book.chapters[0];
+    const saved = Number(localStorage.getItem(`lantern.${book.slug}.reading.line`)) || 0;
+    if (!chapter) setReading(saved || 1);
+    else setReading(saved >= chapter.headingLine && saved <= chapter.endLine ? saved : chapter.headingLine);
+  };
+
+  const closeReading = (line: number) => {
+    if (book?.chapters.length) {
+      const chapter = chapterOfLine(book.chapters, line);
+      if (line >= book.chapters[0].headingLine) localStorage.setItem(`lantern.${book.slug}.chapter`, String(chapter.index));
+    }
+    setReading(null);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (reading != null || e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return;
+      if (target.isContentEditable || document.querySelector('.dialog-backdrop')) return;
+      if (e.key === 'l' || e.key === 'L') openReading();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  if (reading != null && book && board) {
+    return <ReadingMode key={book.slug} book={book} board={board} startLine={reading} onClose={closeReading} />;
+  }
+
   const goToLine = (line: number) => {
     setView('lecture');
     setFocusLine(line);
@@ -119,6 +155,15 @@ export default function App() {
             title={book.license ? `${book.license.name} · © ${book.license.year} ${book.license.holder}` : 'Aucune licence associée'}
           >
             {book.license ? book.license.short : 'Sans licence'}
+          </button>
+        )}
+        {book && board && (
+          <button className="read-button" onClick={openReading} title="Mode lecture : le livre seul, page par page (L)">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+              <path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z" />
+              <path d="M12 6.5v13" />
+            </svg>
+            Mode lecture
           </button>
         )}
         <nav className="tabs">

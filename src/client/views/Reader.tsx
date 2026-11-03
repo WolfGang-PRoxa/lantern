@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { api, mediaUrl } from '../api';
-import type { Book, Chapter, Scene, Storyboard } from '../types';
+import type { Book, Scene, Storyboard } from '../types';
+import { Inline, chapterOfLine, lineKind, scenesIn } from '../text';
 
 type Props = {
   book: Book;
@@ -11,30 +12,10 @@ type Props = {
   onError: (msg: string) => void;
 };
 
-// Met en italique les passages entre astérisques, sans toucher au texte.
-function Inline({ text }: { text: string }) {
-  const parts = text.split(/(\*[^*]+\*)/g);
-  return (
-    <>
-      {parts.map((p, i) =>
-        p.length > 2 && p.startsWith('*') && p.endsWith('*') ? <em key={i}>{p.slice(1, -1)}</em> : <Fragment key={i}>{p}</Fragment>,
-      )}
-    </>
-  );
-}
-
 function lineClass(line: string) {
-  const t = line.trim();
-  if (!t) return 'ln empty';
-  if (t.startsWith('*')) return 'ln direction';
-  if (t.startsWith('—') || t.startsWith('« ') || t.startsWith('«')) return 'ln dialogue';
-  return 'ln';
+  const kind = lineKind(line);
+  return kind === 'text' ? 'ln' : `ln ${kind}`;
 }
-
-const chapterOfLine = (chapters: Chapter[], line: number) =>
-  chapters.find((c) => line >= c.headingLine && line <= c.endLine) ?? chapters[0];
-
-const scenesIn = (scenes: Scene[], c: Chapter) => scenes.filter((s) => s.lines[0] <= c.endLine && s.lines[1] >= c.headingLine);
 
 export default function Reader({ book, board, focusLine, onFocused, onBookChange, onError }: Props) {
   const [chapterIndex, setChapterIndex] = useState(() => Number(localStorage.getItem(`lantern.${book.slug}.chapter`)) || 0);
