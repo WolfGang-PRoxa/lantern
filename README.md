@@ -22,7 +22,7 @@ Lantern utilise le compte GitHub connecté dans le navigateur, sans jeton à cr�
 
 ### Mises à jour
 
-À chaque lancement, Lantern passe à la dernière version publiée sur GitHub (page Releases, tag `vX.Y.Z`), réinstalle ses composants si besoin, puis s'ouvre. Les commits poussés sur `main` sans release ne sont jamais installés : une version n'arrive sur le PC qu'une fois publiée. Hors connexion, la version installée s'ouvre directement. Les modifications de livres faites sur le PC sont conservées ; si une mise à jour touche un fichier modifié sur le PC et pas encore enregistré, elle attend que ce fichier soit envoyé avec « Commit et push ».
+À chaque lancement, Lantern passe à la dernière version publiée sur GitHub (page Releases, tag `vX.Y.Z`), réinstalle ses composants si besoin, puis s'ouvre. Les commits poussés sur `main` sans release ne sont jamais installés : une version n'arrive sur le PC qu'une fois publiée. Hors connexion, la version installée s'ouvre directement. Les modifications de livres faites sur le PC sont conservées, et celles déjà envoyées ne sont pas proposées de nouveau à l'envoi ; si une mise à jour touche un fichier modifié sur le PC et pas encore enregistré, elle attend que ce fichier soit envoyé avec « Commit et push ».
 
 ### Paramètres
 
@@ -51,16 +51,16 @@ Le premier lancement installe les dépendances (une à deux minutes).
 
 En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm start` (navigateur) ou `npm run desktop` (application).
 
-## Fonctionnalités (version 0.2.5)
+## Fonctionnalités (version 0.2.6)
 
 | Vue | Fonctionnalités |
 | --- | --- |
-| Édition | Texte du roman chapitre par chapitre, toujours modifiable et enregistré automatiquement dans le fichier du livre peu après la dernière frappe (il ne reste qu'à l'envoyer avec « Commit et push »), avec les numéros de ligne, le début et l'étendue des scènes, et les plans affichés à côté ; recherche (Ctrl+F) dans tout le livre. Si un enregistrement échoue, le brouillon du chapitre reste gardé sur le PC (point orange dans la liste des chapitres). Un curseur en haut règle la largeur du texte, donc des marges sur les côtés (double-clic : largeur par défaut) |
+| Édition | Texte du roman chapitre par chapitre, toujours modifiable et enregistré automatiquement dans le fichier du livre peu après la dernière frappe (il ne reste qu'à l'envoyer avec « Commit et push »), avec les numéros de ligne, le début et l'étendue des scènes, et les plans affichés à côté ; recherche (Ctrl+F) dans tout le livre. Si un enregistrement échoue, le brouillon du chapitre reste gardé sur le PC (point orange dans la liste des chapitres). Un curseur en haut règle la largeur du texte, donc des marges sur les côtés (double-clic : largeur par défaut). Comme dans VS Code, les lignes ajoutées (vert), modifiées (bleu) ou retirées (triangle rouge) depuis le dernier commit sont marquées dans la marge et sur un bandeau à droite (un clic y mène) ; un trait bleu signale dans la liste les chapitres modifiés depuis le dernier commit |
 | Mode lecture | Bouton « Mode lecture » en haut (ou touche L) : le livre seul, en plein écran si voulu, avec des pages à tourner (voir ci-dessous) |
 | Storyboard | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation |
 | Bible | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence |
 | Paramètres | Mises à jour, démarrage avec Windows, compte GitHub |
-| Commit et push | Bouton en haut à droite : liste des fichiers de données modifiés (livres uniquement), choix des fichiers, message de commit, puis envoi sur GitHub. Le bouton luit doucement tant que des changements attendent d'être envoyés, et sursaute à chaque nouveau changement |
+| Commit et push | Bouton en haut à droite : liste des fichiers de données modifiés (livres uniquement), choix des fichiers, message de commit proposé d'après ce qui a changé (chapitres retouchés et nombre de paragraphes, notes, prompts, tri des images, points relevés, fiches de la bible, style…), puis envoi sur GitHub. Le bouton luit doucement tant que des changements attendent d'être envoyés, et sursaute à chaque nouveau changement |
 
 La génération d'images depuis Lantern n'est pas encore disponible. En attendant, le prompt d'un plan se copie, l'image se génère dans un service externe, puis se dépose sur le plan.
 

@@ -18,6 +18,7 @@ import {
   saveDecorImage,
 } from './library.mjs';
 import { gitStatus, setIdentity, commitAndPush } from './git.mjs';
+import { committedChapters, summarizeChanges } from './changes.mjs';
 import { readSettings, writeSettingsPatch, recordUpdate, getAutostart, setAutostart, githubAccess, githubSignIn, githubSignOut } from './settings.mjs';
 import { updateLantern, currentVersion } from './update.mjs';
 import { readPrefs, updatePrefs } from './prefs.mjs';
@@ -38,6 +39,7 @@ export function createApp(hooks = {}) {
   app.get('/api/git/status', wrap(() => gitStatus()));
   app.put('/api/git/identity', jsonOnly, wrap((req) => setIdentity(req.body)));
   app.post('/api/git/push', jsonOnly, wrap((req) => commitAndPush(req.body)));
+  app.post('/api/git/summary', jsonOnly, wrap((req) => summarizeChanges(req.body?.paths)));
 
   // Paramètres de ce PC : mises à jour, démarrage avec Windows, accès à GitHub.
   const settingsView = async () => {
@@ -107,6 +109,7 @@ export function createApp(hooks = {}) {
       }),
     ),
   );
+  app.get('/api/books/:slug/committed', wrap((req) => committedChapters(req.params.slug)));
   app.get('/api/books/:slug/bible', wrap((req) => getBible(req.params.slug)));
   app.get('/api/books/:slug/storyboard', wrap((req) => getStoryboard(req.params.slug)));
   app.put('/api/books/:slug/storyboard', wrap((req) => saveStoryboard(req.params.slug, req.body)));

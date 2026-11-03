@@ -14,7 +14,7 @@ function httpError(status, message, extra = {}) {
   return err;
 }
 
-function git(args, { timeout = MINUTE } = {}) {
+export function git(args, { timeout = MINUTE } = {}) {
   return new Promise((resolve, reject) => {
     const child = execFile(
       'git',
@@ -80,27 +80,36 @@ async function repoState() {
   return { available: true, top };
 }
 
+// Commits de ce PC absents de GitHub. Ne comptent pas : ceux d'une release (tag vX.Y.Z, déjà publiés même si
+// la référence origin/main est ancienne) ni ceux dont le même changement est déjà sur GitHub (rejoués par une mise à jour).
+async function unpushed(ref) {
+  const sha = (out) => new Set(out.split('\n').map((l) => l.trim()).filter(Boolean));
+  const [mine, unreleased] = await Promise.all([
+    tryGit(['rev-list', '--no-merges', '--right-only', '--cherry-pick', `${ref}...HEAD`]),
+    tryGit(['rev-list', 'HEAD', '--not', ref, '--tags=v*']),
+  ]);
+  const notReleased = sha(unreleased);
+  return [...sha(mine)].filter((c) => notReleased.has(c)).length;
+}
+
 export function gitStatus() {
   return exclusive(async () => {
     const state = await repoState();
     if (!state.available) return state;
 
-    const [branch, raw, name, email, remoteUrl, upstream] = await Promise.all([
+    const [branch, raw, name, email, remoteUrl, upstream, head] = await Promise.all([
       tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD']),
       git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']),
       tryGit(['config', 'user.name']),
       tryGit(['config', 'user.email']),
       tryGit(['remote', 'get-url', 'origin']),
       tryGit(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']),
+      tryGit(['rev-parse', 'HEAD']),
     ]);
 
     // Commits enregistrés sur ce PC mais pas encore envoyés (par exemple après un envoi interrompu).
     let ahead = 0;
-    if (branch && remoteUrl) {
-      const ref = upstream || `origin/${branch}`;
-      const count = await tryGit(['rev-list', '--count', `${ref}..HEAD`]);
-      ahead = Number(count) || 0;
-    }
+    if (branch && remoteUrl) ahead = await unpushed(upstream || `origin/${branch}`);
 
     const conflicts = await tryGit(['ls-files', '--unmerged']);
     const all = parseStatus(raw);
@@ -108,6 +117,8 @@ export function gitStatus() {
     return {
       available: true,
       branch: branch || null,
+      // Dernier commit : l'onglet Édition compare le texte à cette version.
+      head: head || null,
       remote: remoteUrl ? remoteUrl.replace(/\/\/[^@/]*@/, '//') : null,
       identity: name && email ? { name, email } : null,
       files: all.filter((f) => isData(f.path)),

@@ -328,6 +328,7 @@ export default function App() {
             refreshGit();
           }}
           onError={setError}
+          head={git?.available ? git.head : null}
         />
       ) : view === 'storyboard' ? (
         <StoryboardView slug={slug} board={board} bible={bible} lines={book.lines} onChange={saveBoard} onBoardReplaced={(b) => {

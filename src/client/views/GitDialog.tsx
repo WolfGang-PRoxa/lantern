@@ -60,8 +60,20 @@ export default function GitDialog({ onClose, onStatus, onPush }: Props) {
   const files = useMemo(() => (status?.available ? status.files : []), [status]);
   const chosen = useMemo(() => files.filter((f) => selected.has(f.path)), [files, selected]);
 
+  // Message proposé : ce qui a changé dans les fichiers choisis (chapitres retouchés, notes, tri des images…),
+  // calculé par Lantern en comparant au dernier commit. En attendant (ou en cas d'échec), un message simple.
   useEffect(() => {
-    if (!touchedMessage) setMessage(suggestMessage(chosen));
+    if (touchedMessage) return;
+    setMessage(suggestMessage(chosen));
+    if (!chosen.length) return;
+    let stale = false;
+    api
+      .gitSummary(chosen.map((f) => f.path))
+      .then((s) => !stale && s.subject && setMessage(s.body ? `${s.subject}\n\n${s.body}` : s.subject))
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
   }, [chosen, touchedMessage]);
 
   const toggle = (path: string) =>
@@ -146,14 +158,17 @@ export default function GitDialog({ onClose, onStatus, onPush }: Props) {
             </ul>
             <label className="field">
               Message du commit
-              <input
+              <textarea
+                className="commit-message"
                 value={message}
+                rows={Math.min(8, Math.max(2, message.split('\n').length))}
                 onChange={(e) => {
                   setTouchedMessage(true);
                   setMessage(e.target.value);
                 }}
-                onKeyDown={(e) => e.key === 'Enter' && canPush && push()}
+                onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && canPush && push()}
                 disabled={busy}
+                title="Ctrl+Entrée : Commit et push"
               />
             </label>
           </>

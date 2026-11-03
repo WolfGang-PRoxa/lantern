@@ -1,4 +1,4 @@
-import type { BibleEntry, Book, BookStyle, BookSummary, GithubAccess, GitPushResult, GitStatus, LicenseOption, Settings, Storyboard, UpdateResult } from './types';
+import type { BibleEntry, Book, ChangeSummary, Committed, BookStyle, BookSummary, GithubAccess, GitPushResult, GitStatus, LicenseOption, Settings, Storyboard, UpdateResult } from './types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -40,6 +40,8 @@ export const api = {
     }),
   gitStatus: () => request<GitStatus>('/api/git/status'),
   gitIdentity: (identity: { name: string; email: string }) => request<{ name: string; email: string }>('/api/git/identity', json('PUT', identity)),
+  gitSummary: (paths: string[]) => request<ChangeSummary>('/api/git/summary', json('POST', { paths })),
+  committed: (slug: string) => request<Committed>(`/api/books/${slug}/committed`),
   gitPush: (message: string, paths: string[]) => request<GitPushResult>('/api/git/push', json('POST', { message, paths })),
   settings: () => request<Settings>('/api/settings'),
   saveSettings: (patch: { autoUpdate?: boolean; autostart?: boolean }) => request<Settings>('/api/settings', json('PUT', patch)),

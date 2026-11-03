@@ -9,6 +9,9 @@ import type { Folded, Match } from '../search';
 import SearchBar from './SearchBar';
 import { store } from '../store';
 import { registerFlush } from '../autosave';
+import { diffLines } from '../linediff';
+import type { LineChange } from '../linediff';
+import type { Committed } from '../types';
 
 // Onglet Édition : le chapitre ouvert est toujours modifiable, et chaque modification s'enregistre
 // toute seule dans le fichier du livre peu après la dernière frappe (il ne reste qu'à faire Commit et push).
@@ -23,6 +26,8 @@ type Props = {
   onFocused: () => void;
   onBookChange: (b: Book) => void;
   onError: (msg: string) => void;
+  // Dernier commit du dépôt : les lignes modifiées depuis sont marquées (bandeau à droite et marge).
+  head?: string | null;
 };
 
 // Résultat de recherche : ligne comptée dans le chapitre (1 = première ligne du corps du chapitre).
@@ -48,6 +53,17 @@ function storedDraft(slug: string, index: number, original: string): string | nu
   }
 }
 
+// Chapitre correspondant au dernier commit : même titre de préférence, sinon même position.
+function committedChapter(committed: Committed, chapters: Chapter[], c: Chapter): string[] {
+  const byTitle = committed.chapters.filter((o) => o.title === c.title);
+  if (byTitle.length === 1) return byTitle[0].lines;
+  const same = committed.chapters[c.index];
+  if (same && (same.title === c.title || !chapters.some((x) => x.title === same.title))) return same.lines;
+  return byTitle[0]?.lines ?? [];
+}
+
+const CHANGE_LABEL = { added: 'ajoutée', modified: 'modifiée', deleted: 'retirée' } as const;
+
 function forgetDraft(slug: string, index: number) {
   try {
     store.removeItem(draftKey(slug, index));
@@ -56,7 +72,7 @@ function forgetDraft(slug: string, index: number) {
   }
 }
 
-export default function Reader({ book, board, focus, onFocused, onBookChange, onError }: Props) {
+export default function Reader({ book, board, focus, onFocused, onBookChange, onError, head }: Props) {
   const [chapterIndex, setChapterIndex] = useState(() => Number(store.getItem(`lantern.${book.slug}.chapter`)) || 0);
   const [activeScene, setActiveScene] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ index: number; original: string; text: string } | null>(null);
@@ -108,6 +124,44 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
         : '';
   const dirty = draft !== original;
   const draftLines = useMemo(() => draft.split('\n'), [draft]);
+
+  // ----- Modifications depuis le dernier commit -----
+
+  const [committed, setCommitted] = useState<Committed | null>(null);
+  useEffect(() => {
+    let stale = false;
+    api
+      .committed(book.slug)
+      .then((c) => !stale && setCommitted(c.available ? c : null))
+      .catch(() => !stale && setCommitted(null));
+    return () => {
+      stale = true;
+    };
+  }, [book.slug, head]);
+
+  const changes = useMemo<LineChange[]>(
+    () => (committed && chapter ? diffLines(committedChapter(committed, book.chapters, chapter), draftLines) : []),
+    [committed, book.chapters, chapter, draftLines],
+  );
+  // Marque de chaque ligne du chapitre (indice dans le brouillon) et lignes précédées d'un retrait.
+  const lineChange = useMemo(() => {
+    const kinds = new Map<number, 'added' | 'modified'>();
+    const deletedBefore = new Set<number>();
+    for (const c of changes) {
+      if (c.kind === 'deleted') deletedBefore.add(c.start);
+      else for (let i = c.start; i < c.end; i++) kinds.set(i, c.kind);
+    }
+    return { kinds, deletedBefore };
+  }, [changes]);
+  // Chapitres dont le texte enregistré diffère du dernier commit.
+  const changedChapters = useMemo(() => {
+    const set = new Set<number>();
+    if (!committed) return set;
+    for (const c of book.chapters) {
+      if (committedChapter(committed, book.chapters, c).join('\n') !== bodyOf(book, c)) set.add(c.index);
+    }
+    return set;
+  }, [committed, book]);
 
   const setDraft = (text: string) => {
     if (!chapter) return;
@@ -332,6 +386,52 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     if (pane && pane.scrollTop !== top) pane.scrollTop = top;
   }, [draft, chapter?.index]);
 
+  // Bandeau à droite (comme la règle de VS Code) : chaque modification y est placée à la hauteur
+  // qu'elle occupe dans toute la page, mesurée sur le calque des lignes.
+  const [ruler, setRuler] = useState<{ top: number; height: number; kind: LineChange['kind']; line: number; label: string }[]>([]);
+  useLayoutEffect(() => {
+    const pane = textRef.current;
+    if (!pane || !chapter) return;
+    const place = () => {
+      const total = pane.scrollHeight || 1;
+      const base = pane.getBoundingClientRect().top - pane.scrollTop;
+      const rows = pane.querySelectorAll<HTMLElement>('.editor-backdrop > .bl');
+      const marks = [];
+      for (const c of changes) {
+        const first = rows[Math.min(c.start, rows.length - 1)];
+        const last = rows[Math.min(Math.max(c.start, c.end - 1), rows.length - 1)];
+        if (!first || !last) continue;
+        const r1 = first.getBoundingClientRect();
+        const r2 = last.getBoundingClientRect();
+        // Retrait en fin de chapitre : marqué sous la dernière ligne.
+        const y = c.kind === 'deleted' && c.start >= rows.length ? r2.bottom : r1.top;
+        const bottom = c.kind === 'deleted' ? y : r2.bottom;
+        const count = c.kind === 'deleted' ? c.removed : c.end - c.start;
+        marks.push({
+          top: ((y - base) / total) * 100,
+          height: ((bottom - y) / total) * 100,
+          kind: c.kind,
+          line: chapter.startLine + Math.min(c.start, rows.length - 1),
+          label: `${count} ligne${count > 1 ? 's' : ''} ${CHANGE_LABEL[c.kind]}${count > 1 ? 's' : ''}`,
+        });
+      }
+      setRuler(marks);
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(pane);
+    const wrap = pane.querySelector('.editor-wrap');
+    if (wrap) ro.observe(wrap);
+    return () => ro.disconnect();
+  }, [changes, chapter, shownWidth]);
+
+  const goToChange = (line: number) => {
+    const el = document.getElementById(`l-${line}`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setFlash({ line, key: Date.now() });
+  };
+
   if (!chapter) return <div className="loading">Aucun chapitre reconnu dans ce texte.</div>;
 
   // ----- Rendu -----
@@ -372,6 +472,9 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
         >
           {scene && <span className="scene-tag" title={scene.title}>{scene.id}</span>}
           <span className="gutter">{n}</span>
+          {lineChange.kinds.has(i) && <span className={`chg-bar ${lineChange.kinds.get(i)}`} />}
+          {lineChange.deletedBefore.has(i) && <span className="chg-del" />}
+          {i === draftLines.length - 1 && lineChange.deletedBefore.has(draftLines.length) && <span className="chg-del after" />}
           {parts}
         </div>
       );
@@ -402,15 +505,24 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
             <span>
               {c.title}
               {unsaved.has(c.index) && <span className="unsaved-dot" title="Modifications pas encore enregistrées" aria-label="Modifications pas encore enregistrées" />}
+              {!unsaved.has(c.index) && changedChapters.has(c.index) && (
+                <span className="since-commit" title="Modifié depuis le dernier commit" aria-label="Modifié depuis le dernier commit" />
+              )}
             </span>
             <span className="count">{scenesIn(board.scenes, c).length || ''}</span>
           </button>
         ))}
       </aside>
 
+      <div className="text-col">
       <main className="text-pane" ref={textRef} style={{ '--edit-width': `${shownWidth}px` } as CSSProperties}>
-        <div className="text-header">
-          <h1>{chapter.title}</h1>
+        {/* Barre d'outils sur toute la largeur : elle ne bouge pas quand la largeur du texte change. */}
+        <div className="edit-toolbar">
+          {committed && (
+            <span className="diff-count" title="Lignes ajoutées, modifiées ou retirées dans ce chapitre depuis le dernier commit (repères dans la marge et sur le bandeau à droite)">
+              {changes.length ? `${changes.length} modification${changes.length > 1 ? 's' : ''} depuis le dernier commit` : 'Aucune modification depuis le dernier commit'}
+            </span>
+          )}
           <div className="edit-actions">
             <span className={`save-state ${dirty && saveState !== 'error' ? 'pending' : saveState}`} aria-live="polite">
               {saveState === 'error' ? "Échec de l'enregistrement" : dirty || saveState === 'saving' || saveState === 'pending' ? 'Enregistrement…' : saveState === 'saved' ? 'Enregistré' : ''}
@@ -434,6 +546,9 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
               Rechercher
             </button>
           </div>
+        </div>
+        <div className="text-header">
+          <h1>{chapter.title}</h1>
         </div>
 
         {searching && (
@@ -477,6 +592,21 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
           />
         </div>
       </main>
+      {ruler.length > 0 && (
+        <div className="change-ruler" aria-label="Modifications depuis le dernier commit">
+          {ruler.map((m, k) => (
+            <button
+              key={k}
+              className={`ruler-mark ${m.kind}`}
+              style={{ top: `${m.top}%`, height: m.kind === 'deleted' ? undefined : `${m.height}%` }}
+              title={`Ligne ${m.line} : ${m.label} depuis le dernier commit`}
+              aria-label={`Ligne ${m.line} : ${m.label}`}
+              onClick={() => goToChange(m.line)}
+            />
+          ))}
+        </div>
+      )}
+      </div>
 
       <aside className="scenes-pane">
         <h2>Scènes du chapitre</h2>

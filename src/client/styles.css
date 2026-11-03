@@ -75,7 +75,12 @@ h1, h2 { margin: 0; }
 .reader { flex: 1; display: grid; grid-template-columns: 220px minmax(0, 1fr) 340px; min-height: 0; }
 .chapters { border-right: 1px solid var(--line); background: var(--panel); }
 .text-pane { overflow-y: auto; padding: 32px 48px 120px; }
+.text-col { position: relative; display: flex; min-width: 0; min-height: 0; }
+.text-col > .text-pane { flex: 1; min-width: 0; }
 .text-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: var(--edit-width, 760px); margin: 0 auto 24px; }
+/* Outils d'Édition : sur toute la largeur du panneau, indépendants de la largeur du texte. */
+.edit-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin: -20px -28px 14px; min-height: 32px; flex-wrap: wrap; }
+.diff-count { margin-right: auto; font-size: 12px; color: var(--muted); }
 .text-header h1 { font-family: var(--serif); font-weight: 600; font-size: 28px; }
 .edit-actions { display: flex; gap: 8px; }
 .ln { position: relative; padding: 2px 0 2px 12px; border-left: 2px solid transparent; white-space: pre-wrap; }
@@ -540,3 +545,19 @@ mark.pin { background: rgba(79, 179, 191, 0.3); box-shadow: 0 0 0 2px rgba(79, 1
 .width-control input { width: 96px; accent-color: var(--accent); cursor: pointer; }
 .width-control .value { width: 38px; text-align: right; }
 .width-control:hover { color: var(--text); }
+
+/* Modifications depuis le dernier commit : marge (comme VS Code) et bandeau à droite. */
+:root { --chg-added: #4fae6a; --chg-modified: #4c8fd6; --chg-deleted: #e0605a; }
+.chg-bar { position: absolute; left: -27px; top: 2px; bottom: 2px; width: 3px; border-radius: 1px; }
+.chg-bar.added { background: var(--chg-added); }
+.chg-bar.modified { background: var(--chg-modified); }
+.chg-del { position: absolute; left: -29px; top: -5px; width: 0; height: 0; border: 5px solid transparent; border-left: 6px solid var(--chg-deleted); }
+.chg-del.after { top: auto; bottom: -5px; }
+.change-ruler { position: absolute; top: 0; bottom: 0; right: 13px; width: 9px; pointer-events: none; z-index: 2; border-radius: 3px; background: color-mix(in srgb, var(--line) 35%, transparent); }
+.ruler-mark { position: absolute; left: 0; right: 0; min-height: 4px; padding: 0; border: 0; border-radius: 2px; pointer-events: auto; cursor: pointer; opacity: 0.85; }
+.ruler-mark.added { background: var(--chg-added); }
+.ruler-mark.modified { background: var(--chg-modified); }
+.ruler-mark.deleted { height: 4px; background: var(--chg-deleted); transform: translateY(-2px); }
+.ruler-mark:hover { opacity: 1; left: -3px; right: -3px; }
+.since-commit { display: inline-block; width: 3px; height: 12px; border-radius: 1px; background: var(--chg-modified); margin-left: 8px; vertical-align: middle; }
+.field textarea.commit-message { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: 13px/1.5 var(--sans); resize: vertical; }

@@ -285,8 +285,12 @@ export async function fetchAndMerge(root, log, fetchTimeout, result) {
 
   log('Recherche de mises à jour…');
   try {
-    // Seulement les tags de version : les branches (et donc le code pas encore publié) ne sont pas récupérées.
-    await gitIn(root, ['fetch', '--quiet', '--force', '--no-tags', 'origin', '+refs/tags/v*:refs/tags/v*'], { timeout: fetchTimeout });
+    // Le code installé vient seulement des tags de version. La branche est aussi récupérée, mais seulement comme
+    // référence (origin/main) : sans elle, les commits de la release paraîtraient « pas encore envoyés » et les
+    // envois déjà faits depuis ce PC sembleraient à refaire. Le dossier de travail ne la suit jamais.
+    await gitIn(root, ['fetch', '--quiet', '--force', '--no-tags', 'origin', '+refs/tags/v*:refs/tags/v*', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], {
+      timeout: fetchTimeout,
+    });
   } catch (err) {
     const { reason, message } = explainNetworkError(err);
     return skip(reason, message);

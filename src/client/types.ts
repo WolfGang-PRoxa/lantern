@@ -78,6 +78,7 @@ export type GitStatus =
   | {
       available: true;
       branch: string | null;
+      head: string | null;
       remote: string | null;
       identity: { name: string; email: string } | null;
       files: GitFile[];
@@ -124,3 +125,8 @@ export type GithubAccess = {
   remote?: string;
   login?: string | null;
 };
+
+// Texte de chaque chapitre au dernier commit (pour marquer les lignes modifiées depuis).
+export type Committed = { available: boolean; chapters: { title: string; lines: string[] }[] };
+
+export type ChangeSummary = { subject: string; body: string };
