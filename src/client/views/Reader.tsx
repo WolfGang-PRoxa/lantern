@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { api, mediaUrl } from '../api';
 import type { Book, Chapter, Scene, Storyboard } from '../types';
 import { chapterOfLine, scenesIn } from '../text';
@@ -29,6 +29,10 @@ type Props = {
 type Hit = Match & { chapter: number };
 // Passage cité à surligner, dans le chapitre indiqué.
 type Pin = Match & { chapter: number };
+
+const EDIT_WIDTH_KEY = 'lantern.edit.width';
+const DEFAULT_EDIT_WIDTH = 760;
+const MIN_EDIT_WIDTH = 360;
 
 const draftKey = (slug: string, index: number) => `lantern.${slug}.draft.${index}`;
 
@@ -67,6 +71,25 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
   const [focusKey, setFocusKey] = useState(0);
   const textRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLTextAreaElement>(null);
+
+  // Largeur du texte (et donc des marges sur les côtés), en pixels, gardée sur ce PC.
+  // Le curseur va jusqu'à toute la largeur disponible dans la fenêtre.
+  const [width, setWidth] = useState(() => Number(store.getItem(EDIT_WIDTH_KEY)) || DEFAULT_EDIT_WIDTH);
+  const [room, setRoom] = useState(1600);
+  useEffect(() => store.setItem(EDIT_WIDTH_KEY, String(width)), [width]);
+  useLayoutEffect(() => {
+    const pane = textRef.current;
+    if (!pane) return;
+    const measure = () => {
+      const css = getComputedStyle(pane);
+      setRoom(Math.max(MIN_EDIT_WIDTH, Math.floor(pane.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight))));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(pane);
+    return () => ro.disconnect();
+  }, []);
+  const shownWidth = Math.min(width, room);
 
   const chapter = book.chapters[chapterIndex] ?? book.chapters[0];
   const chapterScenes = useMemo(() => (chapter ? scenesIn(board.scenes, chapter) : []), [board.scenes, chapter]);
@@ -385,13 +408,28 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
         ))}
       </aside>
 
-      <main className="text-pane" ref={textRef}>
+      <main className="text-pane" ref={textRef} style={{ '--edit-width': `${shownWidth}px` } as CSSProperties}>
         <div className="text-header">
           <h1>{chapter.title}</h1>
           <div className="edit-actions">
             <span className={`save-state ${dirty && saveState !== 'error' ? 'pending' : saveState}`} aria-live="polite">
               {saveState === 'error' ? "Échec de l'enregistrement" : dirty || saveState === 'saving' || saveState === 'pending' ? 'Enregistrement…' : saveState === 'saved' ? 'Enregistré' : ''}
             </span>
+            <label className="width-control" title="Largeur du texte : réduire pour élargir les marges sur les côtés (double-clic : largeur par défaut)" onDoubleClick={() => setWidth(DEFAULT_EDIT_WIDTH)}>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 5v14M20 5v14M8 12h8M10.5 9.5 8 12l2.5 2.5M13.5 9.5 16 12l-2.5 2.5" />
+              </svg>
+              <input
+                type="range"
+                min={MIN_EDIT_WIDTH}
+                max={room}
+                step={10}
+                value={shownWidth}
+                onChange={(e) => setWidth(Number(e.target.value) >= room ? 9999 : Number(e.target.value))}
+                aria-label="Largeur du texte"
+              />
+              <span className="value">{shownWidth >= room ? 'max' : `${Math.round((shownWidth / room) * 100)} %`}</span>
+            </label>
             <button className="ghost" onClick={openSearch} title="Rechercher dans tout le livre (Ctrl+F)">
               Rechercher
             </button>

@@ -75,10 +75,9 @@ h1, h2 { margin: 0; }
 .reader { flex: 1; display: grid; grid-template-columns: 220px minmax(0, 1fr) 340px; min-height: 0; }
 .chapters { border-right: 1px solid var(--line); background: var(--panel); }
 .text-pane { overflow-y: auto; padding: 32px 48px 120px; }
-.text-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 760px; margin: 0 auto 24px; }
+.text-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: var(--edit-width, 760px); margin: 0 auto 24px; }
 .text-header h1 { font-family: var(--serif); font-weight: 600; font-size: 28px; }
 .edit-actions { display: flex; gap: 8px; }
-.text { max-width: 760px; margin: 0 auto; font-family: var(--serif); font-size: 18px; line-height: 1.7; }
 .ln { position: relative; padding: 2px 0 2px 12px; border-left: 2px solid transparent; white-space: pre-wrap; }
 .ln.empty { height: 0.9em; }
 .ln.direction { color: #b9c7cf; font-style: italic; }
@@ -88,7 +87,7 @@ h1, h2 { margin: 0; }
 .ln:hover .gutter { color: var(--muted); }
 .scene-marker { display: block; margin: 20px 0 6px; background: none; border: 0; border-top: 1px dashed var(--line); width: 100%; text-align: left; padding: 8px 0 0; color: var(--accent); font: 600 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; }
 .editor { width: 100%; max-width: 760px; display: block; margin: 0 auto; min-height: 70vh; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 20px; font: 17px/1.7 var(--serif); resize: vertical; }
-.text-pane > .hint { max-width: 760px; margin: 0 auto 12px; }
+.text-pane > .hint { max-width: var(--edit-width, 760px); margin: 0 auto 12px; }
 
 .scenes-pane { border-left: 1px solid var(--line); background: var(--panel); }
 .scene-card { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
@@ -276,7 +275,10 @@ h1, h2 { margin: 0; }
 
 /* Barres du haut et du bas : elles s'effacent pendant la lecture et reviennent au mouvement de la souris. */
 .rm-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 0 14px; font: 13px/1.4 var(--sans); color: var(--rm-chrome-muted, var(--rm-muted)); transition: opacity 0.35s; position: relative; z-index: 2; }
-.rm-top { height: 52px; }
+.rm-top { height: 52px; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); }
+.rm-top > .rm-button:first-child { justify-self: start; }
+.rm-top .rm-tools { justify-self: end; }
+.rm-top .rm-search { width: min(560px, 50vw); }
 .rm-bottom { height: 58px; }
 .chrome-hidden .rm-bar { opacity: 0; }
 .chrome-hidden .rm-stage { cursor: none; }
@@ -341,7 +343,7 @@ h1, h2 { margin: 0; }
 .rm-flow.justify { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
 .rm-flow.scroll { margin: 0 auto; }
 .rm-p { margin: 0; text-indent: 1.5em; }
-.rm-p.direction { font-style: italic; text-indent: 0; color: color-mix(in srgb, var(--rm-text) 78%, var(--rm-muted)); }
+.rm-p.rm-direction { font-style: italic; text-indent: 0; color: color-mix(in srgb, var(--rm-text) 78%, var(--rm-muted)); }
 .rm-p.first { text-indent: 0; }
 .rm-p.first::first-letter { initial-letter: 2; -webkit-initial-letter: 2; color: var(--rm-accent); margin-right: 0.08em; font-weight: 600; }
 .rm-gap { height: calc(var(--rm-size) * var(--rm-leading) * 0.6); }
@@ -376,6 +378,7 @@ h1, h2 { margin: 0; }
 .rm-muted { color: var(--rm-muted); opacity: 0.85; }
 
 @media (max-width: 700px) {
+  .rm-top { display: flex; }
   .rm-top .rm-where { display: none; }
   .rm-tools { margin-left: auto; }
   .rm-status .rm-muted:last-child { display: none; }
@@ -388,7 +391,7 @@ h1, h2 { margin: 0; }
 .search-bar button:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
 .search-count { font-size: 12px; white-space: nowrap; }
 .search-where { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; color: var(--accent); }
-.reader-search { position: sticky; top: 0; z-index: 3; max-width: 760px; margin: -16px auto 16px; }
+.reader-search { position: sticky; top: 0; z-index: 3; max-width: var(--edit-width, 760px); margin: -16px auto 16px; }
 mark { color: inherit; border-radius: 2px; }
 mark.hit { background: rgba(232, 169, 72, 0.3); }
 mark.hit.current { background: rgba(232, 169, 72, 0.85); color: #1a1205; box-shadow: 0 0 0 2px rgba(232, 169, 72, 0.85); }
@@ -398,7 +401,7 @@ mark.pin { background: rgba(79, 179, 191, 0.3); box-shadow: 0 0 0 2px rgba(79, 1
 .text-link:hover { text-decoration-style: solid; }
 
 /* Éditeur : le surlignage est dessiné derrière la zone de texte, avec la même mise en page. */
-.editor-wrap { position: relative; max-width: 760px; margin: 0 auto; }
+.editor-wrap { position: relative; max-width: var(--edit-width, 760px); margin: 0 auto; }
 .editor-wrap .editor { position: relative; z-index: 1; background: transparent; resize: none; overflow: hidden; max-width: none; }
 .editor-backdrop { position: absolute; inset: 0; background: var(--panel); border: 1px solid transparent; border-radius: 10px; padding: 20px; font: 17px/1.7 var(--serif); color: transparent; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
 .editor-backdrop mark.hit.current { color: transparent; }
@@ -509,7 +512,7 @@ mark.pin { background: rgba(79, 179, 191, 0.3); box-shadow: 0 0 0 2px rgba(79, 1
 .rm-link:disabled { opacity: 0.4; text-decoration: none; }
 
 /* Point relevé dont le passage n'existe plus dans le texte */
-.missing-passage { display: flex; gap: 12px; align-items: flex-start; max-width: 760px; margin: 0 auto 12px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); font-size: 13px; }
+.missing-passage { display: flex; gap: 12px; align-items: flex-start; max-width: var(--edit-width, 760px); margin: 0 auto 12px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); font-size: 13px; }
 .missing-passage span { flex: 1; }
 .missing-passage button { background: none; border: 0; color: var(--muted); font-size: 16px; line-height: 1; padding: 0 2px; }
 .missing-passage button:hover { color: var(--text); }
@@ -531,3 +534,9 @@ mark.pin { background: rgba(79, 179, 191, 0.3); box-shadow: 0 0 0 2px rgba(79, 1
 .toast-close:hover { color: var(--text); }
 @keyframes toast-in { from { transform: translateY(12px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .git-spinner { animation-duration: 2s; } .toast { animation: none; } }
+
+/* Édition : largeur du texte (marges sur les côtés) */
+.width-control { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; cursor: pointer; }
+.width-control input { width: 96px; accent-color: var(--accent); cursor: pointer; }
+.width-control .value { width: 38px; text-align: right; }
+.width-control:hover { color: var(--text); }

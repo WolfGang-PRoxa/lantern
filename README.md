@@ -55,7 +55,7 @@ En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm
 
 | Vue | Fonctionnalités |
 | --- | --- |
-| Édition | Texte du roman chapitre par chapitre, toujours modifiable et enregistré automatiquement dans le fichier du livre peu après la dernière frappe (il ne reste qu'à l'envoyer avec « Commit et push »), avec les numéros de ligne, le début et l'étendue des scènes, et les plans affichés à côté ; recherche (Ctrl+F) dans tout le livre. Si un enregistrement échoue, le brouillon du chapitre reste gardé sur le PC (point orange dans la liste des chapitres) |
+| Édition | Texte du roman chapitre par chapitre, toujours modifiable et enregistré automatiquement dans le fichier du livre peu après la dernière frappe (il ne reste qu'à l'envoyer avec « Commit et push »), avec les numéros de ligne, le début et l'étendue des scènes, et les plans affichés à côté ; recherche (Ctrl+F) dans tout le livre. Si un enregistrement échoue, le brouillon du chapitre reste gardé sur le PC (point orange dans la liste des chapitres). Un curseur en haut règle la largeur du texte, donc des marges sur les côtés (double-clic : largeur par défaut) |
 | Mode lecture | Bouton « Mode lecture » en haut (ou touche L) : le livre seul, en plein écran si voulu, avec des pages à tourner (voir ci-dessous) |
 | Storyboard | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation |
 | Bible | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence |

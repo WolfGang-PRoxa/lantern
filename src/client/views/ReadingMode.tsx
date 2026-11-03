@@ -302,7 +302,7 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
         return;
       }
       out.push(
-        <p key={n} className={`rm-p ${kind}${first && kind === 'text' ? ' first' : ''}`} data-line={n}>
+        <p key={n} className={`rm-p rm-${kind}${first && kind === 'text' ? ' first' : ''}`} data-line={n}>
           <Marked text={text} marks={marksByLine.get(n)} />
         </p>,
       );
