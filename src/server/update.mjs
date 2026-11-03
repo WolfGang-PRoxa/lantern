@@ -1,5 +1,6 @@
-// Mise à jour de Lantern depuis GitHub : récupère les nouveautés de la branche courante,
+// Mise à jour de Lantern depuis GitHub : passe à la dernière version publiée (release, tag « vX.Y.Z »),
 // réinstalle les dépendances si elles ont changé, puis reconstruit l'interface.
+// Les commits poussés sur main sans release ne sont jamais installés.
 // Les données des livres modifiées sur le PC (texte, bible, storyboard…) sont conservées.
 import { execFile, exec } from 'node:child_process';
 import fs from 'node:fs';
@@ -85,6 +86,12 @@ export function electronOutdated(root = ROOT) {
   }
 }
 
+// Dernière version publiée parmi les tags locaux « vX.Y.Z » (récupérés depuis GitHub juste avant).
+export async function latestRelease(root = ROOT) {
+  const tags = lines(await gitIn(root, ['tag', '--list', 'v*', '--sort=-v:refname']).catch(() => ''));
+  return tags.find((t) => /^v\d+\.\d+\.\d+$/.test(t)) || null;
+}
+
 function inProgress(root) {
   const gitDir = path.join(root, '.git');
   return ['rebase-merge', 'rebase-apply', 'MERGE_HEAD', 'CHERRY_PICK_HEAD'].some((f) => fs.existsSync(path.join(gitDir, f)));
@@ -96,13 +103,15 @@ export async function currentVersion(root = ROOT) {
   let commit = null;
   let date = null;
   let branch = null;
+  let release = null;
   try {
     [commit, date] = (await gitIn(root, ['log', '-1', '--format=%h%x09%cI'])).trim().split('\t');
     branch = (await gitIn(root, ['symbolic-ref', '--quiet', '--short', 'HEAD'])).trim() || null;
+    release = (await gitIn(root, ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*']).catch(() => '')).trim() || null;
   } catch {
     // Pas un dépôt Git (copie téléchargée en ZIP) : seule la version du paquet est connue.
   }
-  return { app: pkg.version, commit, date, branch };
+  return { app: pkg.version, commit, date, branch, release };
 }
 
 const DEPS_STAMP = ['node_modules', '.lantern-deps'];
@@ -221,7 +230,7 @@ export function updateLantern({ root = ROOT, log = () => {}, fetchTimeout = MINU
   });
 }
 
-async function fetchAndMerge(root, log, fetchTimeout, result) {
+export async function fetchAndMerge(root, log, fetchTimeout, result) {
   const skip = (status, message) => Object.assign(result, { status, message });
 
   try {
@@ -238,15 +247,18 @@ async function fetchAndMerge(root, log, fetchTimeout, result) {
 
   log('Recherche de mises à jour…');
   try {
-    await gitIn(root, ['fetch', '--quiet', 'origin', branch], { timeout: fetchTimeout });
+    // Seulement les tags de version : les branches (et donc le code pas encore publié) ne sont pas récupérées.
+    await gitIn(root, ['fetch', '--quiet', '--force', '--no-tags', 'origin', '+refs/tags/v*:refs/tags/v*'], { timeout: fetchTimeout });
   } catch (err) {
     const { reason, message } = explainNetworkError(err);
     return skip(reason, message);
   }
 
-  const remote = `origin/${branch}`;
+  const release = await latestRelease(root);
+  if (!release) return skip('up-to-date', 'Aucune version publiée sur GitHub pour le moment.');
+  const remote = `refs/tags/${release}^{commit}`;
   const incoming = Number((await gitIn(root, ['rev-list', '--count', `HEAD..${remote}`])).trim()) || 0;
-  if (!incoming) return result;
+  if (!incoming) return Object.assign(result, { message: `Lantern est à jour (version ${release.slice(1)}).` });
 
   const files = lines(await gitIn(root, ['diff', '--name-only', `HEAD...${remote}`]));
   const commits = lines(await gitIn(root, ['log', '--format=%h%x09%s', '-n', '30', `HEAD..${remote}`])).map((l) => {
@@ -254,15 +266,16 @@ async function fetchAndMerge(root, log, fetchTimeout, result) {
     return { hash, subject: subject.join('\t') };
   });
 
-  // Modifications faites sur ce PC : pas encore enregistrées (status), ou enregistrées mais pas envoyées.
+  // Modifications faites sur ce PC.
   const dirty = (await gitIn(root, ['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all']))
     .split('\0')
     .filter(Boolean)
     .map((e) => e.slice(3));
   const ahead = Number((await gitIn(root, ['rev-list', '--count', `${remote}..HEAD`])).trim()) || 0;
-  const committed = ahead ? lines(await gitIn(root, ['diff', '--name-only', `${remote}...HEAD`])) : [];
-  const touched = new Set([...dirty, ...committed]);
-  const overlap = files.filter((f) => touched.has(f));
+  // Fichiers pas encore enregistrés : la mise à jour attend qu'ils le soient. Les commits de ce PC,
+  // eux, sont rejoués par-dessus la nouvelle version (annulé si les mêmes lignes ont changé).
+  const dirtySet = new Set(dirty.filter((f) => !/^books\/[^/]+\/images\//.test(f)));
+  const overlap = files.filter((f) => dirtySet.has(f));
   if (overlap.length) {
     const list = overlap.slice(0, 3).join(', ') + (overlap.length > 3 ? '…' : '');
     return skip(
@@ -271,18 +284,18 @@ async function fetchAndMerge(root, log, fetchTimeout, result) {
     );
   }
 
-  log(`Mise à jour de Lantern (${incoming} nouveauté${incoming > 1 ? 's' : ''})…`);
+  log(`Mise à jour de Lantern vers la version ${release.slice(1)}…`);
   try {
     if (ahead) await gitIn(root, ['rebase', '--autostash', '--quiet', remote]);
     else await gitIn(root, ['merge', '--ff-only', '--quiet', remote]);
   } catch (err) {
     if (ahead) await gitIn(root, ['rebase', '--abort']).catch(() => {});
     const last = lines(err.stderr || err.message || '').slice(-2).join(' ');
-    return skip('error', `La mise à jour n'a pas pu être appliquée : ${last}`);
+    return skip('error', `La mise à jour vers la version ${release.slice(1)} n'a pas pu être appliquée : ${last}`);
   }
   Object.assign(result, {
     status: 'updated',
-    message: `Lantern a été mis à jour (${incoming} nouveauté${incoming > 1 ? 's' : ''}).`,
+    message: `Lantern est passé à la version ${release.slice(1)}.`,
     files,
     commits,
   });

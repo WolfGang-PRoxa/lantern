@@ -22,7 +22,7 @@ Lantern utilise le compte GitHub connecté dans le navigateur, sans jeton à cr�
 
 ### Mises à jour
 
-À chaque lancement, Lantern récupère la dernière version publiée sur GitHub (branche `main`), réinstalle ses composants si besoin, puis s'ouvre. Hors connexion, la version installée s'ouvre directement. Les modifications de livres faites sur le PC sont conservées ; si une mise à jour touche un fichier aussi modifié sur le PC, elle attend que ce fichier soit envoyé avec « Commit et push ».
+À chaque lancement, Lantern passe à la dernière version publiée sur GitHub (page Releases, tag `vX.Y.Z`), réinstalle ses composants si besoin, puis s'ouvre. Les commits poussés sur `main` sans release ne sont jamais installés : une version n'arrive sur le PC qu'une fois publiée. Hors connexion, la version installée s'ouvre directement. Les modifications de livres faites sur le PC sont conservées ; si une mise à jour touche un fichier modifié sur le PC et pas encore enregistré, elle attend que ce fichier soit envoyé avec « Commit et push ».
 
 ### Paramètres
 
@@ -51,11 +51,11 @@ Le premier lancement installe les dépendances (une à deux minutes).
 
 En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm start` (navigateur) ou `npm run desktop` (application).
 
-## Fonctionnalités (version 0.0.3)
+## Fonctionnalités (version 0.1.0)
 
 | Vue | Fonctionnalités |
 | --- | --- |
-| Lecture | Lecture du roman chapitre par chapitre, scènes et plans affichés à côté du texte, modification et enregistrement du texte |
+| Édition | Texte du roman chapitre par chapitre, scènes et plans affichés à côté, modification et enregistrement du texte, recherche (Ctrl+F) dans tout le livre ou dans le chapitre en cours de modification |
 | Mode lecture | Bouton « Mode lecture » en haut (ou touche L) : le livre seul, en plein écran si voulu, avec des pages à tourner (voir ci-dessous) |
 | Storyboard | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation |
 | Bible | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence |
@@ -66,21 +66,30 @@ La génération d'images depuis Lantern n'est pas encore disponible. En attendan
 
 ### Mode lecture
 
-Le mode lecture masque tout sauf le livre et reprend là où la lecture s'était arrêtée (ou au début du chapitre ouvert dans Lecture). Le bouton **Aa** règle l'affichage ; les réglages et la position de lecture sont gardés sur le PC.
+Le mode lecture masque tout sauf le livre et reprend là où la lecture s'était arrêtée (ou au début du chapitre ouvert dans Édition). Le bouton **Aa** règle l'affichage ; les réglages et la position de lecture sont gardés sur le PC.
 
 | Réglage | Choix |
 | --- | --- |
 | Affichage | Page (une page à la fois), Double page (livre ouvert, à partir d'une fenêtre assez large), Défilement (tout le livre en continu) |
 | Thème | Papier, Sépia, Nuit, Lantern |
-| Texte | Taille, police (Palatino, Georgia, sans empattement), interligne, marges, justification |
+| Texte | Taille, police (Palatino, Georgia, sans empattement), interligne, justification |
+| Largeur du texte | En Page et Défilement : part de la largeur de l'écran occupée par le texte (60 % par défaut), ou Auto pour toute la largeur |
 | Illustrations du storyboard | Affiche l'image favorite (ou gardée) de chaque plan au début de son passage |
-| Animation des pages | Glissement lors du changement de page |
+| Animation des pages | En double page, la feuille tourne autour de la reliure ; en page simple, la page glisse |
 
-Tourner les pages : flèches du clavier, Espace, Page précédente / suivante, molette, clic sur le bord gauche ou droit de la page, ou glissement du doigt sur écran tactile. Un clic au centre affiche ou masque les barres, qui s'effacent aussi seules pendant la lecture. **Sommaire** mène à un chapitre, la barre du bas à n'importe quelle page. F passe en plein écran, Échap quitte le mode lecture.
+Tourner les pages : flèches du clavier, Espace, Page précédente / suivante, molette, clic sur le bord gauche ou droit de la page, ou glissement du doigt sur écran tactile. Un clic au centre affiche ou masque les barres, qui s'effacent aussi seules pendant la lecture. **Sommaire** mène à un chapitre, la barre du bas à n'importe quelle page, **Rechercher** (Ctrl+F) à chaque occurrence d'un mot dans le livre. F passe en plein écran, Échap quitte le mode lecture.
+
+### Recherche
+
+Ctrl+F ouvre la recherche dans Édition (tout le livre, ou le chapitre en cours de modification dans l'éditeur) et dans le mode lecture. Elle ne tient compte ni des majuscules, ni des accents, ni des variantes d'apostrophe. Entrée passe au résultat suivant, Maj+Entrée au précédent, Échap ferme la barre.
+
+### Points relevés dans le texte
+
+Les remarques du storyboard (`remarks` dans `storyboard.json`) peuvent pointer vers le texte : `[texte affiché](L15)` ouvre Édition à la ligne 15 et surligne « texte affiché » ; `[texte affiché](L20 "passage")` surligne « passage ». Si des lignes ont été ajoutées ou retirées depuis, le passage est cherché dans les lignes voisines.
 
 ## Envoi des modifications sur GitHub
 
-Le bouton **Commit et push** sert aux données des livres (texte, bible, storyboard, licence, dans `books/`) : le code de Lantern n'est jamais envoyé par ce bouton. Il enregistre les fichiers modifiés dans un commit, récupère les changements déjà présents sur GitHub, puis envoie le tout sur la branche courante. Le nombre affiché sur le bouton indique les fichiers modifiés depuis le dernier commit.
+Le bouton **Commit et push** sert aux données des livres (texte, bible, storyboard, licence, dans `books/`) : le code de Lantern n'est jamais envoyé par ce bouton. Il enregistre les fichiers modifiés dans un commit, puis l'envoie sur la branche courante. Si la branche a avancé sur GitHub entre-temps, Git fusionne le commit avec elle sans modifier les fichiers du PC : le code installé reste celui de la dernière release, et les changements venus de GitHub (code ou données) arrivent avec la release suivante. Le nombre affiché sur le bouton indique les fichiers modifiés depuis le dernier commit.
 
 Prérequis :
 
@@ -88,12 +97,12 @@ Prérequis :
 - un accès à GitHub déjà configuré pour Git sur le PC (le gestionnaire d'identifiants de Git pour Windows ouvre une fenêtre de connexion au premier envoi) ;
 - un nom et un e-mail Git ; s'ils manquent, Lantern les demande et les enregistre dans le dépôt.
 
-Si les changements récupérés sur GitHub touchent les mêmes lignes que les modifications locales, l'envoi est annulé : le commit reste sur le PC et la fusion se fait à la main (`git pull`). Si le code de Lantern a été mis à jour par ces changements, Lantern demande à être relancé.
+Si les changements présents sur GitHub touchent les mêmes lignes que les modifications locales, l'envoi est annulé : le commit reste sur le PC et la fusion se fait à la main. Cette fusion demande Git 2.38 ou plus récent.
 
 ## Règles
 
 - **Chaque livre a sa licence**, choisie depuis le badge à côté du titre dans l'application. Elle est enregistrée dans `book.json` et rédigée dans le fichier `LICENSE.md` du livre. *Livre* est sous licence **tous droits réservés** ([books/livre/LICENSE.md](books/livre/LICENSE.md)).
-- **Le texte du roman n'est modifié que par son auteur**, depuis la vue Lecture. Lantern ne réécrit jamais le roman de lui-même.
+- **Le texte du roman n'est modifié que par son auteur**, depuis la vue Édition. Lantern ne réécrit jamais le roman de lui-même.
 - Les images déposées restent en local (`books/<livre>/images/`) et ne sont pas versionnées.
 
 ## Organisation du dépôt

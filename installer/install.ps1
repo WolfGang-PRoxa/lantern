@@ -77,6 +77,12 @@ function ForgetLogin($dir) {
   GitQuiet -C $dir config --unset credential.https://github.com.username | Out-Null
 }
 
+# Dernière version publiée (release) : le tag « vX.Y.Z » le plus récent. Lantern n'installe que des releases.
+function LatestRelease($dir) {
+  GitQuiet -C $dir fetch --quiet --force --no-tags origin '+refs/tags/v*:refs/tags/v*' | Out-Null
+  GitQuiet -C $dir tag --list 'v*' --sort=-v:refname | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Select-Object -First 1
+}
+
 function SignInNotice {
   Info 'Une page GitHub va s''ouvrir dans le navigateur : se connecter si besoin, puis cliquer sur « Authorize ».'
   Info 'L''installation continue ensuite toute seule.'
@@ -123,9 +129,13 @@ try {
     }
     & git -C $InstallDir fetch --quiet origin $Branch
     if ($LASTEXITCODE -ne 0) { throw 'Impossible de récupérer Lantern sur GitHub (connexion refusée, ou compte sans accès au dépôt).' }
-    GitQuiet -C $InstallDir merge --ff-only --quiet "origin/$Branch" | Out-Null
-    if ($LASTEXITCODE -ne 0) { Warn 'Mise à jour impossible pour l''instant (modifications locales en conflit) : la version installée est conservée.' }
-    else { Info 'Installation existante mise à jour.' }
+    $release = LatestRelease $InstallDir
+    if (-not $release) { Warn 'Aucune version publiée trouvée sur GitHub : la version installée est conservée.' }
+    else {
+      GitQuiet -C $InstallDir merge --ff-only --quiet "refs/tags/$release" | Out-Null
+      if ($LASTEXITCODE -ne 0) { Warn 'Mise à jour impossible pour l''instant (modifications locales en conflit) : la version installée est conservée.' }
+      else { Info "Installation existante mise à jour (version $($release.TrimStart('v')))." }
+    }
   } else {
     if ((Test-Path $InstallDir) -and (Get-ChildItem -Force $InstallDir | Select-Object -First 1)) {
       throw "Le dossier $InstallDir existe déjà et n'est pas une installation de Lantern. Le renommer ou le supprimer, puis relancer l'installeur."
@@ -136,7 +146,10 @@ try {
     & git @cloneArgs
     if ($LASTEXITCODE -ne 0) { throw 'Impossible de récupérer Lantern sur GitHub (connexion refusée, ou compte sans accès au dépôt).' }
     if ($extra.Count) { RunGit -C $InstallDir config --add credential.helper manager }
-    Info 'Lantern est copié.'
+    # Le clone arrive sur le dernier commit de main : on se place sur la dernière version publiée.
+    $release = LatestRelease $InstallDir
+    if ($release) { RunGit -C $InstallDir reset --quiet --hard "refs/tags/$release"; Info "Lantern $($release.TrimStart('v')) est copié." }
+    else { Info 'Lantern est copié.' }
   }
   $login = StoredLogin
   if ($login) { RunGit -C $InstallDir config credential.https://github.com.username $login; Info "Compte GitHub : $login." }

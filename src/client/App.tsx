@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import type { BibleEntry, Book, BookSummary, GitStatus, Storyboard } from './types';
 import Reader from './views/Reader';
+import type { Focus } from './views/Reader';
 import StoryboardView from './views/StoryboardView';
 import BibleView from './views/BibleView';
 import LicenseDialog from './views/LicenseDialog';
@@ -13,7 +14,7 @@ import { chapterOfLine } from './text';
 type View = 'lecture' | 'storyboard' | 'bible' | 'parametres';
 
 const VIEWS: { id: View; label: string }[] = [
-  { id: 'lecture', label: 'Lecture' },
+  { id: 'lecture', label: 'Édition' },
   { id: 'storyboard', label: 'Storyboard' },
   { id: 'bible', label: 'Bible' },
 ];
@@ -25,7 +26,7 @@ export default function App() {
   const [board, setBoard] = useState<Storyboard | null>(null);
   const [bible, setBible] = useState<BibleEntry[]>([]);
   const [view, setView] = useState<View>(() => (localStorage.getItem('lantern.view') as View) || 'lecture');
-  const [focusLine, setFocusLine] = useState<number | null>(null);
+  const [focus, setFocus] = useState<Focus | null>(null);
   const [error, setError] = useState('');
   const [showLicense, setShowLicense] = useState(false);
   const [showGit, setShowGit] = useState(false);
@@ -34,6 +35,7 @@ export default function App() {
   const pendingSaves = useRef(new Set<Promise<unknown>>());
 
   // État Git (nombre de fichiers modifiés), rafraîchi régulièrement et au retour sur la fenêtre.
+  const clearFocus = useCallback(() => setFocus(null), []);
   const refreshGit = useCallback(() => {
     api.gitStatus().then(setGit, () => setGit(null));
   }, []);
@@ -95,8 +97,8 @@ export default function App() {
   const changes = git?.available ? git.files.length : 0;
   const unpushed = git?.available ? git.ahead : 0;
 
-  // Le mode lecture reprend à la dernière ligne lue si elle est dans le chapitre ouvert dans Lecture,
-  // sinon au début de ce chapitre. En sortant, Lecture s'ouvre sur le chapitre atteint.
+  // Le mode lecture reprend à la dernière ligne lue si elle est dans le chapitre ouvert dans Édition,
+  // sinon au début de ce chapitre. En sortant, Édition s'ouvre sur le chapitre atteint.
   const openReading = () => {
     if (!book) return;
     const chapter = book.chapters[Number(localStorage.getItem(`lantern.${book.slug}.chapter`)) || 0] ?? book.chapters[0];
@@ -128,9 +130,9 @@ export default function App() {
     return <ReadingMode key={book.slug} book={book} board={board} startLine={reading} onClose={closeReading} />;
   }
 
-  const goToLine = (line: number) => {
+  const goToLine = (line: number, text?: string) => {
     setView('lecture');
-    setFocusLine(line);
+    setFocus({ line, text });
   };
 
   return (
@@ -229,8 +231,8 @@ export default function App() {
         <Reader
           book={book}
           board={board}
-          focusLine={focusLine}
-          onFocused={() => setFocusLine(null)}
+          focus={focus}
+          onFocused={clearFocus}
           onBookChange={(b) => {
             setBook(b);
             refreshGit();

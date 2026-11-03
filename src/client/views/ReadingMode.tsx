@@ -2,7 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { CSSProperties, ReactNode } from 'react';
 import { mediaUrl } from '../api';
 import type { Book, Scene, Shot, Storyboard } from '../types';
-import { Inline, chapterOfLine, lineKind, splitTitle } from '../text';
+import { Marked, chapterOfLine, lineKind, splitTitle } from '../text';
+import type { Mark } from '../text';
+import { findAll, foldWithMap } from '../search';
+import SearchBar from './SearchBar';
 
 // Mode lecture : le livre seul, en plein écran, avec des pages à tourner.
 // Trois dispositions (page, double page, défilement continu) et des réglages de confort
@@ -13,7 +16,6 @@ type Layout = 'page' | 'double' | 'scroll';
 type Theme = 'papier' | 'sepia' | 'nuit' | 'lantern';
 type Font = 'livre' | 'georgia' | 'moderne';
 type Spacing = 'serre' | 'normal' | 'aere';
-type Margins = 'etroites' | 'normales' | 'larges';
 
 type Prefs = {
   layout: Layout;
@@ -21,10 +23,12 @@ type Prefs = {
   font: Font;
   size: number;
   spacing: Spacing;
-  margins: Margins;
   justify: boolean;
   illustrations: boolean;
   animation: boolean;
+  // Largeur du texte en mode Page et Défilement, en % de la largeur de l'écran ; « auto » = le maximum.
+  width: number;
+  widthAuto: boolean;
 };
 
 const DEFAULTS: Prefs = {
@@ -33,14 +37,18 @@ const DEFAULTS: Prefs = {
   font: 'livre',
   size: 19,
   spacing: 'normal',
-  margins: 'normales',
   justify: true,
   illustrations: true,
   animation: true,
+  width: 60,
+  widthAuto: false,
 };
 
 const PREFS_KEY = 'lantern.reading';
 const MIN_SIZE = 14;
+const MIN_WIDTH = 30;
+const MAX_WIDTH = 100;
+const FLIP_MS = 750;
 const MAX_SIZE = 30;
 
 const LAYOUTS: { id: Layout; label: string; title: string }[] = [
@@ -68,12 +76,8 @@ const SPACINGS: { id: Spacing; label: string; value: number }[] = [
   { id: 'aere', label: 'Aéré', value: 1.9 },
 ];
 
-// Largeur maximale de la ligne, en multiples de la taille du texte.
-const MARGINS: { id: Margins; label: string; measure: number }[] = [
-  { id: 'etroites', label: 'Étroites', measure: 40 },
-  { id: 'normales', label: 'Normales', measure: 33 },
-  { id: 'larges', label: 'Larges', measure: 27 },
-];
+// Double page : longueur de ligne maximale, en multiples de la taille du texte.
+const DOUBLE_MEASURE = 33;
 
 function loadPrefs(): Prefs {
   try {
@@ -107,6 +111,11 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
   const [relayout, setRelayout] = useState(0);
   const [line, setLine] = useState(startLine);
   const [progress, setProgress] = useState(0);
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState('');
+  const [current, setCurrent] = useState(0);
+  const [focusKey, setFocusKey] = useState(0);
+  const [flip, setFlip] = useState<{ dir: 1 | -1; from: number; id: number } | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -161,6 +170,33 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
   const chapters = book.chapters;
   const firstHeading = chapters.length ? chapters[0].headingLine : book.lines.length + 1;
 
+  // ----- Recherche -----
+
+  const folded = useMemo(() => book.lines.map(foldWithMap), [book.lines]);
+  const shown = useMemo(() => {
+    // Lignes affichées comme paragraphes (le titre du livre et les titres de chapitres sont mis en forme à part).
+    const set = new Set<number>();
+    const heads = new Set(chapters.map((c) => c.headingLine));
+    book.lines.forEach((l, i) => {
+      if (l.trim() && !heads.has(i + 1) && !(i + 1 < firstHeading && l.trim() === book.title.trim())) set.add(i + 1);
+    });
+    return set;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book]);
+  const matches = useMemo(
+    () => (searching && query.trim() ? findAll(folded, query).filter((m) => shown.has(m.line)) : []),
+    [searching, query, folded, shown],
+  );
+  const active = matches.length ? matches[Math.min(current, matches.length - 1)] : null;
+  const marksByLine = useMemo(() => {
+    const map = new Map<number, Mark[]>();
+    for (const m of matches) {
+      const mark: Mark = m === active ? { start: m.start, end: m.end, className: 'hit current' } : { start: m.start, end: m.end, className: 'hit' };
+      map.set(m.line, [...(map.get(m.line) ?? []), mark]);
+    }
+    return map;
+  }, [matches, active]);
+
   const content = useMemo(() => {
     const out: ReactNode[] = [];
     const paragraph = (n: number, first: boolean) => {
@@ -185,7 +221,7 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
       }
       out.push(
         <p key={n} className={`rm-p ${kind}${first && kind === 'text' ? ' first' : ''}`} data-line={n}>
-          <Inline text={text} />
+          <Marked text={text} marks={marksByLine.get(n)} />
         </p>,
       );
     };
@@ -224,7 +260,7 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
       for (let n = from; n <= to; n++) paragraph(n, n === from);
     }
     return out;
-  }, [book, chapters, firstHeading, illustrations, prefs.illustrations]);
+  }, [book, chapters, firstHeading, illustrations, prefs.illustrations, marksByLine]);
 
   // ----- Géométrie -----
 
@@ -233,9 +269,14 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
   const double = prefs.layout === 'double' && box.w >= 900;
   const cols = double ? 2 : 1;
   const padX = narrow ? 22 : 56;
-  const measure = (MARGINS.find((m) => m.id === prefs.margins) ?? MARGINS[1]).measure * prefs.size;
-  const pageBudget = double ? (box.w - 32) / 2 : box.w - (narrow ? 0 : 32);
-  const textW = Math.max(160, Math.floor(Math.min(measure, pageBudget - 2 * padX)));
+  // Page et Défilement : largeur choisie en % de l'écran (Auto = tout l'écran).
+  // Double page : chaque page occupe la moitié de l'écran, avec une longueur de ligne confortable.
+  const maxSheet = box.w - (narrow ? 0 : 32);
+  const share = prefs.widthAuto ? 1 : Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, prefs.width)) / 100;
+  const textW = double
+    ? Math.max(160, Math.floor(Math.min(DOUBLE_MEASURE * prefs.size, maxSheet / 2 - 2 * padX)))
+    : Math.max(160, Math.floor(Math.min(maxSheet, prefs.widthAuto ? maxSheet : box.w * share) - 2 * padX));
+  const scrollW = prefs.widthAuto ? box.w : Math.max(320, Math.round(box.w * share));
   const gap = 2 * padX;
   const stride = textW + gap;
   const headH = 52;
@@ -312,14 +353,20 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
     return () => cancelAnimationFrame(id);
   }, [instant]);
 
+  // animate : page tournée (double page) ou glissée (page simple), seulement pour la page voisine.
   const go = useCallback(
-    (p: number, at?: number) => {
+    (p: number, at?: number, animate = false) => {
       const target = Math.min(lastPage, Math.max(0, p - (p % step)));
+      if (animate && double && prefs.animation && Math.abs(target - page) === 2) {
+        setFlip({ dir: target > page ? 1 : -1, from: page, id: Date.now() });
+      } else if (!animate) {
+        setFlip(null);
+      }
       setPage(target);
       remember(at ?? lineAtPage(target));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lastPage, step, starts, remember],
+    [lastPage, step, starts, remember, double, prefs.animation, page],
   );
 
   // ----- Défilement continu -----
@@ -335,7 +382,7 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
     if (target) box.scrollTop = target.offsetTop - 32;
     updateScroll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scroll, prefs.size, prefs.font, prefs.spacing, prefs.margins, prefs.justify, content, relayout]);
+  }, [scroll, prefs.size, prefs.font, prefs.spacing, scrollW, prefs.justify, content, relayout]);
 
   const scrollTick = useRef(0);
   const updateScroll = () => {
@@ -399,12 +446,51 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
     return () => window.clearTimeout(hideTimer.current);
   }, [showChrome]);
 
-  const next = () => go(page + step);
-  const prev = () => go(page - step);
+  const openSearch = () => {
+    setSearching(true);
+    setPanel(null);
+    setFocusKey((k) => k + 1);
+  };
+
+  // Nouvelle recherche : premier résultat à partir de la position de lecture.
+  const changeQuery = (q: string) => {
+    setQuery(q);
+    const list = findAll(folded, q).filter((m) => shown.has(m.line));
+    const i = list.findIndex((m) => m.line >= anchor.current);
+    setCurrent(i < 0 ? 0 : i);
+  };
+  const moveMatch = (delta: 1 | -1) =>
+    setCurrent((c) => (matches.length ? (Math.min(c, matches.length - 1) + delta + matches.length) % matches.length : 0));
+
+  // Aller au résultat courant : la page qui le contient, ou le défilement jusqu'à lui.
+  useEffect(() => {
+    if (!active) return;
+    const id = requestAnimationFrame(() => {
+      const flow = flowRef.current;
+      const el = flow?.querySelector<HTMLElement>('mark.current');
+      if (!flow || !el) return;
+      if (scroll) {
+        el.scrollIntoView({ block: 'center' });
+        return;
+      }
+      const p = Math.max(0, Math.floor((el.getBoundingClientRect().left - flow.getBoundingClientRect().left + 2) / stride));
+      if (p < page || p >= page + step) go(p, active.line);
+    });
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, starts, scroll]);
+
+  const next = () => go(page + step, undefined, true);
+  const prev = () => go(page - step, undefined, true);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        openSearch();
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -535,7 +621,7 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
     columnCount: cols,
     columnGap: gap,
     transform: `translate3d(${-page * stride}px, 0, 0)`,
-    transition: prefs.animation && !instant ? 'transform 0.45s cubic-bezier(0.22, 0.7, 0.2, 1)' : 'none',
+    transition: prefs.animation && !instant && !double ? 'transform 0.45s cubic-bezier(0.22, 0.7, 0.2, 1)' : 'none',
   };
 
   const folio = (p: number) => (p < pages ? p + 1 : '');
@@ -549,7 +635,7 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
     <div
       className={`rm-flow${prefs.justify ? ' justify' : ''}${scroll ? ' scroll' : ''}`}
       ref={flowRef}
-      style={scroll ? undefined : flowStyle}
+      style={scroll ? { maxWidth: scrollW, padding: `48px ${padX}px 30vh` } : flowStyle}
       lang="fr"
     >
       {content}
@@ -561,7 +647,7 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
 
   return (
     <div
-      className={`reading-mode${chrome || panel ? '' : ' chrome-hidden'}`}
+      className={`reading-mode${chrome || panel || searching ? '' : ' chrome-hidden'}`}
       data-theme={prefs.theme}
       style={rootStyle}
       ref={rootRef}
@@ -576,11 +662,32 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
         <button className="rm-button" onClick={close} title="Quitter le mode lecture (Échap)">
           <span aria-hidden>←</span> Quitter
         </button>
-        <div className="rm-where">
-          <span className="rm-booktitle">{book.title}</span>
-          {currentChapter && <span className="rm-chap"> · {currentChapter.title}</span>}
-        </div>
+        {searching ? (
+          <SearchBar
+            className="rm-search"
+            query={query}
+            onQuery={changeQuery}
+            count={matches.length}
+            current={Math.min(current, Math.max(0, matches.length - 1))}
+            onMove={moveMatch}
+            onClose={() => {
+              setSearching(false);
+              rootRef.current?.focus();
+            }}
+            focusKey={focusKey}
+            placeholder="Rechercher dans le livre"
+            where={active ? chapterOfLine(chapters, active.line)?.title : undefined}
+          />
+        ) : (
+          <div className="rm-where">
+            <span className="rm-booktitle">{book.title}</span>
+            {currentChapter && <span className="rm-chap"> · {currentChapter.title}</span>}
+          </div>
+        )}
         <div className="rm-tools">
+          <button className={searching ? 'rm-button on' : 'rm-button'} onClick={openSearch} title="Rechercher dans le livre (Ctrl+F)">
+            Rechercher
+          </button>
           <button
             className={panel === 'sommaire' ? 'rm-button on' : 'rm-button'}
             onClick={() => setPanel(panel === 'sommaire' ? null : 'sommaire')}
@@ -661,9 +768,31 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
             <Row label="Interligne">
               <Choice options={SPACINGS} value={prefs.spacing} onChange={(v) => set('spacing', v)} />
             </Row>
-            <Row label="Marges">
-              <Choice options={MARGINS} value={prefs.margins} onChange={(v) => set('margins', v)} />
-            </Row>
+            {prefs.layout !== 'double' && (
+              <Row label="Largeur du texte">
+                <div className="rm-size">
+                  <button
+                    className={prefs.widthAuto ? 'rm-step wide on' : 'rm-step wide'}
+                    onClick={() => set('widthAuto', !prefs.widthAuto)}
+                    title="Auto : toute la largeur de l'écran"
+                    aria-pressed={prefs.widthAuto}
+                  >
+                    Auto
+                  </button>
+                  <input
+                    type="range"
+                    min={MIN_WIDTH}
+                    max={MAX_WIDTH}
+                    step={5}
+                    value={prefs.width}
+                    onChange={(e) => setPrefs((p) => ({ ...p, width: Number(e.target.value), widthAuto: false }))}
+                    aria-label="Largeur du texte en pourcentage de l'écran"
+                    className={prefs.widthAuto ? 'off' : ''}
+                  />
+                  <span className="rm-value">{prefs.widthAuto ? 'max' : `${prefs.width} %`}</span>
+                </div>
+              </Row>
+            )}
             <label className="rm-check">
               <input type="checkbox" className="switch" checked={prefs.justify} onChange={(e) => set('justify', e.target.checked)} />
               Texte justifié
@@ -711,6 +840,18 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
               <div className="rm-window" style={{ left: padX, top: headH, width: cols * textW + (cols - 1) * gap, height: textH }}>
                 {bookFlow}
               </div>
+              {flip && double && (
+                <PageFlip
+                  key={flip.id}
+                  dir={flip.dir}
+                  from={flip.from}
+                  source={flowRef}
+                  geometry={{ stride, textW, textH, padX, headH, footH }}
+                  header={running}
+                  folio={folio}
+                  onDone={() => setFlip((f) => (f?.id === flip.id ? null : f))}
+                />
+              )}
             </div>
           )}
         </div>
@@ -755,6 +896,115 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
             ›
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+type Geometry = { stride: number; textW: number; textH: number; padX: number; headH: number; footH: number };
+type Side = 'left' | 'right';
+
+// Une page figée : copie du texte mis en page, décalée sur la page voulue, avec son titre courant et son numéro.
+function PageFace({
+  source,
+  page,
+  side,
+  geometry: g,
+  header,
+  folio,
+  className = '',
+  style,
+}: {
+  source: React.RefObject<HTMLDivElement>;
+  page: number;
+  side: Side;
+  geometry: Geometry;
+  header: (p: number, side: Side) => string;
+  folio: (p: number) => number | string;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const holder = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const src = source.current;
+    const box = holder.current;
+    if (!src || !box) return;
+    const copy = src.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+    copy.style.transition = 'none';
+    copy.style.transform = `translate3d(${-page * g.stride}px, 0, 0)`;
+    box.replaceChildren(copy);
+  }, [source, page, g.stride]);
+  return (
+    <div className={`rm-sheet ${side} rm-face ${className}`} style={style}>
+      <div className="rm-running" style={{ height: g.headH }}>{header(page, side)}</div>
+      <div className="rm-window" ref={holder} style={{ left: g.padX, top: g.headH, width: g.textW, height: g.textH }} />
+      <div className="rm-folio" style={{ height: g.footH }}>{folio(page)}</div>
+      <div className="rm-face-shade" />
+    </div>
+  );
+}
+
+// Double page : la feuille tourne autour de la reliure. En avant, la page de droite se soulève et se
+// rabat à gauche en montrant son verso (la nouvelle page de gauche) ; en arrière, l'inverse.
+// Derrière la feuille, le livre affiche déjà la double page d'arrivée.
+function PageFlip({
+  dir,
+  from,
+  source,
+  geometry: g,
+  header,
+  folio,
+  onDone,
+}: {
+  dir: 1 | -1;
+  from: number;
+  source: React.RefObject<HTMLDivElement>;
+  geometry: Geometry;
+  header: (p: number, side: Side) => string;
+  folio: (p: number) => number | string;
+  onDone: () => void;
+}) {
+  const leaf = useRef<HTMLDivElement>(null);
+  const reveal = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = leaf.current;
+    if (!el) return;
+    const easing = 'cubic-bezier(0.45, 0.05, 0.25, 1)';
+    const turn = el.animate(
+      [
+        { transform: 'rotateY(0deg)' },
+        { transform: `rotateY(${dir > 0 ? -90 : 90}deg) translateZ(1px)`, offset: 0.5 },
+        { transform: `rotateY(${dir > 0 ? -180 : 180}deg)` },
+      ],
+      { duration: FLIP_MS, easing, fill: 'forwards' },
+    );
+    const [front, back] = Array.from(el.querySelectorAll<HTMLElement>('.rm-face-shade'));
+    front?.animate([{ opacity: 0 }, { opacity: 0.45 }], { duration: FLIP_MS / 2, easing: 'ease-in', fill: 'forwards' });
+    back?.animate([{ opacity: 0.45 }, { opacity: 0.45, offset: 0.5 }, { opacity: 0 }], { duration: FLIP_MS, easing: 'ease-out', fill: 'forwards' });
+    reveal.current?.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: FLIP_MS, easing: 'ease-in', fill: 'forwards' });
+    turn.finished.then(onDone, () => {});
+    return () => turn.cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const face = { source, geometry: g, header, folio };
+  // En avant : la page de gauche reste, la page de droite tourne (recto : ancienne droite, verso : nouvelle gauche).
+  // En arrière : la page de droite reste, la page de gauche tourne (recto : ancienne gauche, verso : nouvelle droite).
+  const still = dir > 0 ? { page: from, side: 'left' as Side, left: 0 } : { page: from + 1, side: 'right' as Side, left: g.stride };
+  const front = dir > 0 ? { page: from + 1, side: 'right' as Side } : { page: from, side: 'left' as Side };
+  const back = dir > 0 ? { page: from + 2, side: 'left' as Side } : { page: from - 1, side: 'right' as Side };
+  return (
+    <div className="rm-flip" aria-hidden>
+      <PageFace {...face} page={still.page} side={still.side} style={{ left: still.left, width: g.stride }} />
+      <div ref={reveal} className={`rm-flip-reveal ${dir > 0 ? 'right' : 'left'}`} style={{ left: dir > 0 ? g.stride : 0, width: g.stride }} />
+      <div
+        ref={leaf}
+        className="rm-leaf"
+        style={{ left: dir > 0 ? g.stride : 0, width: g.stride, transformOrigin: dir > 0 ? 'left center' : 'right center' }}
+      >
+        <PageFace {...face} page={front.page} side={front.side} className="front" style={{ left: 0, width: '100%' }} />
+        <PageFace {...face} page={back.page} side={back.side} className="back" style={{ left: 0, width: '100%' }} />
       </div>
     </div>
   );

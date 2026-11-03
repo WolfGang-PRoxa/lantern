@@ -133,7 +133,7 @@ export default function SettingsView({ onError }: Props) {
         <h2>Mises à jour</h2>
         <Switch
           label="Mettre à jour Lantern à chaque lancement"
-          hint="Au démarrage, Lantern récupère la dernière version sur GitHub. Les livres modifiés sur ce PC sont conservés."
+          hint="Au démarrage, Lantern passe à la dernière version publiée (release) sur GitHub. Le code poussé sans release n'est jamais installé. Les livres modifiés sur ce PC sont conservés."
           checked={settings.autoUpdate}
           disabled={saving === 'autoUpdate'}
           onChange={(v) => save('autoUpdate', v)}

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { api, mediaUrl } from '../api';
 import { resolvePrompt, unresolvedTokens } from '../prompts';
+import { parseLinks } from '../search';
 import type { BibleEntry, ImageStatus, Scene, Shot, Storyboard } from '../types';
 
 type Props = {
@@ -9,7 +10,7 @@ type Props = {
   bible: BibleEntry[];
   onChange: (b: Storyboard) => void;
   onBoardReplaced: (b: Storyboard) => void;
-  onGoToLine: (line: number) => void;
+  onGoToLine: (line: number, text?: string) => void;
   onError: (msg: string) => void;
 };
 
@@ -55,7 +56,7 @@ function ShotCard({
   showRejected: boolean;
   update: (patch: Partial<Shot>) => void;
   onUploaded: (b: Storyboard) => void;
-  onGoToLine: (line: number) => void;
+  onGoToLine: (line: number, text?: string) => void;
   onError: (msg: string) => void;
 }) {
   const [note, setNote] = useState(shot.note);
@@ -192,7 +193,17 @@ export default function StoryboardView({ slug, board, bible, onChange, onBoardRe
           <summary>Points relevés dans le texte ({board.remarks.length})</summary>
           <ul>
             {board.remarks.map((r, i) => (
-              <li key={i}>{r}</li>
+              <li key={i}>
+                {parseLinks(r).map((part, j) =>
+                  typeof part === 'string' ? (
+                    <Fragment key={j}>{part}</Fragment>
+                  ) : (
+                    <button key={j} className="text-link" onClick={() => onGoToLine(part.line, part.text)} title={`Voir dans le texte (ligne ${part.line})`}>
+                      {part.label}
+                    </button>
+                  ),
+                )}
+              </li>
             ))}
           </ul>
         </details>

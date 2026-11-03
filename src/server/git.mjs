@@ -175,33 +175,19 @@ export function commitAndPush({ message, paths } = {}) {
       committed = await tryGit(['rev-parse', '--short', 'HEAD']);
     }
 
-    // Récupère d'abord ce qui a été envoyé sur GitHub depuis ailleurs, puis rejoue le commit par-dessus.
-    const before = await tryGit(['rev-parse', 'HEAD']);
+    // Le code installé reste celui de la dernière release : on ne récupère PAS la branche dans le dossier
+    // de Lantern. Si GitHub a avancé, les commits de ce PC y sont fusionnés sans toucher aux fichiers locaux.
+    const later = (msg) => `${msg}${committed ? ' Le commit est enregistré sur ce PC, il partira au prochain envoi.' : ''}`;
     try {
-      await git(['fetch', '--quiet', 'origin', branch], { timeout: 2 * MINUTE });
+      await git(['fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], { timeout: 2 * MINUTE });
     } catch (err) {
-      throw httpError(502, `${explainPushError(err)}${committed ? ' Le commit est enregistré sur ce PC, il partira au prochain envoi.' : ''}`, { committed });
+      throw httpError(502, later(explainPushError(err)), { committed });
     }
-    const incoming = Number(await tryGit(['rev-list', '--count', `HEAD..origin/${branch}`])) || 0;
-    let updatedFiles = [];
-    if (incoming) {
-      updatedFiles = (await tryGit(['diff', '--name-only', `HEAD...origin/${branch}`])).split('\n').filter(Boolean);
-      try {
-        await git(['rebase', '--autostash', `origin/${branch}`]);
-      } catch (err) {
-        await tryGit(['rebase', '--abort']);
-        throw httpError(
-          409,
-          `Les changements de GitHub touchent les mêmes lignes que les tiens : l'envoi est annulé.${committed ? ' Le commit est enregistré sur ce PC.' : ''} Il faut fusionner à la main (git pull).`,
-          { committed },
-        );
-      }
-    }
-
-    const pending = Number(await tryGit(['rev-list', '--count', `origin/${branch}..HEAD`])) || 0;
+    const remote = `origin/${branch}`;
+    const pending = Number(await tryGit(['rev-list', '--count', `${remote}..HEAD`])) || 0;
     if (pending) {
       // Garde-fou : des commits locaux faits à la main peuvent contenir du code ; ceux-là ne partent pas par le bouton.
-      const outgoing = (await tryGit(['diff', '--name-only', `origin/${branch}...HEAD`])).split('\n').filter(Boolean);
+      const outgoing = (await tryGit(['diff', '--name-only', `${remote}...HEAD`])).split('\n').filter(Boolean);
       const code = outgoing.filter((f) => !isData(f));
       if (code.length)
         throw httpError(
@@ -209,22 +195,44 @@ export function commitAndPush({ message, paths } = {}) {
           `Des commits de ce PC contiennent des fichiers hors des livres (${code.slice(0, 3).join(', ')}${code.length > 3 ? '…' : ''}) : le bouton n'envoie que les données des livres, l'envoi est annulé.${committed ? ' Le commit est enregistré sur ce PC.' : ''}`,
           { committed },
         );
-      try {
-        await git(['push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], { timeout: 3 * MINUTE });
-      } catch (err) {
-        throw httpError(502, `${explainPushError(err)}${committed ? ' Le commit est enregistré sur ce PC, il partira au prochain envoi.' : ''}`, { committed });
+
+      let target = 'HEAD';
+      const behind = Number(await tryGit(['rev-list', '--count', `HEAD..${remote}`])) || 0;
+      if (behind) {
+        // Fusion calculée par Git sans dossier de travail (git merge-tree, Git 2.38 ou plus récent).
+        let tree;
+        try {
+          tree = (await git(['merge-tree', '--write-tree', '--no-messages', remote, 'HEAD'])).trim().split('\n')[0];
+        } catch (err) {
+          const text = `${err.stderr || ''}${err.message || ''}`;
+          if (/unknown option|usage: git merge-tree/i.test(text))
+            throw httpError(409, later('Git est trop ancien pour cet envoi : installer la dernière version de Git pour Windows, puis réessayer.'), { committed });
+          throw httpError(
+            409,
+            later("Les mêmes lignes ont aussi changé sur GitHub : l'envoi est annulé. Il faut fusionner à la main (git pull)."),
+            { committed },
+          );
+        }
+        const subject = (await tryGit(['log', '-1', '--format=%s', 'HEAD'])) || 'données des livres';
+        target = await tryGit(['commit-tree', tree, '-p', remote, '-p', 'HEAD', '-m', `Fusionne « ${subject} » avec ${branch}`]);
+        if (!target) throw httpError(500, later("La fusion avec GitHub n'a pas pu être enregistrée."), { committed });
       }
+      try {
+        await git(['push', '--quiet', 'origin', `${target}:refs/heads/${branch}`], { timeout: 3 * MINUTE });
+      } catch (err) {
+        throw httpError(502, later(explainPushError(err)), { committed });
+      }
+      // Le commit de fusion est maintenant sur GitHub : la référence locale le suit (le dossier de travail ne change pas).
+      if (target !== 'HEAD') await tryGit(['update-ref', `refs/remotes/${remote}`, target]);
     }
 
-    const after = await tryGit(['rev-parse', 'HEAD']);
     return {
-      // Le rebase a pu changer l'identifiant du commit : on renvoie celui qui est réellement sur GitHub.
-      committed: committed && (await tryGit(['rev-parse', '--short', 'HEAD'])),
+      committed,
       pushed: pending,
-      received: incoming,
-      // Si le code de Lantern a changé, il faut relancer l'application pour en profiter.
-      restartNeeded: updatedFiles.some((f) => /^(src\/|package(-lock)?\.json$|index\.html$|vite\.config)/.test(f)),
-      reloadNeeded: before !== after && incoming > 0,
+      // Le code et les données venus de GitHub arrivent avec la prochaine release, pas par ce bouton.
+      received: 0,
+      restartNeeded: false,
+      reloadNeeded: false,
       branch,
     };
   });
