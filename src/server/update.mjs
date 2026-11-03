@@ -162,12 +162,50 @@ export function electronInstalled(root = ROOT) {
   }
 }
 
+const ELECTRON_EXE = { win32: 'electron.exe', darwin: 'Electron.app/Contents/MacOS/Electron' }[process.platform] || 'electron';
+
+// Décompresse une archive zip avec les outils du système (tar.exe est fourni avec Windows 10 et 11).
+async function unzip(zip, dest) {
+  if (process.platform === 'win32') {
+    const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+    try {
+      await run(tar, ['-xf', zip, '-C', dest], { timeout: 10 * MINUTE });
+      return;
+    } catch {
+      const ps = `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${dest.replace(/'/g, "''")}' -Force`;
+      await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 10 * MINUTE });
+      return;
+    }
+  }
+  await run('unzip', ['-q', '-o', zip, '-d', dest], { timeout: 10 * MINUTE });
+}
+
+// Télécharge Electron (ou le reprend du cache) puis le décompresse dans node_modules/electron/dist.
+// Le script d'installation du paquet « electron » s'arrête parfois après le premier fichier de l'archive
+// avec les versions récentes de Node, sans signaler d'erreur : Lantern fait donc la décompression lui-même.
 async function installElectron(root, log) {
   if (electronInstalled(root)) return;
   log("Téléchargement de l'application de bureau (Electron)…");
-  const { file, env } = nodeCommand();
-  await run(file, [path.join(root, 'node_modules', 'electron', 'install.js')], { cwd: root, env: { ...env, ELECTRON_SKIP_BINARY_DOWNLOAD: '' }, timeout: 10 * MINUTE });
-  if (!electronInstalled(root)) throw new Error("electron.exe est toujours absent après le téléchargement.");
+  const dir = path.join(root, 'node_modules', 'electron');
+  const req = createRequire(path.join(dir, 'package.json'));
+  const { version } = req('./package.json');
+  const { downloadArtifact } = req('@electron/get');
+  const zip = await downloadArtifact({
+    version,
+    artifactName: 'electron',
+    platform: process.platform,
+    arch: process.arch,
+    checksums: req('./checksums.json'),
+  });
+  log("Installation de l'application de bureau (Electron)…");
+  const dist = path.join(dir, 'dist');
+  fs.rmSync(dist, { recursive: true, force: true });
+  fs.mkdirSync(dist, { recursive: true });
+  await unzip(zip, dist);
+  const types = path.join(dist, 'electron.d.ts');
+  if (fs.existsSync(types)) fs.renameSync(types, path.join(dir, 'electron.d.ts'));
+  fs.writeFileSync(path.join(dir, 'path.txt'), ELECTRON_EXE);
+  if (!electronInstalled(root)) throw new Error(`${ELECTRON_EXE} est absent de l'archive décompressée (${zip}).`);
 }
 
 export async function prepare({ root = ROOT, log = () => {}, canInstallDeps = true, changed = [] } = {}) {
