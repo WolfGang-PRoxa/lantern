@@ -51,7 +51,7 @@ Le premier lancement installe les dépendances (une à deux minutes).
 
 En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm start` (navigateur) ou `npm run desktop` (application).
 
-## Fonctionnalités (version 0.2.4)
+## Fonctionnalités (version 0.2.5)
 
 | Vue | Fonctionnalités |
 | --- | --- |
