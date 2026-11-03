@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { marked } from 'marked';
 import { codeBlockAfter, resolvePrompt } from '../prompts';
 import type { BibleEntry } from '../types';
+import { store } from '../store';
 
 const TYPE_LABEL: Record<string, string> = {
   style: 'Style',
@@ -28,7 +29,7 @@ function Copy({ text, label }: { text: string; label: string }) {
 }
 
 export default function BibleView({ bible }: { bible: BibleEntry[] }) {
-  const [selected, setSelected] = useState(() => localStorage.getItem('lantern.bible') || bible[0]?.id);
+  const [selected, setSelected] = useState(() => store.getItem('lantern.bible') || bible[0]?.id);
   const entry = bible.find((e) => e.id === selected) ?? bible[0];
   const html = useMemo(() => (entry ? (marked.parse(entry.markdown, { async: false }) as string) : ''), [entry]);
   const sheetPrompt = entry ? resolvePrompt(codeBlockAfter(entry.markdown, 'Planche de référence'), bible) : '';
@@ -40,7 +41,7 @@ export default function BibleView({ bible }: { bible: BibleEntry[] }) {
 
   const select = (id: string) => {
     setSelected(id);
-    localStorage.setItem('lantern.bible', id);
+    store.setItem('lantern.bible', id);
   };
 
   return (

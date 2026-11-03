@@ -7,9 +7,10 @@ import type { Mark } from '../text';
 import { findAll, foldWithMap, locate } from '../search';
 import type { Folded, Match } from '../search';
 import SearchBar from './SearchBar';
+import { store } from '../store';
 
 // Onglet Édition : le chapitre ouvert est toujours modifiable.
-// Les modifications non enregistrées de chaque chapitre restent sur ce PC (localStorage) tant qu'elles
+// Les modifications non enregistrées de chaque chapitre restent sur ce PC tant qu'elles
 // ne sont pas enregistrées ou annulées : changer de chapitre ou d'onglet ne les perd pas.
 
 export type Focus = { line: number; text?: string };
@@ -35,7 +36,7 @@ const bodyOf = (book: Book, c: Chapter) => book.lines.slice(c.startLine - 1, c.e
 // Brouillon gardé pour ce chapitre, s'il part bien du texte actuel ; sinon null.
 function storedDraft(slug: string, index: number, original: string): string | null {
   try {
-    const d = JSON.parse(localStorage.getItem(draftKey(slug, index)) || 'null');
+    const d = JSON.parse(store.getItem(draftKey(slug, index)) || 'null');
     return d && d.original === original && typeof d.text === 'string' && d.text !== original ? d.text : null;
   } catch {
     return null;
@@ -44,14 +45,14 @@ function storedDraft(slug: string, index: number, original: string): string | nu
 
 function forgetDraft(slug: string, index: number) {
   try {
-    localStorage.removeItem(draftKey(slug, index));
+    store.removeItem(draftKey(slug, index));
   } catch {
     // Rien à faire.
   }
 }
 
 export default function Reader({ book, board, focus, onFocused, onBookChange, onError }: Props) {
-  const [chapterIndex, setChapterIndex] = useState(() => Number(localStorage.getItem(`lantern.${book.slug}.chapter`)) || 0);
+  const [chapterIndex, setChapterIndex] = useState(() => Number(store.getItem(`lantern.${book.slug}.chapter`)) || 0);
   const [activeScene, setActiveScene] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ index: number; original: string; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -67,7 +68,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
   const chapterScenes = useMemo(() => (chapter ? scenesIn(board.scenes, chapter) : []), [board.scenes, chapter]);
   const highlighted = board.scenes.find((s) => s.id === activeScene);
 
-  useEffect(() => localStorage.setItem(`lantern.${book.slug}.chapter`, String(chapterIndex)), [book.slug, chapterIndex]);
+  useEffect(() => store.setItem(`lantern.${book.slug}.chapter`, String(chapterIndex)), [book.slug, chapterIndex]);
 
   // ----- Texte du chapitre et brouillon -----
 
@@ -91,8 +92,8 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
   useEffect(() => {
     if (!edit) return;
     try {
-      if (edit.text === edit.original) localStorage.removeItem(draftKey(book.slug, edit.index));
-      else localStorage.setItem(draftKey(book.slug, edit.index), JSON.stringify({ original: edit.original, text: edit.text }));
+      if (edit.text === edit.original) store.removeItem(draftKey(book.slug, edit.index));
+      else store.setItem(draftKey(book.slug, edit.index), JSON.stringify({ original: edit.original, text: edit.text }));
     } catch {
       // Stockage indisponible : le brouillon vit le temps de la session.
     }

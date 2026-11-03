@@ -11,11 +11,12 @@ import { Marked, chapterOfLine, lineKind, splitTitle } from '../text';
 import type { Mark } from '../text';
 import { findAll, foldWithMap } from '../search';
 import SearchBar from './SearchBar';
+import { store } from '../store';
 
 // Mode lecture : le livre seul, en plein écran, avec des pages à tourner.
 // Trois dispositions (page, double page, défilement continu) et des réglages de confort
 // (thème, police, taille, interligne, marges, justification, illustrations du storyboard).
-// Les réglages et la position de lecture restent sur ce PC (localStorage).
+// Les réglages et la position de lecture restent sur ce PC.
 // Le style du livre (décor, couleurs autour du texte) est enregistré avec le livre, dans book.json.
 
 type Layout = 'page' | 'double' | 'scroll';
@@ -90,7 +91,7 @@ const DOUBLE_MEASURE = 33;
 
 function loadPrefs(): Prefs {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') };
+    return { ...DEFAULTS, ...JSON.parse(store.getItem(PREFS_KEY) || '{}') };
   } catch {
     return DEFAULTS;
   }
@@ -212,7 +213,7 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
 
   useEffect(() => {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+      store.setItem(PREFS_KEY, JSON.stringify(prefs));
     } catch {
       // Stockage indisponible : les réglages valent pour cette session.
     }
@@ -223,13 +224,14 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
     (n: number) => {
       anchor.current = n;
       setLine(n);
-      try {
-        localStorage.setItem(positionKey(book.slug), String(n));
-      } catch {
-        // Position non retenue, sans gravité.
+      store.setItem(positionKey(book.slug), String(n));
+      // Le chapitre atteint devient aussi celui d'Édition : la lecture reprend là, même si Lantern a été
+      // fermé directement depuis le mode lecture.
+      if (book.chapters.length && n >= book.chapters[0].headingLine) {
+        store.setItem(`lantern.${book.slug}.chapter`, String(chapterOfLine(book.chapters, n).index));
       }
     },
-    [book.slug],
+    [book.slug, book.chapters],
   );
 
   // ----- Contenu -----

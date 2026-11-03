@@ -20,6 +20,7 @@ import {
 import { gitStatus, setIdentity, commitAndPush } from './git.mjs';
 import { readSettings, writeSettingsPatch, recordUpdate, getAutostart, setAutostart, githubAccess, githubSignIn, githubSignOut } from './settings.mjs';
 import { updateLantern, currentVersion } from './update.mjs';
+import { readPrefs, updatePrefs } from './prefs.mjs';
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((data) => res.json(data)).catch(next);
 
@@ -83,6 +84,9 @@ export function createApp(hooks = {}) {
       return { restarting: true };
     }),
   );
+  // Préférences de l'interface (réglages d'affichage, position de lecture…), gardées sur ce PC.
+  app.get('/api/prefs', wrap(() => readPrefs()));
+  app.put('/api/prefs', jsonOnly, wrap((req) => updatePrefs(req.body)));
   app.get('/api/github', wrap(() => githubAccess()));
   app.post('/api/github/signin', jsonOnly, wrap(() => githubSignIn()));
   app.post('/api/github/signout', jsonOnly, wrap(() => githubSignOut()));

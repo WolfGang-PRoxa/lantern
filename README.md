@@ -51,7 +51,7 @@ Le premier lancement installe les dépendances (une à deux minutes).
 
 En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm start` (navigateur) ou `npm run desktop` (application).
 
-## Fonctionnalités (version 0.2.0)
+## Fonctionnalités (version 0.2.1)
 
 | Vue | Fonctionnalités |
 | --- | --- |
@@ -66,7 +66,7 @@ La génération d'images depuis Lantern n'est pas encore disponible. En attendan
 
 ### Mode lecture
 
-Le mode lecture masque tout sauf le livre et reprend là où la lecture s'était arrêtée (ou au début du chapitre ouvert dans Édition). Le bouton **Aa** règle l'affichage ; les réglages et la position de lecture sont gardés sur le PC.
+Le mode lecture masque tout sauf le livre et reprend là où la lecture s'était arrêtée (ou au début du chapitre ouvert dans Édition). Le bouton **Aa** règle l'affichage. Les réglages, la position de lecture, l'onglet et le chapitre ouverts ainsi que les modifications non enregistrées sont gardés sur le PC, dans `affichage.json` du dossier des paramètres (`%APPDATA%\Lantern` sous Windows), et retrouvés à chaque lancement.
 
 | Réglage | Choix |
 | --- | --- |

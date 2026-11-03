@@ -10,6 +10,7 @@ import GitDialog from './views/GitDialog';
 import SettingsView from './views/SettingsView';
 import ReadingMode from './views/ReadingMode';
 import { chapterOfLine } from './text';
+import { store } from './store';
 
 type View = 'lecture' | 'storyboard' | 'bible' | 'parametres';
 
@@ -25,7 +26,7 @@ export default function App() {
   const [book, setBook] = useState<Book | null>(null);
   const [board, setBoard] = useState<Storyboard | null>(null);
   const [bible, setBible] = useState<BibleEntry[]>([]);
-  const [view, setView] = useState<View>(() => (localStorage.getItem('lantern.view') as View) || 'lecture');
+  const [view, setView] = useState<View>(() => (store.getItem('lantern.view') as View) || 'lecture');
   const [focus, setFocus] = useState<Focus | null>(null);
   const [error, setError] = useState('');
   const [showLicense, setShowLicense] = useState(false);
@@ -52,13 +53,13 @@ export default function App() {
   useEffect(() => {
     api.books().then((list) => {
       setBooks(list);
-      if (list.length) setSlug(localStorage.getItem('lantern.book') || list[0].slug);
+      if (list.length) setSlug(store.getItem('lantern.book') || list[0].slug);
     }, (e) => setError(e.message));
   }, []);
 
   useEffect(() => {
     if (!slug) return;
-    localStorage.setItem('lantern.book', slug);
+    store.setItem('lantern.book', slug);
     Promise.all([api.book(slug), api.storyboard(slug), api.bible(slug)]).then(
       ([b, s, bi]) => {
         setBook(b);
@@ -69,7 +70,7 @@ export default function App() {
     );
   }, [slug]);
 
-  useEffect(() => localStorage.setItem('lantern.view', view), [view]);
+  useEffect(() => store.setItem('lantern.view', view), [view]);
 
   const saveBoard = useCallback(
     async (next: Storyboard) => {
@@ -109,8 +110,8 @@ export default function App() {
   // sinon au début de ce chapitre. En sortant, Édition s'ouvre sur le chapitre atteint.
   const openReading = () => {
     if (!book) return;
-    const chapter = book.chapters[Number(localStorage.getItem(`lantern.${book.slug}.chapter`)) || 0] ?? book.chapters[0];
-    const saved = Number(localStorage.getItem(`lantern.${book.slug}.reading.line`)) || 0;
+    const chapter = book.chapters[Number(store.getItem(`lantern.${book.slug}.chapter`)) || 0] ?? book.chapters[0];
+    const saved = Number(store.getItem(`lantern.${book.slug}.reading.line`)) || 0;
     if (!chapter) setReading(saved || 1);
     else setReading(saved >= chapter.headingLine && saved <= chapter.endLine ? saved : chapter.headingLine);
   };
@@ -118,7 +119,7 @@ export default function App() {
   const closeReading = (line: number) => {
     if (book?.chapters.length) {
       const chapter = chapterOfLine(book.chapters, line);
-      if (line >= book.chapters[0].headingLine) localStorage.setItem(`lantern.${book.slug}.chapter`, String(chapter.index));
+      if (line >= book.chapters[0].headingLine) store.setItem(`lantern.${book.slug}.chapter`, String(chapter.index));
     }
     setReading(null);
   };
