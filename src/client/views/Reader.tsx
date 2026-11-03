@@ -8,10 +8,11 @@ import { findAll, foldWithMap, locate } from '../search';
 import type { Folded, Match } from '../search';
 import SearchBar from './SearchBar';
 import { store } from '../store';
+import { registerFlush } from '../autosave';
 
-// Onglet Édition : le chapitre ouvert est toujours modifiable.
-// Les modifications non enregistrées de chaque chapitre restent sur ce PC tant qu'elles
-// ne sont pas enregistrées ou annulées : changer de chapitre ou d'onglet ne les perd pas.
+// Onglet Édition : le chapitre ouvert est toujours modifiable, et chaque modification s'enregistre
+// toute seule dans le fichier du livre peu après la dernière frappe (il ne reste qu'à faire Commit et push).
+// En attendant l'enregistrement (ou s'il échoue), le brouillon de chaque chapitre est gardé sur ce PC.
 
 export type Focus = { line: number; text?: string };
 
@@ -55,7 +56,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
   const [chapterIndex, setChapterIndex] = useState(() => Number(store.getItem(`lantern.${book.slug}.chapter`)) || 0);
   const [activeScene, setActiveScene] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ index: number; original: string; text: string } | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saveState, setSaveState] = useState<'idle' | 'pending' | 'saving' | 'saved' | 'error'>('idle');
   const [pin, setPin] = useState<Pin | null>(null);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
@@ -88,7 +89,54 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     setPin(null);
   };
 
-  // Le brouillon est gardé sur ce PC à chaque frappe, et oublié dès qu'il redevient identique au texte enregistré.
+  // ----- Enregistrement automatique -----
+  // Chapitres à enregistrer (texte de départ et nouveau texte), envoyés l'un après l'autre.
+
+  const queue = useRef(new Map<number, { original: string; text: string }>());
+  const saveTimer = useRef<number>();
+  const running = useRef<Promise<void> | null>(null);
+  const latest = useRef({ slug: book.slug, onBookChange, onError });
+  latest.current = { slug: book.slug, onBookChange, onError };
+
+  const saveNow = (): Promise<void> => {
+    window.clearTimeout(saveTimer.current);
+    if (running.current) return running.current.then(() => (queue.current.size ? saveNow() : undefined));
+    if (!queue.current.size) return Promise.resolve();
+    const run = (async () => {
+      setSaveState('saving');
+      let failed = false;
+      for (const [index, job] of [...queue.current]) {
+        queue.current.delete(index);
+        const { slug, onBookChange: changed, onError: fail } = latest.current;
+        try {
+          const next = await api.saveChapter(slug, index, job.original, job.text);
+          // Ce qui a été tapé pendant l'envoi reste dans l'éditeur et partira au prochain enregistrement.
+          setEdit((e) => (e && e.index === index ? { index, original: job.text, text: e.text } : e));
+          if (!queue.current.has(index)) forgetDraft(slug, index);
+          changed(next);
+        } catch (e) {
+          failed = true;
+          fail(`Enregistrement du chapitre impossible : ${(e as Error).message}`);
+        }
+      }
+      running.current = null;
+      setSaveState(failed ? 'error' : queue.current.size ? 'pending' : 'saved');
+      if (queue.current.size && !failed) await saveNow();
+    })();
+    running.current = run;
+    return run;
+  };
+
+  const schedule = (index: number, original: string, text: string) => {
+    if (text === original) queue.current.delete(index);
+    else queue.current.set(index, { original, text });
+    if (!queue.current.size) return;
+    setSaveState('pending');
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => void saveNow(), 800);
+  };
+
+  // Le brouillon est gardé sur ce PC à chaque frappe (et oublié dès qu'il est enregistré), puis enregistré.
   useEffect(() => {
     if (!edit) return;
     try {
@@ -97,7 +145,25 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     } catch {
       // Stockage indisponible : le brouillon vit le temps de la session.
     }
+    schedule(edit.index, edit.original, edit.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [edit, book.slug]);
+
+  // Un brouillon resté d'une session précédente est enregistré à l'ouverture de son chapitre.
+  useEffect(() => {
+    if (chapter && !(edit && edit.index === chapter.index) && draft !== original) schedule(chapter.index, original, draft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapter?.index, original]);
+
+  // Avant Commit et push, et en quittant l'onglet : tout ce qui attend est enregistré tout de suite.
+  useEffect(() => {
+    const unregister = registerFlush(saveNow);
+    return () => {
+      unregister();
+      void saveNow();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Chapitres avec des modifications non enregistrées (point dans la liste).
   const unsaved = useMemo(() => {
@@ -205,27 +271,6 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
 
   // ----- Enregistrer -----
 
-  const save = async () => {
-    if (!chapter || !dirty || saving) return;
-    setSaving(true);
-    try {
-      const next = await api.saveChapter(book.slug, chapter.index, original, draft);
-      forgetDraft(book.slug, chapter.index);
-      setEdit(null);
-      onBookChange(next);
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const revert = () => {
-    if (!chapter || !dirty) return;
-    if (!confirm('Annuler les modifications de ce chapitre et revenir au texte enregistré ?')) return;
-    forgetDraft(book.slug, chapter.index);
-    setEdit({ index: chapter.index, original, text: original });
-  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -236,7 +281,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
         openSearch();
       } else if (key === 's') {
         e.preventDefault();
-        save();
+        void saveNow();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -318,7 +363,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
           <button key={c.index} className={c.index === chapter.index ? 'chapter active' : 'chapter'} onClick={() => selectChapter(c.index)}>
             <span>
               {c.title}
-              {unsaved.has(c.index) && <span className="unsaved-dot" title="Modifications non enregistrées" aria-label="Modifications non enregistrées" />}
+              {unsaved.has(c.index) && <span className="unsaved-dot" title="Modifications pas encore enregistrées" aria-label="Modifications pas encore enregistrées" />}
             </span>
             <span className="count">{scenesIn(board.scenes, c).length || ''}</span>
           </button>
@@ -329,15 +374,11 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
         <div className="text-header">
           <h1>{chapter.title}</h1>
           <div className="edit-actions">
-            {dirty && <span className="unsaved-label">Non enregistré</span>}
+            <span className={`save-state ${dirty && saveState !== 'error' ? 'pending' : saveState}`} aria-live="polite">
+              {saveState === 'error' ? "Échec de l'enregistrement" : dirty || saveState === 'saving' || saveState === 'pending' ? 'Enregistrement…' : saveState === 'saved' ? 'Enregistré' : ''}
+            </span>
             <button className="ghost" onClick={openSearch} title="Rechercher dans tout le livre (Ctrl+F)">
               Rechercher
-            </button>
-            <button className="ghost" onClick={revert} disabled={!dirty || saving} title="Revenir au texte enregistré">
-              Annuler
-            </button>
-            <button className="primary" onClick={save} disabled={!dirty || saving} title="Enregistrer le chapitre (Ctrl+S)">
-              {saving ? 'Enregistrement…' : 'Enregistrer'}
             </button>
           </div>
         </div>
@@ -358,7 +399,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
         )}
 
         <p className="hint">
-          *Texte entre astérisques* = italique. Ctrl+S enregistre le chapitre. Les numéros de ligne du storyboard peuvent se décaler si des lignes sont ajoutées ou retirées.
+          *Texte entre astérisques* = italique. Le texte s'enregistre tout seul ; il reste à l'envoyer avec Commit et push. Les numéros de ligne du storyboard peuvent se décaler si des lignes sont ajoutées ou retirées.
         </p>
         <div className="editor-wrap">
           <div className="editor-backdrop" aria-hidden>{backdrop()}</div>

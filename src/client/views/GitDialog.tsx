@@ -153,16 +153,13 @@ export default function GitDialog({ onClose, onStatus }: Props) {
             {result.restartNeeded ? ' Le code de Lantern a changé : ferme et relance Lantern pour en profiter.' : ''}
           </p>
         )}
-        <div className="dialog-actions">
-          {result.reloadNeeded && (
-            <button className="ghost" onClick={() => window.location.reload()}>
+        {result.reloadNeeded && (
+          <div className="dialog-actions">
+            <button className="primary" onClick={() => window.location.reload()}>
               Recharger les fichiers
             </button>
-          )}
-          <button className="primary" onClick={onClose}>
-            Fermer
-          </button>
-        </div>
+          </div>
+        )}
       </>
     );
   } else {
@@ -205,7 +202,7 @@ export default function GitDialog({ onClose, onStatus }: Props) {
         )}
         <p className="hint">
           Seules les données des livres (texte, bible, storyboard, licence) sont envoyées, jamais le code de Lantern. Les images déposées restent sur ce
-          PC. Un chapitre en cours d'édition doit être enregistré pour être inclus.
+          PC. Le texte modifié dans Édition est enregistré automatiquement et apparaît ici.
           {status.ignored > 0 &&
             ` ${status.ignored} fichier${status.ignored > 1 ? 's' : ''} hors des livres modifié${status.ignored > 1 ? 's' : ''} sur ce PC ${status.ignored > 1 ? 'sont ignorés' : 'est ignoré'}.`}
         </p>

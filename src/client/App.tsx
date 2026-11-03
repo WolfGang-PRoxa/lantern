@@ -10,6 +10,7 @@ import GitDialog from './views/GitDialog';
 import SettingsView from './views/SettingsView';
 import ReadingMode from './views/ReadingMode';
 import { chapterOfLine } from './text';
+import { flushAll } from './autosave';
 import { store } from './store';
 
 type View = 'lecture' | 'storyboard' | 'bible' | 'parametres';
@@ -91,6 +92,7 @@ export default function App() {
 
   // Attend la fin des enregistrements en cours (une note quittée juste avant le clic, par exemple).
   const openGit = async () => {
+    await flushAll();
     await Promise.allSettled([...pendingSaves.current]);
     setShowGit(true);
   };
