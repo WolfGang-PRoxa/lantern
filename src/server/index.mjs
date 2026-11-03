@@ -13,6 +13,9 @@ import {
   saveStoryboard,
   addShotImage,
   imagesDir,
+  bookDir,
+  saveStyle,
+  saveDecorImage,
 } from './library.mjs';
 import { gitStatus, setIdentity, commitAndPush } from './git.mjs';
 import { readSettings, writeSettingsPatch, recordUpdate, getAutostart, setAutostart, githubAccess, githubSignIn, githubSignOut } from './settings.mjs';
@@ -88,6 +91,18 @@ export function createApp(hooks = {}) {
   app.put('/api/books/:slug/license', wrap((req) => saveLicense(req.params.slug, req.body || {})));
   app.get('/api/books/:slug', wrap((req) => getBook(req.params.slug)));
   app.put('/api/books/:slug/chapters/:index', wrap((req) => saveChapter(req.params.slug, Number(req.params.index), req.body)));
+  app.put('/api/books/:slug/style', jsonOnly, wrap((req) => saveStyle(req.params.slug, req.body)));
+  app.post(
+    '/api/books/:slug/style/image',
+    express.raw({ type: 'image/*', limit: '30mb' }),
+    wrap((req) =>
+      saveDecorImage(req.params.slug, {
+        buffer: req.body,
+        contentType: req.headers['content-type'],
+        filename: decodeURIComponent(req.headers['x-filename'] || 'decor'),
+      }),
+    ),
+  );
   app.get('/api/books/:slug/bible', wrap((req) => getBible(req.params.slug)));
   app.get('/api/books/:slug/storyboard', wrap((req) => getStoryboard(req.params.slug)));
   app.put('/api/books/:slug/storyboard', wrap((req) => saveStoryboard(req.params.slug, req.body)));
@@ -114,11 +129,22 @@ export function createApp(hooks = {}) {
     express.static(dir, { fallthrough: false })(req, res, next);
   });
 
+  // Images de décor d'un livre : /decor/<slug>/<fichier>
+  app.use('/decor/:slug', (req, res, next) => {
+    let dir;
+    try {
+      dir = path.join(bookDir(req.params.slug), 'decor');
+    } catch (e) {
+      return next(e);
+    }
+    express.static(dir, { fallthrough: false })(req, res, next);
+  });
+
   // Interface construite par Vite.
   const dist = path.join(ROOT, 'dist');
   if (fs.existsSync(dist)) {
     app.use(express.static(dist));
-    app.get(/^(?!\/api|\/media).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
+    app.get(/^(?!\/api|\/media|\/decor).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
   } else {
     app.get('/', (req, res) => res.type('text').send("L'interface n'est pas construite. Lance « npm start »."));
   }

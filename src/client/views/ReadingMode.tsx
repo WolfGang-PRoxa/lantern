@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { mediaUrl } from '../api';
-import type { Book, Scene, Shot, Storyboard } from '../types';
+import { api, mediaUrl } from '../api';
+import type { Book, BookStyle, Scene, Shot, Storyboard } from '../types';
+import { COLOR_FIELDS, bookStyleProps } from '../bookStyle';
+import type { ColorKey } from '../bookStyle';
+import BookStylePanel from './BookStylePanel';
+import type { SaveState } from './BookStylePanel';
+import { Choice, Row } from './ReadingControls';
 import { Marked, chapterOfLine, lineKind, splitTitle } from '../text';
 import type { Mark } from '../text';
 import { findAll, foldWithMap } from '../search';
@@ -11,6 +16,7 @@ import SearchBar from './SearchBar';
 // Trois dispositions (page, double page, défilement continu) et des réglages de confort
 // (thème, police, taille, interligne, marges, justification, illustrations du storyboard).
 // Les réglages et la position de lecture restent sur ce PC (localStorage).
+// Le style du livre (décor, couleurs autour du texte) est enregistré avec le livre, dans book.json.
 
 type Layout = 'page' | 'double' | 'scroll';
 type Theme = 'papier' | 'sepia' | 'nuit' | 'lantern';
@@ -29,6 +35,8 @@ type Prefs = {
   // Largeur du texte en mode Page et Défilement, en % de la largeur de l'écran ; « auto » = le maximum.
   width: number;
   widthAuto: boolean;
+  // Afficher le style propre au livre par-dessus le thème de lecture.
+  bookStyle: boolean;
 };
 
 const DEFAULTS: Prefs = {
@@ -42,6 +50,7 @@ const DEFAULTS: Prefs = {
   animation: true,
   width: 60,
   widthAuto: false,
+  bookStyle: true,
 };
 
 const PREFS_KEY = 'lantern.reading';
@@ -96,11 +105,34 @@ type Props = {
   board: Storyboard;
   startLine: number;
   onClose: (line: number) => void;
+  onStyleSaved: (style: BookStyle) => void;
+  onError: (msg: string) => void;
 };
 
-export default function ReadingMode({ book, board, startLine, onClose }: Props) {
+// Couleurs du thème de lecture (pour proposer un point de départ aux couleurs du livre) : lues sur un
+// élément témoin qui porte le thème sans le style du livre.
+function themeColorsOf(theme: Theme): Record<ColorKey, string> {
+  const probe = document.createElement('div');
+  probe.className = 'reading-mode';
+  probe.dataset.theme = theme;
+  probe.style.visibility = 'hidden';
+  document.body.appendChild(probe);
+  const css = getComputedStyle(probe);
+  const read = (v: string) => css.getPropertyValue(v).trim();
+  const out = {} as Record<ColorKey, string>;
+  for (const f of COLOR_FIELDS) {
+    const value = read(f.cssVar) || read('--rm-text');
+    out[f.key] = /^#[0-9a-f]{6}$/i.test(value) ? value : '#808080';
+  }
+  probe.remove();
+  return out;
+}
+
+export default function ReadingMode({ book, board, startLine, onClose, onStyleSaved, onError }: Props) {
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
-  const [panel, setPanel] = useState<'reglages' | 'sommaire' | null>(null);
+  const [panel, setPanel] = useState<'reglages' | 'sommaire' | 'style' | null>(null);
+  const [style, setStyle] = useState<BookStyle>(book.style ?? {});
+  const [saveState, setSaveState] = useState<SaveState>('idle');
   const [chrome, setChrome] = useState(true);
   const [fullscreen, setFullscreen] = useState(!!document.fullscreenElement);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -129,6 +161,54 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
   const pointer = useRef<{ x: number; y: number; type: string } | null>(null);
 
   const set = <K extends keyof Prefs>(key: K, value: Prefs[K]) => setPrefs((p) => ({ ...p, [key]: value }));
+
+  // ----- Style du livre : affiché aussitôt, enregistré peu après le dernier changement -----
+
+  const pendingStyle = useRef<BookStyle | null>(null);
+  const saveTimer = useRef<number>();
+  const saveStyleNow = useCallback(async () => {
+    window.clearTimeout(saveTimer.current);
+    const next = pendingStyle.current;
+    if (!next) return;
+    pendingStyle.current = null;
+    setSaveState('saving');
+    try {
+      const { style: saved } = await api.saveStyle(book.slug, next);
+      onStyleSaved(saved);
+      setSaveState(pendingStyle.current ? 'saving' : 'saved');
+    } catch (e) {
+      setSaveState('error');
+      onError((e as Error).message);
+    }
+  }, [book.slug, onStyleSaved, onError]);
+  const changeStyle = (next: BookStyle) => {
+    setStyle(next);
+    pendingStyle.current = next;
+    setSaveState('saving');
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(saveStyleNow, 500);
+  };
+  // En quittant le mode lecture, le dernier changement est enregistré tout de suite.
+  useEffect(() => () => void saveStyleNow(), [saveStyleNow]);
+  const uploadDecor = async (file: File) => {
+    await saveStyleNow();
+    setSaveState('saving');
+    try {
+      const { style: saved } = await api.uploadDecor(book.slug, file);
+      setStyle(saved);
+      onStyleSaved(saved);
+      setSaveState('saved');
+    } catch (e) {
+      setSaveState('error');
+      onError((e as Error).message);
+    }
+  };
+  const themeColors = useMemo(() => themeColorsOf(prefs.theme), [prefs.theme]);
+  const applied = prefs.bookStyle ? style : {};
+  const ornament = applied.ornament === 'aucun' ? '' : applied.ornament ?? '❦';
+  const { vars: styleVars, attrs: styleAttrs } = bookStyleProps(applied, book.slug);
+  // Réglages du style qui changent la hauteur des titres ou des débuts de chapitre : il faut refaire la mise en page.
+  const typeKey = `${applied.titleFont ?? ''}|${applied.dropCap ?? ''}`;
 
   useEffect(() => {
     try {
@@ -182,7 +262,7 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
     });
     return set;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book]);
+  }, [book.lines, book.title, chapters, firstHeading]);
   const matches = useMemo(
     () => (searching && query.trim() ? findAll(folded, query).filter((m) => shown.has(m.line)) : []),
     [searching, query, folded, shown],
@@ -238,7 +318,7 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
       <section key="title" className="rm-title-page" data-line={titleLine || 1}>
         <h1>{book.title}</h1>
         {book.author && <div className="rm-author">{book.author}</div>}
-        <div className="rm-ornament" aria-hidden>❦</div>
+        {ornament && <div className="rm-ornament" aria-hidden>{ornament}</div>}
       </section>,
     );
     while (front.length && !book.lines[front[front.length - 1] - 1].trim()) front.pop();
@@ -260,7 +340,8 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
       for (let n = from; n <= to; n++) paragraph(n, n === from);
     }
     return out;
-  }, [book, chapters, firstHeading, illustrations, prefs.illustrations, marksByLine]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book.slug, book.lines, book.title, book.author, chapters, firstHeading, illustrations, prefs.illustrations, marksByLine, ornament]);
 
   // ----- Géométrie -----
 
@@ -345,7 +426,7 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
     }
     setPage(Math.min(last, p - (p % cols)));
     setInstant(true);
-  }, [scroll, box.w, box.h, stride, textH, cols, prefs.size, prefs.font, prefs.spacing, prefs.justify, content, relayout]);
+  }, [scroll, box.w, box.h, stride, textH, cols, prefs.size, prefs.font, prefs.spacing, prefs.justify, content, relayout, typeKey]);
 
   useEffect(() => {
     if (!instant) return;
@@ -382,7 +463,7 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
     if (target) box.scrollTop = target.offsetTop - 32;
     updateScroll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scroll, prefs.size, prefs.font, prefs.spacing, scrollW, prefs.justify, content, relayout]);
+  }, [scroll, prefs.size, prefs.font, prefs.spacing, scrollW, prefs.justify, content, relayout, typeKey]);
 
   const scrollTick = useRef(0);
   const updateScroll = () => {
@@ -608,6 +689,7 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
   // ----- Rendu -----
 
   const rootStyle = {
+    ...styleVars,
     '--rm-font': family,
     '--rm-size': `${prefs.size}px`,
     '--rm-leading': spacing,
@@ -640,7 +722,7 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
     >
       {content}
       <div className="rm-end" ref={endRef} aria-hidden>
-        <span>❦</span>
+        <span>{ornament || '\u00a0'}</span>
       </div>
     </div>
   );
@@ -649,11 +731,13 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
     <div
       className={`reading-mode${chrome || panel || searching ? '' : ' chrome-hidden'}`}
       data-theme={prefs.theme}
+      {...styleAttrs}
       style={rootStyle}
       ref={rootRef}
       tabIndex={-1}
       onMouseMove={showChrome}
     >
+      <div className="rm-decor" aria-hidden />
       <div
         className="rm-bar rm-top"
         onMouseEnter={() => (overBars.current = true)}
@@ -696,6 +780,13 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
             Sommaire
           </button>
           <button
+            className={panel === 'style' ? 'rm-button on' : 'rm-button'}
+            onClick={() => setPanel(panel === 'style' ? null : 'style')}
+            title="Style du livre : décor et couleurs autour du texte"
+          >
+            Style du livre
+          </button>
+          <button
             className={panel === 'reglages' ? 'rm-button on' : 'rm-button'}
             onClick={() => setPanel(panel === 'reglages' ? null : 'reglages')}
             title="Affichage et typographie"
@@ -721,6 +812,19 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
               ))}
             </ol>
           </div>
+        )}
+
+        {panel === 'style' && (
+          <BookStylePanel
+            title={book.title}
+            style={style}
+            enabled={prefs.bookStyle}
+            themeColors={themeColors}
+            saveState={saveState}
+            onEnabled={(on) => set('bookStyle', on)}
+            onChange={changeStyle}
+            onUpload={uploadDecor}
+          />
         )}
 
         {panel === 'reglages' && (
@@ -811,7 +915,7 @@ export default function ReadingMode({ book, board, startLine, onClose }: Props) 
               Animation des pages
             </label>
             <div className="rm-settings-foot">
-              <button className="rm-link" onClick={() => setPrefs({ ...DEFAULTS, layout: prefs.layout })}>
+              <button className="rm-link" onClick={() => setPrefs({ ...DEFAULTS, layout: prefs.layout, bookStyle: prefs.bookStyle })}>
                 Réglages par défaut
               </button>
             </div>
@@ -1009,43 +1113,3 @@ function PageFlip({
     </div>
   );
 }
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="rm-row">
-      <div className="rm-row-label">{label}</div>
-      {children}
-    </div>
-  );
-}
-
-function Choice<T extends string>({
-  options,
-  value,
-  onChange,
-  fontPreview,
-}: {
-  options: { id: T; label: string; title?: string; family?: string }[];
-  value: T;
-  onChange: (v: T) => void;
-  fontPreview?: boolean;
-}) {
-  return (
-    <div className="rm-choice" role="radiogroup">
-      {options.map((o) => (
-        <button
-          key={o.id}
-          role="radio"
-          aria-checked={value === o.id}
-          className={value === o.id ? 'on' : ''}
-          title={o.title}
-          style={fontPreview && o.family ? { fontFamily: o.family } : undefined}
-          onClick={() => onChange(o.id)}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-

@@ -12,7 +12,26 @@ export type Chapter = {
   endLine: number;
 };
 
-export type Book = BookSummary & { licenseText: string; lines: string[]; chapters: Chapter[] };
+// Style visuel d'un livre : décor et couleurs autour du texte (book.json, « style »).
+// Chaque réglage absent suit le thème de lecture choisi sur ce PC.
+export type BookStyle = {
+  background?: string;
+  page?: string;
+  text?: string;
+  titles?: string;
+  accent?: string;
+  marks?: string;
+  decor?: 'aucun' | 'vignette' | 'brume' | 'grain' | 'rayures' | 'image';
+  image?: string;
+  imageDim?: number;
+  imageBlur?: boolean;
+  frame?: 'aucun' | 'filet' | 'double' | 'coins';
+  titleFont?: 'texte' | 'classique' | 'capitales' | 'moderne';
+  ornament?: '❦' | '❧' | '✦' | '⁂' | '◆' | '☾' | 'aucun';
+  dropCap?: boolean;
+};
+
+export type Book = BookSummary & { licenseText: string; lines: string[]; chapters: Chapter[]; style: BookStyle };
 
 export type ImageStatus = 'a-trier' | 'gardee' | 'favorite' | 'rejetee';
 

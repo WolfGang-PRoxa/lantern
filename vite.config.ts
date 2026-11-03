@@ -8,6 +8,7 @@ export default defineConfig({
     proxy: {
       '/api': 'http://localhost:4317',
       '/media': 'http://localhost:4317',
+      '/decor': 'http://localhost:4317',
     },
   },
 });

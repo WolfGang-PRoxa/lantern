@@ -97,6 +97,14 @@ export default function App() {
   const changes = git?.available ? git.files.length : 0;
   const unpushed = git?.available ? git.ahead : 0;
 
+  // Nouveau changement à envoyer : le bouton Commit et push sursaute une fois (puis luit doucement tant qu'il reste du travail).
+  const [bump, setBump] = useState(0);
+  const seen = useRef(0);
+  useEffect(() => {
+    if (changes > seen.current) setBump((b) => b + 1);
+    seen.current = changes;
+  }, [changes]);
+
   // Le mode lecture reprend à la dernière ligne lue si elle est dans le chapitre ouvert dans Édition,
   // sinon au début de ce chapitre. En sortant, Édition s'ouvre sur le chapitre atteint.
   const openReading = () => {
@@ -115,6 +123,14 @@ export default function App() {
     setReading(null);
   };
 
+  const onStyleSaved = useCallback(
+    (style: Book['style']) => {
+      setBook((b) => (b ? { ...b, style } : b));
+      refreshGit();
+    },
+    [refreshGit],
+  );
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -127,7 +143,17 @@ export default function App() {
   });
 
   if (reading != null && book && board) {
-    return <ReadingMode key={book.slug} book={book} board={board} startLine={reading} onClose={closeReading} />;
+    return (
+      <ReadingMode
+        key={book.slug}
+        book={book}
+        board={board}
+        startLine={reading}
+        onClose={closeReading}
+        onStyleSaved={onStyleSaved}
+        onError={setError}
+      />
+    );
   }
 
   const goToLine = (line: number, text?: string) => {
@@ -177,7 +203,8 @@ export default function App() {
         </nav>
         {git && (
           <button
-            className={changes || unpushed ? 'git-button pending' : 'git-button'}
+            key={bump}
+            className={`git-button${changes || unpushed ? ' pending' : ''}${bump ? ' bump' : ''}`}
             onClick={openGit}
             title={
               changes

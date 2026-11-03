@@ -1,4 +1,4 @@
-import type { BibleEntry, Book, BookSummary, GithubAccess, GitPushResult, GitStatus, LicenseOption, Settings, Storyboard, UpdateResult } from './types';
+import type { BibleEntry, Book, BookStyle, BookSummary, GithubAccess, GitPushResult, GitStatus, LicenseOption, Settings, Storyboard, UpdateResult } from './types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -21,6 +21,13 @@ export const api = {
     request<Book>(`/api/books/${slug}/license`, json('PUT', license)),
   saveChapter: (slug: string, index: number, original: string, text: string) =>
     request<Book>(`/api/books/${slug}/chapters/${index}`, json('PUT', { original, text })),
+  saveStyle: (slug: string, style: BookStyle) => request<{ style: BookStyle }>(`/api/books/${slug}/style`, json('PUT', style)),
+  uploadDecor: (slug: string, file: File) =>
+    request<{ style: BookStyle }>(`/api/books/${slug}/style/image`, {
+      method: 'POST',
+      headers: { 'Content-Type': file.type, 'X-Filename': encodeURIComponent(file.name) },
+      body: file,
+    }),
   bible: (slug: string) => request<BibleEntry[]>(`/api/books/${slug}/bible`),
   storyboard: (slug: string) => request<Storyboard>(`/api/books/${slug}/storyboard`),
   saveStoryboard: (slug: string, board: Storyboard) =>
@@ -44,3 +51,4 @@ export const api = {
 };
 
 export const mediaUrl = (slug: string, file: string) => `/media/${slug}/${file}`;
+export const decorUrl = (slug: string, file: string) => `/decor/${slug}/${file.replace(/^decor\//, '')}`;

@@ -51,16 +51,16 @@ Le premier lancement installe les dépendances (une à deux minutes).
 
 En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm start` (navigateur) ou `npm run desktop` (application).
 
-## Fonctionnalités (version 0.1.0)
+## Fonctionnalités (version 0.2.0)
 
 | Vue | Fonctionnalités |
 | --- | --- |
-| Édition | Texte du roman chapitre par chapitre, scènes et plans affichés à côté, modification et enregistrement du texte, recherche (Ctrl+F) dans tout le livre ou dans le chapitre en cours de modification |
+| Édition | Texte du roman chapitre par chapitre, toujours modifiable (Ctrl+S enregistre le chapitre), avec les numéros de ligne, le début et l'étendue des scènes, et les plans affichés à côté ; recherche (Ctrl+F) dans tout le livre. Les modifications non enregistrées d'un chapitre sont gardées sur le PC (point orange dans la liste des chapitres) jusqu'à « Enregistrer » ou « Annuler » |
 | Mode lecture | Bouton « Mode lecture » en haut (ou touche L) : le livre seul, en plein écran si voulu, avec des pages à tourner (voir ci-dessous) |
 | Storyboard | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation |
 | Bible | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence |
 | Paramètres | Mises à jour, démarrage avec Windows, compte GitHub |
-| Commit et push | Bouton en haut à droite : liste des fichiers de données modifiés (livres uniquement), choix des fichiers, message de commit, puis envoi sur GitHub |
+| Commit et push | Bouton en haut à droite : liste des fichiers de données modifiés (livres uniquement), choix des fichiers, message de commit, puis envoi sur GitHub. Le bouton luit doucement tant que des changements attendent d'être envoyés, et sursaute à chaque nouveau changement |
 
 La génération d'images depuis Lantern n'est pas encore disponible. En attendant, le prompt d'un plan se copie, l'image se génère dans un service externe, puis se dépose sur le plan.
 
@@ -77,11 +77,25 @@ Le mode lecture masque tout sauf le livre et reprend là où la lecture s'était
 | Illustrations du storyboard | Affiche l'image favorite (ou gardée) de chaque plan au début de son passage |
 | Animation des pages | En double page, la feuille tourne autour de la reliure ; en page simple, la page glisse |
 
+### Style du livre
+
+Le bouton **Style du livre** du mode lecture règle, pour chaque livre, l'apparence de ce qui entoure le texte. Le texte du roman lui-même n'est jamais modifié. Le style est enregistré avec le livre (`style` dans `book.json`, image de décor dans `decor/`) et s'envoie avec « Commit et push » ; chaque réglage laissé vide suit le thème de lecture choisi sur le PC, et un interrupteur permet de n'afficher que le thème de lecture.
+
+| Réglage | Choix |
+| --- | --- |
+| Ambiance | Nuit de lune, Parchemin, Forêt, Braises : point de départ, chaque réglage reste modifiable |
+| Couleurs | Fond autour des pages, page, texte, titres, accent (lettrines, ornements), repères (titres courants, numéros de page) |
+| Décor autour des pages | Uni, vignette, brume, grain, rayures, ou une image (assombrie et floutée au choix) |
+| Cadre des pages | Aucun, filet, double filet, coins |
+| Titres | Police du texte, classique, capitales, moderne |
+| Ornement | Signe de la page de titre et de la fin du livre (❦, ❧, ✦, ⁂, ◆, ☾ ou aucun) |
+| Lettrine | Grande initiale au début de chaque chapitre, ou non |
+
 Tourner les pages : flèches du clavier, Espace, Page précédente / suivante, molette, clic sur le bord gauche ou droit de la page, ou glissement du doigt sur écran tactile. Un clic au centre affiche ou masque les barres, qui s'effacent aussi seules pendant la lecture. **Sommaire** mène à un chapitre, la barre du bas à n'importe quelle page, **Rechercher** (Ctrl+F) à chaque occurrence d'un mot dans le livre. F passe en plein écran, Échap quitte le mode lecture.
 
 ### Recherche
 
-Ctrl+F ouvre la recherche dans Édition (tout le livre, ou le chapitre en cours de modification dans l'éditeur) et dans le mode lecture. Elle ne tient compte ni des majuscules, ni des accents, ni des variantes d'apostrophe. Entrée passe au résultat suivant, Maj+Entrée au précédent, Échap ferme la barre.
+Ctrl+F ouvre la recherche dans Édition et dans le mode lecture, sur tout le livre (dans Édition, les modifications non enregistrées comprises). Elle ne tient compte ni des majuscules, ni des accents, ni des variantes d'apostrophe. Entrée passe au résultat suivant, Maj+Entrée au précédent, Échap ferme la barre.
 
 ### Points relevés dans le texte
 
@@ -89,7 +103,7 @@ Les remarques du storyboard (`remarks` dans `storyboard.json`) peuvent pointer v
 
 ## Envoi des modifications sur GitHub
 
-Le bouton **Commit et push** sert aux données des livres (texte, bible, storyboard, licence, dans `books/`) : le code de Lantern n'est jamais envoyé par ce bouton. Il enregistre les fichiers modifiés dans un commit, puis l'envoie sur la branche courante. Si la branche a avancé sur GitHub entre-temps, Git fusionne le commit avec elle sans modifier les fichiers du PC : le code installé reste celui de la dernière release, et les changements venus de GitHub (code ou données) arrivent avec la release suivante. Le nombre affiché sur le bouton indique les fichiers modifiés depuis le dernier commit.
+Le bouton **Commit et push** sert aux données des livres (texte, bible, storyboard, licence, style, dans `books/`) : le code de Lantern n'est jamais envoyé par ce bouton. Il enregistre les fichiers modifiés dans un commit, puis l'envoie sur la branche courante. Si la branche a avancé sur GitHub entre-temps, Git fusionne le commit avec elle sans modifier les fichiers du PC : le code installé reste celui de la dernière release, et les changements venus de GitHub (code ou données) arrivent avec la release suivante. Le nombre affiché sur le bouton indique les fichiers modifiés depuis le dernier commit.
 
 Prérequis :
 

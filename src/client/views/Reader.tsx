@@ -1,12 +1,16 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api, mediaUrl } from '../api';
-import type { Book, Scene, Storyboard } from '../types';
-import { Marked, chapterOfLine, lineKind, scenesIn } from '../text';
+import type { Book, Chapter, Scene, Storyboard } from '../types';
+import { chapterOfLine, scenesIn } from '../text';
 import type { Mark } from '../text';
 import { findAll, foldWithMap, locate } from '../search';
-import type { Match } from '../search';
+import type { Folded, Match } from '../search';
 import SearchBar from './SearchBar';
+
+// Onglet Édition : le chapitre ouvert est toujours modifiable.
+// Les modifications non enregistrées de chaque chapitre restent sur ce PC (localStorage) tant qu'elles
+// ne sont pas enregistrées ou annulées : changer de chapitre ou d'onglet ne les perd pas.
 
 export type Focus = { line: number; text?: string };
 
@@ -19,18 +23,39 @@ type Props = {
   onError: (msg: string) => void;
 };
 
-function lineClass(line: string) {
-  const kind = lineKind(line);
-  return kind === 'text' ? 'ln' : `ln ${kind}`;
+// Résultat de recherche : ligne comptée dans le chapitre (1 = première ligne du corps du chapitre).
+type Hit = Match & { chapter: number };
+// Passage cité à surligner, dans le chapitre indiqué.
+type Pin = Match & { chapter: number };
+
+const draftKey = (slug: string, index: number) => `lantern.${slug}.draft.${index}`;
+
+const bodyOf = (book: Book, c: Chapter) => book.lines.slice(c.startLine - 1, c.endLine).join('\n');
+
+// Brouillon gardé pour ce chapitre, s'il part bien du texte actuel ; sinon null.
+function storedDraft(slug: string, index: number, original: string): string | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey(slug, index)) || 'null');
+    return d && d.original === original && typeof d.text === 'string' && d.text !== original ? d.text : null;
+  } catch {
+    return null;
+  }
+}
+
+function forgetDraft(slug: string, index: number) {
+  try {
+    localStorage.removeItem(draftKey(slug, index));
+  } catch {
+    // Rien à faire.
+  }
 }
 
 export default function Reader({ book, board, focus, onFocused, onBookChange, onError }: Props) {
   const [chapterIndex, setChapterIndex] = useState(() => Number(localStorage.getItem(`lantern.${book.slug}.chapter`)) || 0);
   const [activeScene, setActiveScene] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
+  const [edit, setEdit] = useState<{ index: number; original: string; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
-  const [pin, setPin] = useState<Match | null>(null);
+  const [pin, setPin] = useState<Pin | null>(null);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const [current, setCurrent] = useState(0);
@@ -44,78 +69,178 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
 
   useEffect(() => localStorage.setItem(`lantern.${book.slug}.chapter`, String(chapterIndex)), [book.slug, chapterIndex]);
 
-  // Aller à une ligne (et surligner un passage) demandée depuis une autre vue.
+  // ----- Texte du chapitre et brouillon -----
+
+  const original = chapter ? bodyOf(book, chapter) : '';
+  const draft =
+    edit && chapter && edit.index === chapter.index && edit.original === original
+      ? edit.text
+      : chapter
+        ? storedDraft(book.slug, chapter.index, original) ?? original
+        : '';
+  const dirty = draft !== original;
+  const draftLines = useMemo(() => draft.split('\n'), [draft]);
+
+  const setDraft = (text: string) => {
+    if (!chapter) return;
+    setEdit({ index: chapter.index, original, text });
+    setPin(null);
+  };
+
+  // Le brouillon est gardé sur ce PC à chaque frappe, et oublié dès qu'il redevient identique au texte enregistré.
+  useEffect(() => {
+    if (!edit) return;
+    try {
+      if (edit.text === edit.original) localStorage.removeItem(draftKey(book.slug, edit.index));
+      else localStorage.setItem(draftKey(book.slug, edit.index), JSON.stringify({ original: edit.original, text: edit.text }));
+    } catch {
+      // Stockage indisponible : le brouillon vit le temps de la session.
+    }
+  }, [edit, book.slug]);
+
+  // Chapitres avec des modifications non enregistrées (point dans la liste).
+  const unsaved = useMemo(() => {
+    const set = new Set<number>();
+    for (const c of book.chapters) {
+      if (c.index === chapter?.index ? dirty : storedDraft(book.slug, c.index, bodyOf(book, c)) != null) set.add(c.index);
+    }
+    return set;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book, chapter?.index, dirty]);
+
+  // ----- Aller à une ligne (et surligner un passage) demandée depuis une autre vue -----
+
   useEffect(() => {
     if (focus == null) return;
-    const hit = focus.text ? locate(book.lines, focus.line, focus.text) : null;
-    const line = hit?.line ?? focus.line;
-    const c = chapterOfLine(book.chapters, line);
-    if (c) setChapterIndex(c.index);
-    setEditing(false);
-    setPin(hit);
-    const scene = board.scenes.find((s) => line >= s.lines[0] && line <= s.lines[1]);
+    const c = chapterOfLine(book.chapters, focus.line);
+    let target = focus.line;
+    if (c) {
+      setChapterIndex(c.index);
+      const body = bodyOf(book, c);
+      const text = storedDraft(book.slug, c.index, body) ?? body;
+      // Le passage est cherché dans le texte tel qu'il est affiché (brouillon compris), près de la ligne indiquée.
+      const local = focus.line - c.startLine + 1;
+      const hit = focus.text ? locate(text.split('\n'), Math.max(1, local), focus.text) : null;
+      setPin(hit ? { ...hit, chapter: c.index } : null);
+      if (hit) target = c.startLine + hit.line - 1;
+    } else {
+      setPin(null);
+    }
+    const scene = board.scenes.find((s) => target >= s.lines[0] && target <= s.lines[1]);
     setActiveScene(scene ? scene.id : null);
     requestAnimationFrame(() => {
-      (document.getElementById('pin-mark') ?? document.getElementById(`l-${line}`))?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      (document.getElementById('pin-mark') ?? document.getElementById(`l-${target}`))?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       onFocused();
     });
-  }, [focus, book.lines, book.chapters, board.scenes, onFocused]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
 
-  // ----- Recherche (Ctrl+F) : tout le livre en lecture, le chapitre en cours en modification -----
+  // ----- Recherche (Ctrl+F) dans tout le livre, brouillons compris -----
 
-  const folded = useMemo(() => book.lines.map(foldWithMap), [book.lines]);
-  const draftFolded = useMemo(() => (editing ? draft.split('\n').map(foldWithMap) : []), [editing, draft]);
-  const matches = useMemo(
-    () => (!searching || !query.trim() ? [] : editing ? findAll(draftFolded, query) : findAll(folded, query)),
-    [searching, query, editing, draftFolded, folded],
+  const foldedChapters = useMemo(
+    () =>
+      book.chapters.map((c) => {
+        const body = bodyOf(book, c);
+        return (storedDraft(book.slug, c.index, body) ?? body).split('\n').map(foldWithMap);
+      }),
+    // Relu à chaque changement de chapitre : les brouillons des autres chapitres ne bougent pas pendant la frappe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [book, chapter?.index, searching],
   );
+  const draftFolded = useMemo<Folded[]>(() => (searching ? draftLines.map(foldWithMap) : []), [searching, draftLines]);
+  const matches = useMemo<Hit[]>(() => {
+    if (!searching || !query.trim()) return [];
+    const out: Hit[] = [];
+    book.chapters.forEach((c, i) => {
+      const lines = c.index === chapter?.index ? draftFolded : foldedChapters[i];
+      for (const m of findAll(lines, query)) out.push({ ...m, chapter: c.index });
+    });
+    return out;
+  }, [searching, query, book.chapters, chapter?.index, draftFolded, foldedChapters]);
   const active = matches.length ? matches[Math.min(current, matches.length - 1)] : null;
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        setSearching(true);
-        setPin(null);
-        setFocusKey((k) => k + 1);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   // Nouvelle recherche : premier résultat à partir du chapitre affiché.
   const changeQuery = (q: string) => {
     setQuery(q);
-    if (editing || !chapter) return setCurrent(0);
-    const list = findAll(folded, q);
-    const i = list.findIndex((m) => m.line >= chapter.headingLine);
-    setCurrent(i < 0 ? 0 : i);
+    if (!chapter || !q.trim()) return setCurrent(0);
+    let count = 0;
+    let found = -1;
+    for (const c of book.chapters) {
+      const lines = c.index === chapter.index ? draftLines.map(foldWithMap) : foldedChapters[c.index];
+      const n = findAll(lines, q).length;
+      if (found < 0 && c.index >= chapter.index && n) found = count;
+      count += n;
+    }
+    setCurrent(found < 0 ? 0 : found);
   };
 
   const move = (delta: 1 | -1) => setCurrent((c) => (matches.length ? (Math.min(c, matches.length - 1) + delta + matches.length) % matches.length : 0));
 
+  const openSearch = () => {
+    setSearching(true);
+    setPin(null);
+    setFocusKey((k) => k + 1);
+  };
+
   // Le résultat courant : ouvrir son chapitre, puis l'amener au centre.
   useEffect(() => {
     if (!active) return;
-    if (!editing) {
-      const c = chapterOfLine(book.chapters, active.line);
-      if (c && c.index !== chapterIndex) setChapterIndex(c.index);
-    }
+    if (active.chapter !== chapter?.index) setChapterIndex(active.chapter);
     requestAnimationFrame(() => document.getElementById('search-current')?.scrollIntoView({ block: 'center' }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active?.line, active?.start, editing]);
+  }, [active?.chapter, active?.line, active?.start]);
 
+  // Fermer la recherche place le curseur sur le résultat courant.
   const closeSearch = () => {
     setSearching(false);
-    if (editing && active && editorRef.current) {
-      const lines = draft.split('\n');
+    const el = editorRef.current;
+    if (active && el && active.chapter === chapter?.index) {
       let offset = 0;
-      for (let i = 0; i < active.line - 1; i++) offset += lines[i].length + 1;
-      editorRef.current.focus();
-      editorRef.current.setSelectionRange(offset + active.start, offset + active.end);
+      for (let i = 0; i < active.line - 1; i++) offset += draftLines[i].length + 1;
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(offset + active.start, offset + active.end);
     }
   };
+
+  // ----- Enregistrer -----
+
+  const save = async () => {
+    if (!chapter || !dirty || saving) return;
+    setSaving(true);
+    try {
+      const next = await api.saveChapter(book.slug, chapter.index, original, draft);
+      forgetDraft(book.slug, chapter.index);
+      setEdit(null);
+      onBookChange(next);
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const revert = () => {
+    if (!chapter || !dirty) return;
+    if (!confirm('Annuler les modifications de ce chapitre et revenir au texte enregistré ?')) return;
+    forgetDraft(book.slug, chapter.index);
+    setEdit({ index: chapter.index, original, text: original });
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('.dialog-backdrop')) return;
+      const key = e.key.toLowerCase();
+      if (key === 'f') {
+        e.preventDefault();
+        openSearch();
+      } else if (key === 's') {
+        e.preventDefault();
+        save();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   // L'éditeur grandit avec son texte : la page défile, et le surlignage placé derrière reste aligné.
   useLayoutEffect(() => {
@@ -123,46 +248,54 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.max(el.scrollHeight, window.innerHeight * 0.7)}px`;
-  }, [draft, editing]);
-
-  const marksFor = (line: number, list: Match[]): Mark[] => {
-    const out: Mark[] = [];
-    for (const m of list) {
-      if (m.line !== line) continue;
-      const isCurrent = m === active;
-      out.push({ start: m.start, end: m.end, className: isCurrent ? 'hit current' : 'hit', id: isCurrent ? 'search-current' : undefined });
-    }
-    if (pin && pin.line === line && !searching) out.push({ start: pin.start, end: pin.end, className: 'pin', id: 'pin-mark' });
-    return out;
-  };
-
-  const backdrop = () => {
-    const lines = draft.split('\n');
-    const out: ReactNode[] = [];
-    lines.forEach((text, i) => {
-      const marks = marksFor(i + 1, matches);
-      let at = 0;
-      for (const m of marks) {
-        out.push(text.slice(at, m.start));
-        out.push(<mark key={`${i}-${m.start}`} className={m.className} id={m.id}>{text.slice(m.start, m.end)}</mark>);
-        at = m.end;
-      }
-      out.push(text.slice(at) + (i < lines.length - 1 ? '\n' : '\n '));
-    });
-    return out;
-  };
-
-  const where = !editing && active ? chapterOfLine(book.chapters, active.line)?.title : undefined;
+  }, [draft, chapter?.index]);
 
   if (!chapter) return <div className="loading">Aucun chapitre reconnu dans ce texte.</div>;
 
-  const body = book.lines.slice(chapter.startLine - 1, chapter.endLine);
-  const original = body.join('\n');
+  // ----- Rendu -----
+
+  const marksFor = (local: number): Mark[] => {
+    const out: Mark[] = [];
+    for (const m of matches) {
+      if (m.chapter !== chapter.index || m.line !== local) continue;
+      const isCurrent = m === active;
+      out.push({ start: m.start, end: m.end, className: isCurrent ? 'hit current' : 'hit', id: isCurrent ? 'search-current' : undefined });
+    }
+    if (pin && pin.chapter === chapter.index && pin.line === local && !searching) out.push({ start: pin.start, end: pin.end, className: 'pin', id: 'pin-mark' });
+    return out;
+  };
+
   const sceneStarts = new Map(chapterScenes.map((s) => [s.lines[0], s]));
 
+  // Calque placé derrière la zone de texte, avec exactement la même mise en page : numéros de ligne,
+  // scènes et surlignages s'y dessinent sans toucher au texte.
+  const backdrop = () =>
+    draftLines.map((text, i) => {
+      const n = chapter.startLine + i;
+      const scene = sceneStarts.get(n);
+      const inScene = highlighted && n >= highlighted.lines[0] && n <= highlighted.lines[1];
+      const parts: ReactNode[] = [];
+      let at = 0;
+      for (const m of marksFor(i + 1)) {
+        parts.push(text.slice(at, m.start));
+        parts.push(<mark key={m.start} className={m.className} id={m.id}>{text.slice(m.start, m.end)}</mark>);
+        at = m.end;
+      }
+      parts.push(text.slice(at) || (at ? '' : '​'));
+      return (
+        <div
+          key={i}
+          id={`l-${n}`}
+          className={`bl${inScene ? ' in-scene' : ''}${scene ? ' scene-start' : ''}`}
+        >
+          {scene && <span className="scene-tag" title={scene.title}>{scene.id}</span>}
+          <span className="gutter">{n}</span>
+          {parts}
+        </div>
+      );
+    });
+
   const selectChapter = (i: number) => {
-    if (editing && draft !== original && !confirm('Abandonner les modifications non enregistrées ?')) return;
-    setEditing(false);
     setChapterIndex(i);
     setActiveScene(null);
     setPin(null);
@@ -174,17 +307,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     document.getElementById(`l-${line}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
 
-  const save = async () => {
-    setSaving(true);
-    try {
-      onBookChange(await api.saveChapter(book.slug, chapter.index, original, draft));
-      setEditing(false);
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  };
+  const where = active ? book.chapters[active.chapter]?.title : undefined;
 
   return (
     <div className="reader">
@@ -192,7 +315,10 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
         <h2>Chapitres</h2>
         {book.chapters.map((c) => (
           <button key={c.index} className={c.index === chapter.index ? 'chapter active' : 'chapter'} onClick={() => selectChapter(c.index)}>
-            {c.title}
+            <span>
+              {c.title}
+              {unsaved.has(c.index) && <span className="unsaved-dot" title="Modifications non enregistrées" aria-label="Modifications non enregistrées" />}
+            </span>
             <span className="count">{scenesIn(board.scenes, c).length || ''}</span>
           </button>
         ))}
@@ -201,26 +327,18 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
       <main className="text-pane" ref={textRef}>
         <div className="text-header">
           <h1>{chapter.title}</h1>
-          {!editing ? (
-            <div className="edit-actions">
-              <button className="ghost" onClick={() => { setSearching(true); setFocusKey((k) => k + 1); }} title="Rechercher (Ctrl+F)">
-                Rechercher
-              </button>
-              <button className="ghost" onClick={() => { setDraft(original); setEditing(true); setPin(null); }}>
-                Modifier le texte
-              </button>
-            </div>
-          ) : (
-            <div className="edit-actions">
-              <button className="ghost" onClick={() => { setSearching(true); setFocusKey((k) => k + 1); }} title="Rechercher dans le chapitre (Ctrl+F)">
-                Rechercher
-              </button>
-              <button className="ghost" onClick={() => setEditing(false)} disabled={saving}>Annuler</button>
-              <button className="primary" onClick={save} disabled={saving || draft === original}>
-                {saving ? 'Enregistrement…' : 'Enregistrer'}
-              </button>
-            </div>
-          )}
+          <div className="edit-actions">
+            {dirty && <span className="unsaved-label">Non enregistré</span>}
+            <button className="ghost" onClick={openSearch} title="Rechercher dans tout le livre (Ctrl+F)">
+              Rechercher
+            </button>
+            <button className="ghost" onClick={revert} disabled={!dirty || saving} title="Revenir au texte enregistré">
+              Annuler
+            </button>
+            <button className="primary" onClick={save} disabled={!dirty || saving} title="Enregistrer le chapitre (Ctrl+S)">
+              {saving ? 'Enregistrement…' : 'Enregistrer'}
+            </button>
+          </div>
         </div>
 
         {searching && (
@@ -233,41 +351,27 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
             onMove={move}
             onClose={closeSearch}
             focusKey={focusKey}
-            placeholder={editing ? 'Rechercher dans ce chapitre' : 'Rechercher dans tout le livre'}
+            placeholder="Rechercher dans tout le livre"
             where={where}
           />
         )}
 
-        {editing ? (
-          <>
-            <p className="hint">Tu modifies ton roman. *Texte entre astérisques* = italique. Les numéros de ligne du storyboard peuvent se décaler si tu ajoutes ou retires des lignes.</p>
-            <div className="editor-wrap">
-              <div className="editor-backdrop" aria-hidden>{backdrop()}</div>
-              <textarea ref={editorRef} className="editor" value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck lang="fr" />
-            </div>
-          </>
-        ) : (
-          <div className="text">
-            {body.map((line, i) => {
-              const n = chapter.startLine + i;
-              const scene = sceneStarts.get(n);
-              const inScene = highlighted && n >= highlighted.lines[0] && n <= highlighted.lines[1];
-              return (
-                <Fragment key={n}>
-                  {scene && (
-                    <button className="scene-marker" onClick={() => showScene(scene)}>
-                      {scene.id} · {scene.title}
-                    </button>
-                  )}
-                  <div id={`l-${n}`} className={lineClass(line) + (inScene ? ' in-scene' : '')}>
-                    <span className="gutter">{n}</span>
-                    <span className="content"><Marked text={line} marks={marksFor(n, matches)} /></span>
-                  </div>
-                </Fragment>
-              );
-            })}
-          </div>
-        )}
+        <p className="hint">
+          *Texte entre astérisques* = italique. Ctrl+S enregistre le chapitre. Les numéros de ligne du storyboard peuvent se décaler si des lignes sont ajoutées ou retirées.
+        </p>
+        <div className="editor-wrap">
+          <div className="editor-backdrop" aria-hidden>{backdrop()}</div>
+          <textarea
+            key={chapter.index}
+            ref={editorRef}
+            className="editor"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            spellCheck
+            lang="fr"
+            aria-label={`Texte du chapitre ${chapter.title}`}
+          />
+        </div>
       </main>
 
       <aside className="scenes-pane">

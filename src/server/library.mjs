@@ -88,7 +88,7 @@ export async function getBook(slug) {
   if (meta.license?.file) {
     licenseFileText = await fs.readFile(path.join(bookDir(slug), path.basename(meta.license.file)), 'utf-8').catch(() => '');
   }
-  return { slug, ...meta, license: describeLicense(meta.license), licenseText: licenseFileText, lines, chapters: splitChapters(lines) };
+  return { slug, ...meta, style: cleanStyle(meta.style), license: describeLicense(meta.license), licenseText: licenseFileText, lines, chapters: splitChapters(lines) };
 }
 
 export const listLicenses = () => LICENSES;
@@ -244,4 +244,70 @@ export async function addShotImage(slug, shotId, { buffer, contentType, filename
   shot.images.push({ file: `${shotId}/${name}`, status: 'a-trier', addedAt: new Date().toISOString() });
   await saveStoryboard(slug, board);
   return board;
+}
+
+// ----- Style visuel d'un livre -----
+// Décor et couleurs des éléments autour du texte (fond, page, titres, repères, ornements…), enregistrés
+// dans book.json sous « style ». Le texte du roman n'est jamais touché.
+
+const COLOR = /^#[0-9a-f]{6}$/i;
+const COLOR_KEYS = ['background', 'page', 'text', 'titles', 'accent', 'marks'];
+const STYLE_CHOICES = {
+  decor: ['aucun', 'vignette', 'brume', 'grain', 'rayures', 'image'],
+  frame: ['aucun', 'filet', 'double', 'coins'],
+  titleFont: ['texte', 'classique', 'capitales', 'moderne'],
+  ornament: ['❦', '❧', '✦', '⁂', '◆', '☾', 'aucun'],
+};
+const DECOR_FILE = /^decor\/[a-z0-9][a-z0-9_.-]*$/i;
+
+// Ne garde que les réglages connus et valides ; un réglage absent suit le thème de lecture.
+export function cleanStyle(input) {
+  const src = input && typeof input === 'object' ? input : {};
+  const out = {};
+  for (const key of COLOR_KEYS) if (typeof src[key] === 'string' && COLOR.test(src[key])) out[key] = src[key].toLowerCase();
+  for (const [key, values] of Object.entries(STYLE_CHOICES)) if (values.includes(src[key])) out[key] = src[key];
+  if (typeof src.image === 'string' && DECOR_FILE.test(src.image)) out.image = src.image;
+  if (Number.isFinite(src.imageDim)) out.imageDim = Math.min(85, Math.max(0, Math.round(src.imageDim)));
+  if (typeof src.imageBlur === 'boolean') out.imageBlur = src.imageBlur;
+  if (typeof src.dropCap === 'boolean') out.dropCap = src.dropCap;
+  return out;
+}
+
+async function removeDecor(slug, file) {
+  if (!file || !DECOR_FILE.test(file)) return;
+  await fs.unlink(path.join(bookDir(slug), file)).catch(() => {});
+}
+
+export async function saveStyle(slug, input) {
+  const metaFile = path.join(bookDir(slug), 'book.json');
+  const meta = await readJson(metaFile);
+  const style = cleanStyle(input);
+  const previous = meta.style?.image;
+  if (Object.keys(style).length) meta.style = style;
+  else delete meta.style;
+  await writeJson(metaFile, meta);
+  // L'image de décor remplacée ou retirée n'a plus de raison d'être dans le dossier du livre.
+  if (previous && previous !== style.image) await removeDecor(slug, previous);
+  return { style };
+}
+
+// Image de décor : enregistrée dans books/<livre>/decor/ (envoyée avec le livre par Commit et push).
+export async function saveDecorImage(slug, { buffer, contentType, filename }) {
+  const ext = IMAGE_EXT[contentType];
+  if (!ext) {
+    const err = new Error('Format non pris en charge (PNG, JPEG, WebP ou GIF)');
+    err.status = 415;
+    throw err;
+  }
+  const dir = path.join(bookDir(slug), 'decor');
+  await fs.mkdir(dir, { recursive: true });
+  const base = path
+    .basename(filename || 'decor', path.extname(filename || ''))
+    .replace(/[^a-z0-9_-]+/gi, '-')
+    .replace(/^-+/, '')
+    .slice(0, 40);
+  const name = `${Date.now()}-${base || 'decor'}${ext}`;
+  await fs.writeFile(path.join(dir, name), buffer);
+  const meta = await readJson(path.join(bookDir(slug), 'book.json'));
+  return saveStyle(slug, { ...(meta.style || {}), image: `decor/${name}`, decor: 'image' });
 }
