@@ -1,6 +1,6 @@
 {
   "name": "lantern",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Lantern : du roman au storyboard, puis au film.",
   "private": true,
   "type": "module",
