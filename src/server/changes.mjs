@@ -221,6 +221,8 @@ function describeBookJson(before, after) {
   const b = before || {};
   const a = after || {};
   const out = [];
+  if (!before && after) return ['nouveau livre'];
+  if (!same(b.details, a.details)) out.push('fiche du livre');
   if (!same(b.style, a.style)) out.push('style visuel');
   if (!same(b.license, a.license)) out.push('licence');
   if (['title', 'author', 'language', 'text'].some((k) => !same(b[k], a[k]))) out.push('infos du livre');
@@ -285,7 +287,8 @@ export async function summarizeChanges(paths) {
       if (bible.changed.length) body.push(fiche(bible.changed, 'modifiée'));
       if (bible.removed.length) body.push(fiche(bible.removed, 'retirée'));
     }
-    if (short.length) subjects.push({ title: meta.title || slug, topics: [...new Set(short)] });
+    if (short.includes('nouveau livre')) short.splice(0, short.length, 'nouveau livre');
+    if (short.length) subjects.push({ title: meta.title || 'Sans titre', topics: [...new Set(short)] });
   }
   const join = () => subjects.map((b) => `${b.title} : ${b.topics.join(' · ')}`).join(' ; ');
   // Sujet trop long : les détails entre parenthèses partent, en commençant par la fin (ils restent dans le corps).

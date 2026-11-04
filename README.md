@@ -51,11 +51,12 @@ Le premier lancement installe les dépendances (une à deux minutes).
 
 En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm start` (navigateur) ou `npm run desktop` (application).
 
-## Fonctionnalités (version 0.2.6)
+## Fonctionnalités (version 0.2.8)
 
 | Vue | Fonctionnalités |
 | --- | --- |
-| Édition | Texte du roman chapitre par chapitre, toujours modifiable et enregistré automatiquement dans le fichier du livre peu après la dernière frappe (il ne reste qu'à l'envoyer avec « Commit et push »), avec les numéros de ligne, le début et l'étendue des scènes, et les plans affichés à côté ; recherche (Ctrl+F) dans tout le livre. Si un enregistrement échoue, le brouillon du chapitre reste gardé sur le PC (point orange dans la liste des chapitres). Un curseur en haut règle la largeur du texte, donc des marges sur les côtés (double-clic : largeur par défaut). Comme dans VS Code, les lignes ajoutées (vert), modifiées (bleu) ou retirées (triangle rouge) depuis le dernier commit sont marquées dans la marge et sur un bandeau à droite (un clic y mène) ; un trait bleu signale dans la liste les chapitres modifiés depuis le dernier commit |
+| Livres | Bouton **+** à côté du titre : importer un fichier (Word `.docx`, LibreOffice `.odt`, texte `.txt`, Markdown `.md`) ou commencer un nouveau livre. Le texte importé est repris mot pour mot (l'italique devient `*texte*`) et les lignes « Prologue », « Chapitre 1 »… deviennent les chapitres. Une fiche (titre, auteur, genre, public, idée en une phrase, synopsis, univers, personnages, thèmes, ton, notes) se remplit à la création ou plus tard avec le bouton à côté du titre ; aucun champ n'est obligatoire et elle s'enregistre toute seule (`details` dans `book.json`). Le menu en haut passe d'un livre à l'autre |
+| Édition | Texte du roman chapitre par chapitre, toujours modifiable et enregistré automatiquement dans le fichier du livre peu après la dernière frappe (il ne reste qu'à l'envoyer avec « Commit et push »), avec les numéros de ligne, le début et l'étendue des scènes, et les plans affichés à côté ; recherche (Ctrl+F) dans tout le livre ; « + Ajouter un chapitre » ajoute un chapitre vide à la fin (un texte sans titre de chapitre forme un seul bloc « Texte », qui devient alors le chapitre 1). Si un enregistrement échoue, le brouillon du chapitre reste gardé sur le PC (point orange dans la liste des chapitres). Un curseur en haut règle la largeur du texte, donc des marges sur les côtés (double-clic : largeur par défaut). Comme dans VS Code, les lignes ajoutées (vert), modifiées (bleu) ou retirées (triangle rouge) depuis le dernier commit sont marquées dans la marge et sur un bandeau à droite (un clic y mène) ; un trait bleu signale dans la liste les chapitres modifiés depuis le dernier commit |
 | Mode lecture | Bouton « Mode lecture » en haut (ou touche L) : le livre seul, en plein écran si voulu, avec des pages à tourner (voir ci-dessous) |
 | Storyboard | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation |
 | Bible | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence |
@@ -131,7 +132,7 @@ Si les changements présents sur GitHub touchent les mêmes lignes que les modif
 | `docs/releases/` | Notes de version |
 | `docs/` | Notes de conception |
 
-Ajout d'un livre : créer `books/<nom>/` avec un fichier `book.json` (titre, fichier texte) et le texte, puis choisir sa licence dans l'application.
+Ajout d'un livre : bouton **+** en haut de l'application, qui crée `books/<nom>/` avec `book.json` (titre, auteur, fiche, fichier texte) et le texte ; le nom du dossier reste le même si le titre change ensuite. La licence se choisit ensuite depuis le badge à côté du titre.
 
 ## Documents
 

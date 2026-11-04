@@ -1,4 +1,4 @@
-import type { BibleEntry, Book, ChangeSummary, Committed, BookStyle, BookSummary, GithubAccess, GitPushResult, GitStatus, LicenseOption, Settings, Storyboard, UpdateResult } from './types';
+import type { BibleEntry, Book, BookDetails, ImportedFile, ChangeSummary, Committed, BookStyle, BookSummary, GithubAccess, GitPushResult, GitStatus, LicenseOption, Settings, Storyboard, UpdateResult } from './types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -16,6 +16,15 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const api = {
   books: () => request<BookSummary[]>('/api/books'),
   book: (slug: string) => request<Book>(`/api/books/${slug}`),
+  createBook: (data: { title: string; author: string; details: BookDetails; text?: string }) => request<Book>('/api/books', json('POST', data)),
+  readImport: (file: File) =>
+    request<ImportedFile>('/api/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(file.name) },
+      body: file,
+    }),
+  saveDetails: (slug: string, data: { title: string; author: string; details: BookDetails }) => request<Book>(`/api/books/${slug}/details`, json('PUT', data)),
+  addChapter: (slug: string) => request<Book>(`/api/books/${slug}/chapters`, json('POST', {})),
   licenses: () => request<LicenseOption[]>('/api/licenses'),
   saveLicense: (slug: string, license: { id: string; holder: string; year: string }) =>
     request<Book>(`/api/books/${slug}/license`, json('PUT', license)),

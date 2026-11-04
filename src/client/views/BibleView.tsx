@@ -59,6 +59,11 @@ export default function BibleView({ bible }: { bible: BibleEntry[] }) {
           </div>
         ))}
       </aside>
+      {!bible.length && (
+        <main className="bible-entry">
+          <p className="hint">Pas encore de fiche pour ce livre : personnages, lieux, créatures et objets s'ajoutent dans le dossier bible/ du livre.</p>
+        </main>
+      )}
       {entry && (
         <main className="bible-entry">
           <div className="entry-actions">

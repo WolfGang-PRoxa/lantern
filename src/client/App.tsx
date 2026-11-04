@@ -6,6 +6,7 @@ import type { Focus } from './views/Reader';
 import StoryboardView from './views/StoryboardView';
 import BibleView from './views/BibleView';
 import LicenseDialog from './views/LicenseDialog';
+import { BookDetailsDialog, NewBookDialog } from './views/BookDialogs';
 import GitDialog from './views/GitDialog';
 import SettingsView from './views/SettingsView';
 import ReadingMode from './views/ReadingMode';
@@ -31,6 +32,9 @@ export default function App() {
   const [focus, setFocus] = useState<Focus | null>(null);
   const [error, setError] = useState('');
   const [showLicense, setShowLicense] = useState(false);
+  const [showNewBook, setShowNewBook] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [showGit, setShowGit] = useState(false);
   const [git, setGit] = useState<GitStatus | null>(null);
   const [reading, setReading] = useState<number | null>(null);
@@ -57,7 +61,9 @@ export default function App() {
   useEffect(() => {
     api.books().then((list) => {
       setBooks(list);
-      if (list.length) setSlug(store.getItem('lantern.book') || list[0].slug);
+      setLoaded(true);
+      const saved = store.getItem('lantern.book');
+      if (list.length) setSlug(list.some((b) => b.slug === saved) ? (saved as string) : list[0].slug);
     }, (e) => setError(e.message));
   }, []);
 
@@ -190,6 +196,21 @@ export default function App() {
     );
   }
 
+  // Nouveau livre : il s'ouvre aussitôt dans Édition, prêt à être écrit.
+  const onCreated = (b: Book) => {
+    setShowNewBook(false);
+    setBooks((list) => [...list.filter((x) => x.slug !== b.slug), b].sort((x, y) => x.title.localeCompare(y.title, 'fr')));
+    setSlug(b.slug);
+    setView('lecture');
+    refreshGit();
+  };
+
+  const onDetailsSaved = (b: Book) => {
+    setBook((cur) => (cur && cur.slug === b.slug ? { ...cur, title: b.title, untitled: b.untitled, author: b.author, details: b.details } : cur));
+    setBooks((list) => list.map((x) => (x.slug === b.slug ? { ...x, title: b.title, untitled: b.untitled, author: b.author } : x)));
+    refreshGit();
+  };
+
   const goToLine = (line: number, text?: string) => {
     setView('lecture');
     setFocus({ line, text });
@@ -201,6 +222,7 @@ export default function App() {
         <div className="brand">
           <img className="brand-mark" src="/favicon.png" alt="" aria-hidden /> Lantern
         </div>
+        <div className="book-switch">
         {books.length > 1 ? (
           <select value={slug} onChange={(e) => setSlug(e.target.value)}>
             {books.map((b) => (
@@ -210,6 +232,20 @@ export default function App() {
         ) : (
           <div className="book-title">{book?.title}</div>
         )}
+        {book && (
+          <button className="icon-button" onClick={() => setShowDetails(true)} title="Fiche du livre : titre, auteur, idée, univers, personnages…" aria-label="Fiche du livre">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 3h9l3 3v15H6Z" />
+              <path d="M9 9h6M9 13h6M9 17h3" />
+            </svg>
+          </button>
+        )}
+        <button className="icon-button add-book" onClick={() => setShowNewBook(true)} title="Ajouter un livre : importer un fichier ou commencer un nouveau livre" aria-label="Ajouter un livre">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+        </div>
         {book && (
           <button
             className={book.license ? 'license-badge' : 'license-badge missing'}
@@ -306,6 +342,12 @@ export default function App() {
         </div>
       )}
 
+      {showNewBook && <NewBookDialog onClose={() => setShowNewBook(false)} onCreated={onCreated} onError={setError} />}
+
+      {showDetails && book && (
+        <BookDetailsDialog key={`fiche-${book.slug}`} book={book} onClose={() => setShowDetails(false)} onSaved={onDetailsSaved} onError={setError} />
+      )}
+
       {showLicense && book && (
         <LicenseDialog book={book} onClose={() => setShowLicense(false)} onSaved={(b) => {
             setBook(b);
@@ -315,10 +357,17 @@ export default function App() {
 
       {view === 'parametres' ? (
         <SettingsView onError={setError} />
+      ) : loaded && !books.length ? (
+        <div className="empty-library">
+          <h1>Aucun livre pour l'instant</h1>
+          <p>Importer un texte déjà écrit, ou commencer un nouveau livre.</p>
+          <button className="primary" onClick={() => setShowNewBook(true)}>Ajouter un livre</button>
+        </div>
       ) : !book || !board ? (
         <div className="loading">Chargement…</div>
       ) : view === 'lecture' ? (
         <Reader
+          key={book.slug}
           book={book}
           board={board}
           focus={focus}

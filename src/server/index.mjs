@@ -16,7 +16,11 @@ import {
   bookDir,
   saveStyle,
   saveDecorImage,
+  createBook,
+  saveDetails,
+  addChapter,
 } from './library.mjs';
+import { readImport } from './importers.mjs';
 import { gitStatus, setIdentity, commitAndPush } from './git.mjs';
 import { committedChapters, summarizeChanges } from './changes.mjs';
 import { readSettings, writeSettingsPatch, recordUpdate, getAutostart, setAutostart, githubAccess, githubSignIn, githubSignOut } from './settings.mjs';
@@ -36,6 +40,13 @@ export function createApp(hooks = {}) {
 
   // Git : seules les requêtes JSON envoyées par l'interface sont acceptées (une page web tierce ne peut pas en forger).
   const jsonOnly = (req, res, next) => (req.is('application/json') ? next() : res.status(415).json({ error: 'Requête JSON attendue.' }));
+  // Nouveau livre : vierge, ou à partir du texte d'un fichier importé (lu d'abord par /api/import).
+  app.post('/api/books', jsonOnly, wrap((req) => createBook(req.body || {})));
+  app.post(
+    '/api/import',
+    express.raw({ type: 'application/octet-stream', limit: '60mb' }),
+    wrap((req) => readImport(req.body, decodeURIComponent(req.headers['x-filename'] || ''))),
+  );
   app.get('/api/git/status', wrap(() => gitStatus()));
   app.put('/api/git/identity', jsonOnly, wrap((req) => setIdentity(req.body)));
   app.post('/api/git/push', jsonOnly, wrap((req) => commitAndPush(req.body)));
@@ -96,6 +107,8 @@ export function createApp(hooks = {}) {
   app.get('/api/licenses', wrap(() => listLicenses()));
   app.put('/api/books/:slug/license', wrap((req) => saveLicense(req.params.slug, req.body || {})));
   app.get('/api/books/:slug', wrap((req) => getBook(req.params.slug)));
+  app.put('/api/books/:slug/details', jsonOnly, wrap((req) => saveDetails(req.params.slug, req.body || {})));
+  app.post('/api/books/:slug/chapters', jsonOnly, wrap((req) => addChapter(req.params.slug)));
   app.put('/api/books/:slug/chapters/:index', wrap((req) => saveChapter(req.params.slug, Number(req.params.index), req.body)));
   app.put('/api/books/:slug/style', jsonOnly, wrap((req) => saveStyle(req.params.slug, req.body)));
   app.post(

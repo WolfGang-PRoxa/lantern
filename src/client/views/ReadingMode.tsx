@@ -328,7 +328,7 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
 
     for (const c of chapters) {
       const { label, name } = splitTitle(c.title);
-      out.push(
+      if (!c.implicit) out.push(
         <header key={`h-${c.index}`} className="rm-chapter" data-line={c.headingLine} data-chapter={c.index}>
           {label && <div className="rm-chapter-label">{label}</div>}
           <h2>{name}</h2>

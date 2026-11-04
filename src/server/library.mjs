@@ -40,13 +40,16 @@ export async function listBooks() {
     if (!entry.isDirectory() || !SAFE_ID.test(entry.name)) continue;
     try {
       const meta = await readJson(path.join(BOOKS_DIR, entry.name, 'book.json'));
-      books.push({ slug: entry.name, title: meta.title, author: meta.author, license: describeLicense(meta.license) });
+      books.push({ slug: entry.name, ...titleOf(meta), author: meta.author || '', license: describeLicense(meta.license) });
     } catch {
       // Dossier sans book.json : ignoré.
     }
   }
-  return books;
+  return books.sort((a, b) => a.title.localeCompare(b.title, 'fr'));
 }
+
+// Titre affiché : un livre commencé sans titre s'appelle « Sans titre » en attendant.
+const titleOf = (meta) => (meta.title?.trim() ? { title: meta.title } : { title: 'Sans titre', untitled: true });
 
 // Titres reconnus comme débuts de chapitre.
 const HEADING = /^\s*(Exposition|Prologue|[ÉE]pilogue|Chap(?:itre)?\.?\s*\d+)\b/i;
@@ -56,6 +59,8 @@ export function splitChapters(lines) {
   lines.forEach((line, i) => {
     if (HEADING.test(line)) chapters.push({ title: line.trim().replace(/\s*:\s*$/, ''), headingLine: i + 1 });
   });
+  // Texte sans titre de chapitre (livre importé ou tout juste commencé) : tout le texte forme un seul bloc modifiable.
+  if (!chapters.length) return [{ index: 0, title: 'Texte', headingLine: 0, startLine: 1, endLine: Math.max(1, lines.length), implicit: true }];
   return chapters.map((c, i) => ({
     index: i,
     title: c.title,
@@ -88,7 +93,114 @@ export async function getBook(slug) {
   if (meta.license?.file) {
     licenseFileText = await fs.readFile(path.join(bookDir(slug), path.basename(meta.license.file)), 'utf-8').catch(() => '');
   }
-  return { slug, ...meta, style: cleanStyle(meta.style), license: describeLicense(meta.license), licenseText: licenseFileText, lines, chapters: splitChapters(lines) };
+  return {
+    slug,
+    ...meta,
+    ...titleOf(meta),
+    author: meta.author || '',
+    details: cleanDetails(meta.details),
+    style: cleanStyle(meta.style),
+    license: describeLicense(meta.license),
+    licenseText: licenseFileText,
+    lines,
+    chapters: splitChapters(lines),
+  };
+}
+
+// ----- Nouveau livre et fiche du livre -----
+// Aucun champ n'est obligatoire : la fiche se complète quand l'inspiration vient.
+
+export const DETAIL_KEYS = ['genre', 'pitch', 'synopsis', 'univers', 'personnages', 'themes', 'ton', 'public', 'notes'];
+
+export function cleanDetails(input) {
+  const src = input && typeof input === 'object' ? input : {};
+  const out = {};
+  for (const key of DETAIL_KEYS) {
+    if (typeof src[key] === 'string' && src[key].trim()) out[key] = src[key].replace(/\r\n/g, '\n').replace(/\s+$/, '').slice(0, 20_000);
+  }
+  return out;
+}
+
+const cleanLine = (v, max = 200) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+
+function slugify(title) {
+  const base = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50)
+    .replace(/-+$/, '');
+  return base || 'livre-sans-titre';
+}
+
+async function freeSlug(title) {
+  const base = slugify(title);
+  for (let n = 1; ; n++) {
+    const slug = n === 1 ? base : `${base}-${n}`;
+    try {
+      await fs.access(path.join(BOOKS_DIR, slug));
+    } catch {
+      return slug;
+    }
+  }
+}
+
+/**
+ * Crée un livre dans books/<slug>/ : book.json (titre, auteur, fiche) et le fichier texte.
+ * `text` : texte importé tel quel ; sans texte, le livre commence par un premier chapitre vide.
+ * Le dossier garde son nom même si le titre change ensuite.
+ */
+export async function createBook({ title, author, details, text, language } = {}) {
+  const t = cleanLine(title);
+  const slug = await freeSlug(t);
+  const dir = path.join(BOOKS_DIR, slug);
+  await fs.mkdir(dir, { recursive: true });
+  const body = typeof text === 'string' && text.trim() ? text.replace(/\r\n?/g, '\n') : 'Chapitre 1\n\n';
+  const meta = { title: t, author: cleanLine(author), language: cleanLine(language, 10) || 'fr', text: `${slug}.txt` };
+  const d = cleanDetails(details);
+  if (Object.keys(d).length) meta.details = d;
+  await fs.writeFile(path.join(dir, meta.text), body.endsWith('\n') ? body : body + '\n', 'utf-8');
+  await writeJson(path.join(dir, 'book.json'), meta);
+  return getBook(slug);
+}
+
+/** Enregistre la fiche du livre (titre, auteur et champs libres). */
+export async function saveDetails(slug, { title, author, details } = {}) {
+  const metaFile = path.join(bookDir(slug), 'book.json');
+  const meta = await readJson(metaFile);
+  if (title !== undefined) meta.title = cleanLine(title);
+  if (author !== undefined) meta.author = cleanLine(author);
+  if (details !== undefined) {
+    const d = cleanDetails(details);
+    if (Object.keys(d).length) meta.details = d;
+    else delete meta.details;
+  }
+  await writeJson(metaFile, meta);
+  return getBook(slug);
+}
+
+/**
+ * Ajoute un chapitre vide « Chapitre N » à la fin du texte.
+ * Si le texte n'a encore aucun titre de chapitre, ce qui est déjà écrit devient le chapitre 1.
+ */
+export async function addChapter(slug) {
+  const t = await readText(slug);
+  const chapters = splitChapters(t.lines);
+  const lines = [...t.lines];
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  let n = chapters.filter((c) => /^chap/i.test(c.title)).length + 1;
+  if (chapters[0].implicit) {
+    if (lines.length) {
+      lines.unshift('Chapitre 1', '');
+      n = 2;
+    } else n = 1;
+  }
+  if (lines.length) lines.push('');
+  lines.push(`Chapitre ${n}`, '');
+  await fs.writeFile(t.file, lines.join(t.eol) + t.eol, 'utf-8');
+  return getBook(slug);
 }
 
 export const listLicenses = () => LICENSES;

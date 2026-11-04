@@ -496,6 +496,23 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
 
   const where = active ? book.chapters[active.chapter]?.title : undefined;
 
+  // Nouveau chapitre vide à la fin du livre (le texte en cours d'écriture est enregistré avant).
+  const [adding, setAdding] = useState(false);
+  const addChapter = async () => {
+    setAdding(true);
+    try {
+      await saveNow();
+      const next = await api.addChapter(book.slug);
+      onBookChange(next);
+      selectChapter(next.chapters.length - 1);
+      window.setTimeout(() => editorRef.current?.focus(), 50);
+    } catch (e) {
+      onError(`Ajout du chapitre impossible : ${(e as Error).message}`);
+    } finally {
+      setAdding(false);
+    }
+  };
+
   return (
     <div className="reader">
       <aside className="chapters">
@@ -512,6 +529,9 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
             <span className="count">{scenesIn(board.scenes, c).length || ''}</span>
           </button>
         ))}
+        <button className="ghost add-chapter" onClick={addChapter} disabled={adding} title="Ajoute un chapitre vide à la fin du livre">
+          + Ajouter un chapitre
+        </button>
       </aside>
 
       <div className="text-col">
@@ -548,7 +568,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
           </div>
         </div>
         <div className="text-header">
-          <h1>{chapter.title}</h1>
+          <h1>{chapter.implicit ? 'Texte' : chapter.title}</h1>
         </div>
 
         {searching && (
@@ -575,6 +595,11 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
           </div>
         )}
 
+        {chapter.implicit && (
+          <p className="hint">
+            Pas encore de chapitres : une ligne « Chapitre 1 » ou « Prologue » commence un chapitre, ou « + Ajouter un chapitre » à gauche.
+          </p>
+        )}
         <p className="hint">
           *Texte entre astérisques* = italique. Le texte s'enregistre tout seul ; il reste à l'envoyer avec Commit et push. Les numéros de ligne du storyboard peuvent se décaler si des lignes sont ajoutées ou retirées.
         </p>
