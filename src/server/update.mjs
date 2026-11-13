@@ -6,6 +6,7 @@ import { execFile, exec } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { ROOT } from './library.mjs';
 import { exclusive } from './git.mjs';
 
@@ -198,7 +199,9 @@ async function installElectron(root, log) {
   const dir = path.join(root, 'node_modules', 'electron');
   const req = createRequire(path.join(dir, 'package.json'));
   const { version } = req('./package.json');
-  const { downloadArtifact } = req('@electron/get');
+  // @electron/get est un module ES depuis sa version 5 (Electron 45) : chargé par import(), qui accepte aussi l'ancien format.
+  const getModule = await import(pathToFileURL(req.resolve('@electron/get')).href);
+  const downloadArtifact = getModule.downloadArtifact || getModule.default?.downloadArtifact;
   const zip = await downloadArtifact({
     version,
     artifactName: 'electron',
@@ -217,7 +220,12 @@ async function installElectron(root, log) {
   if (!electronInstalled(root)) throw new Error(`${ELECTRON_EXE} est absent de l'archive décompressée (${zip}).`);
 }
 
-export async function prepare({ root = ROOT, log = () => {}, canInstallDeps = true, changed = [] } = {}) {
+// canInstallDeps : par défaut, l'installation des composants est possible sauf dans l'application de bureau quand
+// la version d'Electron demandée a changé (elle se fait alors après la fermeture, par finish-update.mjs).
+// Calculé après la mise à jour du code, puisque c'est le package-lock.json reçu qui donne la nouvelle version.
+const canInstallNow = (root) => !process.versions.electron || !electronOutdated(root);
+
+export async function prepare({ root = ROOT, log = () => {}, canInstallDeps = canInstallNow(root), changed = [] } = {}) {
   const current = await head(root);
   const deps =
     !fs.existsSync(path.join(root, 'node_modules', 'vite')) ||
@@ -264,13 +272,13 @@ export async function prepare({ root = ROOT, log = () => {}, canInstallDeps = tr
  * status : 'updated' | 'up-to-date' | 'offline' | 'auth' | 'skipped' | 'error'.
  * Ne lève pas d'erreur : un échec est décrit dans le résultat, et Lantern démarre quand même.
  */
-export function updateLantern({ root = ROOT, log = () => {}, fetchTimeout = MINUTE, canInstallDeps = !process.versions.electron || !electronOutdated(root) } = {}) {
+export function updateLantern({ root = ROOT, log = () => {}, fetchTimeout = MINUTE, canInstallDeps } = {}) {
   return exclusive(async () => {
     const result = { status: 'up-to-date', message: 'Lantern est à jour.', commits: [], files: [], needs: { server: false, desktop: false }, depsPending: false };
     await fetchAndMerge(root, log, fetchTimeout, result);
     result.needs = { server: result.files.some((f) => SERVER.test(f)), desktop: result.files.some((f) => DESKTOP.test(f)) };
 
-    const prepared = await prepare({ root, log, canInstallDeps, changed: result.files });
+    const prepared = await prepare({ root, log, canInstallDeps: canInstallDeps ?? canInstallNow(root), changed: result.files });
     result.depsPending = prepared.depsPending;
     if (prepared.error) Object.assign(result, { status: 'error', message: prepared.error });
     return result;
