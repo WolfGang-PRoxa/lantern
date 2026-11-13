@@ -1,6 +1,6 @@
 // Version application de bureau : une fenêtre Electron qui affiche la même interface que le navigateur.
 // Au lancement : recherche d'une mise à jour (si le réglage est actif), puis ouverture de la fenêtre.
-const { app, BrowserWindow, shell, dialog } = require('electron');
+const { app, BrowserWindow, shell, dialog, session } = require('electron');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -70,7 +70,44 @@ function setSplash(text) {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Seuls les liens web et e-mail partent vers le navigateur : jamais file:, ni les protocoles de Windows
+// (search-ms:, ms-…:) qui peuvent lancer un programme.
+const OUTSIDE = new Set(['https:', 'http:', 'mailto:']);
+function openOutside(url) {
+  try {
+    if (OUTSIDE.has(new URL(url).protocol)) shell.openExternal(url);
+  } catch {
+    // Adresse invalide : ignorée.
+  }
+}
+
+function sameOrigin(url, origin) {
+  try {
+    return new URL(url).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
+// Permissions du navigateur intégré : seulement la copie dans le presse-papiers et le plein écran
+// (mode lecture). Caméra, micro, position, notifications… sont refusés.
+const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen']);
+function lockDownSession() {
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(ALLOWED_PERMISSIONS.has(permission)));
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission));
+}
+
+// Aucune fenêtre ne peut intégrer de <webview> ni ouvrir de fenêtre Electron supplémentaire.
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('will-attach-webview', (event) => event.preventDefault());
+  contents.setWindowOpenHandler(({ url }) => {
+    openOutside(url);
+    return { action: 'deny' };
+  });
+});
+
 async function boot() {
+  lockDownSession();
   showSplash();
   const { readSettings, recordUpdate } = await load('src/server/settings.mjs');
   const { updateLantern, prepare } = await load('src/server/update.mjs');
@@ -118,10 +155,19 @@ async function boot() {
     autoHideMenuBar: true,
     show: false,
   });
-  // Les liens externes s'ouvrent dans le navigateur habituel.
+  // Les liens externes s'ouvrent dans le navigateur habituel ; la fenêtre ne quitte jamais l'interface de Lantern.
+  const appOrigin = `http://127.0.0.1:${started.port}`;
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    openOutside(url);
     return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, url) => {
+    if (sameOrigin(url, appOrigin)) return;
+    event.preventDefault();
+    openOutside(url);
+  });
+  win.webContents.on('will-redirect', (event, url) => {
+    if (!sameOrigin(url, appOrigin)) event.preventDefault();
   });
   win.once('ready-to-show', () => {
     win.show();

@@ -198,7 +198,8 @@ export function commitAndPush({ message, paths } = {}) {
     const pending = Number(await tryGit(['rev-list', '--count', `${remote}..HEAD`])) || 0;
     if (pending) {
       // Garde-fou : des commits locaux faits à la main peuvent contenir du code ; ceux-là ne partent pas par le bouton.
-      const outgoing = (await tryGit(['diff', '--name-only', `${remote}...HEAD`])).split('\n').filter(Boolean);
+      // --no-renames : un fichier de code déplacé vers books/ compte aussi par son ancien chemin.
+      const outgoing = (await tryGit(['diff', '--name-only', '--no-renames', `${remote}...HEAD`])).split('\n').filter(Boolean);
       const code = outgoing.filter((f) => !isData(f));
       if (code.length)
         throw httpError(

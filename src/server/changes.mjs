@@ -232,9 +232,10 @@ function describeBookJson(before, after) {
 /** Message de commit proposé pour les fichiers choisis : { subject, body }. */
 export async function summarizeChanges(paths) {
   const books = new Map();
-  for (const rel of paths || []) {
-    const m = typeof rel === 'string' && rel.match(/^books\/([^/]+)\/(.+)$/);
-    if (!m) continue;
+  for (const rel of Array.isArray(paths) ? paths : []) {
+    // Seulement des fichiers à l'intérieur du dossier d'un livre : pas de « .. », pas de « \ ».
+    const m = typeof rel === 'string' && rel.match(/^books\/([a-z0-9][a-z0-9_-]*)\/(.+)$/i);
+    if (!m || m[2].includes('\\') || m[2].split('/').some((part) => !part || part === '.' || part === '..')) continue;
     if (!books.has(m[1])) books.set(m[1], []);
     books.get(m[1]).push(m[2]);
   }

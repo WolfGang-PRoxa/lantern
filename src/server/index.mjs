@@ -31,8 +31,57 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((dat
 
 // hooks.mode : 'desktop' (fenêtre Electron) ou 'browser'.
 // hooks.restart() : relance Lantern pour charger le nouveau code ; hooks.onUpdated(result) : informe le lanceur.
+// Le serveur n'écoute que sur ce PC (127.0.0.1). Une page web peut pourtant faire pointer son propre nom de domaine
+// vers 127.0.0.1 (« DNS rebinding ») : les requêtes qui n'arrivent pas sous le nom localhost ou 127.0.0.1 sont donc
+// refusées, ainsi que les écritures venues d'une autre origine.
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const hostnameOf = (value) => {
+  try {
+    return new URL(value.includes('://') ? value : `http://${value}`).hostname;
+  } catch {
+    return '';
+  }
+};
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+export function localOnly(req, res, next) {
+  if (!LOCAL_HOSTS.has(hostnameOf(req.headers.host || ''))) return res.status(403).type('text').send('Accès refusé.');
+  const origin = req.headers.origin;
+  if (!SAFE_METHODS.has(req.method) && origin !== undefined && !LOCAL_HOSTS.has(hostnameOf(origin)))
+    return res.status(403).json({ error: 'Requête refusée : elle ne vient pas de Lantern.' });
+  next();
+}
+
+// En-têtes de sécurité : la page ne charge que ses propres fichiers (aucun script extérieur ou en ligne),
+// ne peut pas être affichée dans un cadre et n'envoie pas son adresse aux sites ouverts.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+function securityHeaders(req, res, next) {
+  res.setHeader('Content-Security-Policy', CSP);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  next();
+}
+
 export function createApp(hooks = {}) {
   const app = express();
+  app.disable('x-powered-by');
+  app.use(localOnly);
+  app.use(securityHeaders);
   app.use(express.json({ limit: '20mb' }));
   const mode = hooks.mode || 'browser';
 

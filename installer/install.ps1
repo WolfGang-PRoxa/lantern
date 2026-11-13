@@ -78,9 +78,15 @@ function ForgetLogin($dir) {
 }
 
 # Dernière version publiée (release) : le tag « vX.Y.Z » le plus récent. Lantern n'installe que des releases.
+# Seul un tag posé sur la branche principale compte : un tag isolé n'est jamais installé.
 function LatestRelease($dir) {
-  GitQuiet -C $dir fetch --quiet --force --no-tags origin '+refs/tags/v*:refs/tags/v*' | Out-Null
-  GitQuiet -C $dir tag --list 'v*' --sort=-v:refname | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Select-Object -First 1
+  GitQuiet -C $dir fetch --quiet --force --no-tags origin '+refs/tags/v*:refs/tags/v*' "+refs/heads/${Branch}:refs/remotes/origin/${Branch}" | Out-Null
+  $tags = GitQuiet -C $dir tag --list 'v*' --sort=-v:refname | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' }
+  foreach ($tag in $tags) {
+    GitQuiet -C $dir merge-base --is-ancestor "refs/tags/$tag^{commit}" "refs/remotes/origin/$Branch" | Out-Null
+    if ($LASTEXITCODE -eq 0) { return $tag }
+  }
+  return $null
 }
 
 function SignInNotice {

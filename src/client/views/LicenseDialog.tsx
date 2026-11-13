@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { marked } from 'marked';
+import { renderMarkdown } from '../markdown';
 import { api } from '../api';
 import type { Book, LicenseOption } from '../types';
 
@@ -48,7 +48,7 @@ export default function LicenseDialog({ book, onClose, onSaved, onError }: Props
         {!editing && book.license ? (
           <>
             <p className="license-badge big">{book.license.short}</p>
-            <article className="markdown" dangerouslySetInnerHTML={{ __html: marked.parse(book.licenseText, { async: false }) as string }} />
+            <article className="markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(book.licenseText) }} />
             <div className="dialog-actions">
               <span className="meta">Fichier : books/{book.slug}/{book.license.file}</span>
               <button className="ghost" onClick={() => setEditing(true)}>Changer la licence</button>

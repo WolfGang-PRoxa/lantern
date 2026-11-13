@@ -67,7 +67,9 @@ export async function buildClient(root = ROOT, log = () => {}) {
 export function installDependencies(root = ROOT, log = () => {}) {
   log('Installation des composants (une à deux minutes)…');
   return new Promise((resolve, reject) => {
-    exec('npm install --no-audit --no-fund', { cwd: root, timeout: 10 * MINUTE, windowsHide: true, maxBuffer: 20 * 1024 * 1024 }, (error, stdout, stderr) =>
+    // --ignore-scripts : aucun script d'installation des paquets ne s'exécute (Electron est installé à part, avec
+    // vérification de son empreinte). « npm ci » n'est pas possible ici : il effacerait Electron pendant qu'il tourne.
+    exec('npm install --ignore-scripts --no-audit --no-fund', { cwd: root, timeout: 10 * MINUTE, windowsHide: true, maxBuffer: 20 * 1024 * 1024 }, (error, stdout, stderr) =>
       error ? reject(Object.assign(error, { stdout, stderr })) : resolve(stdout),
     );
   });
@@ -87,9 +89,16 @@ export function electronOutdated(root = ROOT) {
 }
 
 // Dernière version publiée parmi les tags locaux « vX.Y.Z » (récupérés depuis GitHub juste avant).
-export async function latestRelease(root = ROOT) {
-  const tags = lines(await gitIn(root, ['tag', '--list', 'v*', '--sort=-v:refname']).catch(() => ''));
-  return tags.find((t) => /^v\d+\.\d+\.\d+$/.test(t)) || null;
+// Seul un tag posé sur la branche principale compte : un tag isolé (poussé sur un commit qui n'est pas dans main)
+// n'est jamais installé, même avec un numéro plus élevé.
+export async function latestRelease(root = ROOT, mainRef = null) {
+  const tags = lines(await gitIn(root, ['tag', '--list', 'v*', '--sort=-v:refname']).catch(() => '')).filter((t) => /^v\d+\.\d+\.\d+$/.test(t));
+  if (!mainRef) return tags[0] || null;
+  for (const tag of tags) {
+    const onMain = await gitIn(root, ['merge-base', '--is-ancestor', `refs/tags/${tag}^{commit}`, mainRef]).then(() => true, () => false);
+    if (onMain) return tag;
+  }
+  return null;
 }
 
 function inProgress(root) {
@@ -296,7 +305,7 @@ export async function fetchAndMerge(root, log, fetchTimeout, result) {
     return skip(reason, message);
   }
 
-  const release = await latestRelease(root);
+  const release = await latestRelease(root, `refs/remotes/origin/${branch}`);
   if (!release) return skip('up-to-date', 'Aucune version publiée sur GitHub pour le moment.');
   const remote = `refs/tags/${release}^{commit}`;
   const incoming = Number((await gitIn(root, ['rev-list', '--count', `HEAD..${remote}`])).trim()) || 0;

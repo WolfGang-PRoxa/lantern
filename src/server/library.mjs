@@ -218,7 +218,7 @@ export async function saveLicense(slug, { id, holder, year }) {
   }
   const text = licenseText({ id, holder, year: y }, meta.title);
   await fs.writeFile(path.join(dir, 'LICENSE.md'), text, 'utf-8');
-  meta.license = { id, holder: holder.trim(), year: y, file: 'LICENSE.md' };
+  meta.license = { id, holder: String(holder).trim(), year: y, file: 'LICENSE.md' };
   await writeJson(metaFile, meta);
   return getBook(slug);
 }
@@ -315,7 +315,13 @@ export async function getStoryboard(slug) {
 }
 
 export async function saveStoryboard(slug, data) {
-  if (!data || !Array.isArray(data.scenes)) {
+  const isObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  const valid =
+    isObject(data) &&
+    Array.isArray(data.scenes) &&
+    data.scenes.every((sc) => isObject(sc) && (sc.shots === undefined || (Array.isArray(sc.shots) && sc.shots.every(isObject)))) &&
+    (data.remarks === undefined || Array.isArray(data.remarks));
+  if (!valid) {
     const err = new Error('Storyboard invalide');
     err.status = 400;
     throw err;
@@ -338,7 +344,7 @@ export async function addShotImage(slug, shotId, { buffer, contentType, filename
     throw err;
   }
   const board = await getStoryboard(slug);
-  const shot = board.scenes.flatMap((s) => s.shots).find((s) => s.id === shotId);
+  const shot = board.scenes.flatMap((s) => s.shots || []).find((s) => s.id === shotId);
   if (!shot) {
     const err = new Error('Plan introuvable');
     err.status = 404;

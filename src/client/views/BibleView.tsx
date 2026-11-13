@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { marked } from 'marked';
+import { renderMarkdown } from '../markdown';
 import { codeBlockAfter, resolvePrompt } from '../prompts';
 import type { BibleEntry } from '../types';
 import { store } from '../store';
@@ -31,7 +31,7 @@ function Copy({ text, label }: { text: string; label: string }) {
 export default function BibleView({ bible }: { bible: BibleEntry[] }) {
   const [selected, setSelected] = useState(() => store.getItem('lantern.bible') || bible[0]?.id);
   const entry = bible.find((e) => e.id === selected) ?? bible[0];
-  const html = useMemo(() => (entry ? (marked.parse(entry.markdown, { async: false }) as string) : ''), [entry]);
+  const html = useMemo(() => (entry ? renderMarkdown(entry.markdown) : ''), [entry]);
   const sheetPrompt = entry ? resolvePrompt(codeBlockAfter(entry.markdown, 'Planche de référence'), bible) : '';
 
   const groups = bible.reduce<Record<string, BibleEntry[]>>((acc, e) => {

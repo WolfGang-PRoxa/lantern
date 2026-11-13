@@ -22,6 +22,8 @@ function decodeText(buffer) {
 
 // ----- Archives ZIP (.docx, .odt) -----
 
+const MAX_ENTRY = 256 * 1024 * 1024;
+
 function readZip(buffer) {
   // Fin du répertoire central : signature 0x06054b50, cherchée en partant de la fin.
   let eocd = -1;
@@ -52,7 +54,15 @@ function readZip(buffer) {
     const start = e.local + 30 + buffer.readUInt16LE(e.local + 26) + buffer.readUInt16LE(e.local + 28);
     const data = buffer.subarray(start, start + e.size);
     if (e.method === 0) return data.toString('utf-8');
-    if (e.method === 8) return zlib.inflateRawSync(data).toString('utf-8');
+    // Plafond de décompression : un document piégé (« bombe zip ») ne peut pas saturer la mémoire.
+    if (e.method === 8) {
+      try {
+        return zlib.inflateRawSync(data, { maxOutputLength: MAX_ENTRY }).toString('utf-8');
+      } catch (err) {
+        if (err.code === 'ERR_BUFFER_TOO_LARGE' || err.code === 'ERR_OUT_OF_RANGE') throw fail('Document trop volumineux une fois décompressé.', 413);
+        throw fail('Document illisible : contenu compressé invalide.');
+      }
+    }
     throw fail('Compression non prise en charge dans ce document.');
   };
 }

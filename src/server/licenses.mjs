@@ -34,11 +34,15 @@ export const LICENSES = [
 
 export const findLicense = (id) => LICENSES.find((l) => l.id === id);
 
-export function licenseText({ id, holder, year }, title) {
+// Le titulaire et le titre sont écrits tels quels dans LICENSE.md, mais sans balise HTML possible.
+const escapeHtml = (s) => String(s ?? '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+export function licenseText({ id, holder, year }, rawTitle) {
   const lic = findLicense(id);
   if (!lic) throw Object.assign(new Error(`Licence inconnue : ${id}`), { status: 400 });
-  const owner = holder?.trim();
+  const owner = typeof holder === 'string' ? escapeHtml(holder.trim()) : '';
   if (!owner) throw Object.assign(new Error('Le titulaire des droits est obligatoire'), { status: 400 });
+  const title = escapeHtml(rawTitle);
   const notice = `© ${year} ${owner}`;
 
   if (lic.id === 'tous-droits-reserves') {
