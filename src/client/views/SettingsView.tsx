@@ -187,7 +187,7 @@ export default function SettingsView({ onError }: Props) {
         <h2>Démarrage</h2>
         <Switch
           label="Lancer Lantern au démarrage de Windows"
-          hint={autostart.available ? "Lantern s'ouvre dans sa fenêtre à l'ouverture de la session." : autostart.reason}
+          hint={autostart.available ? "Lantern démarre en arrière-plan à l'ouverture de la session : son icône dans la zone de notification ouvre la fenêtre." : autostart.reason}
           checked={autostart.enabled}
           disabled={!autostart.available || saving === 'autostart'}
           onChange={(v) => save('autostart', v)}

@@ -1,6 +1,8 @@
 // Version application de bureau : une fenêtre Electron qui affiche la même interface que le navigateur.
 // Au lancement : recherche d'une mise à jour (si le réglage est actif), puis ouverture de la fenêtre.
-const { app, BrowserWindow, shell, dialog, session } = require('electron');
+// Lancée avec Windows (--autostart), elle démarre en arrière-plan : aucune fenêtre, seulement l'icône
+// dans la zone de notification, qui ouvre la fenêtre au clic.
+const { app, BrowserWindow, Tray, Menu, nativeImage, shell, dialog, session } = require('electron');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -8,6 +10,7 @@ const { pathToFileURL } = require('node:url');
 
 const ROOT = path.resolve(__dirname, '../..');
 const ICON = path.join(__dirname, 'lantern.png');
+const TRAY_ICON = path.join(__dirname, process.platform === 'win32' ? 'lantern.ico' : 'lantern.png');
 const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 
 app.setName('Lantern');
@@ -17,17 +20,28 @@ let win = null;
 let splash = null;
 let server = null;
 let pendingDeps = false;
+let tray = null;
+let quitting = false;
+
+// Démarrage avec Windows : Lantern reste en arrière-plan tant que personne ne demande la fenêtre.
+const background = process.argv.includes('--autostart');
+let wantWindow = !background;
+
+// Après une mise à jour, la relance reste en arrière-plan si la fenêtre n'a pas encore été demandée.
+const relaunchInBackground = () => background && !wantWindow;
 
 // Relance l'application (nouveau code), sans refaire la recherche de mise à jour.
 function relaunch() {
   const args = process.argv.slice(1).filter((a) => a !== '--skip-update' && a !== '--autostart');
-  app.relaunch({ args: [...args, '--skip-update'] });
+  app.relaunch({ args: [...args, '--skip-update', ...(relaunchInBackground() ? ['--autostart'] : [])] });
   app.exit(0);
 }
 
 // Les composants d'Electron ont changé : l'installation se fait après la fermeture, puis Lantern se relance.
 function finishUpdateAndRelaunch() {
-  const child = spawn('node', [path.join(ROOT, 'src/server/finish-update.mjs'), '--wait', String(process.pid), '--launch'], {
+  const args = [path.join(ROOT, 'src/server/finish-update.mjs'), '--wait', String(process.pid), '--launch'];
+  if (relaunchInBackground()) args.push('--background');
+  const child = spawn('node', args, {
     cwd: ROOT,
     detached: true,
     stdio: 'ignore',
@@ -68,7 +82,40 @@ function setSplash(text) {
   splash.webContents.executeJavaScript(`document.getElementById('s').textContent = ${JSON.stringify(text)}`).catch(() => {});
 }
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// En arrière-plan, les messages de démarrage ne s'affichent pas : inutile de les laisser à l'écran.
+const wait = (ms) => new Promise((r) => setTimeout(r, splash ? ms : 0));
+
+// Affiche la fenêtre principale (clic sur l'icône, second lancement…). Pendant le démarrage, la fenêtre
+// n'existe pas encore : la fenêtre de démarrage apparaît, puis la principale dès qu'elle est prête.
+function showWindow() {
+  wantWindow = true;
+  if (win && !win.isDestroyed()) {
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+    return;
+  }
+  if (!splash || splash.isDestroyed()) showSplash();
+  else splash.show();
+}
+
+// Icône dans la zone de notification : clic pour ouvrir la fenêtre, menu pour quitter.
+function createTray() {
+  let image = nativeImage.createFromPath(TRAY_ICON);
+  if (image.isEmpty()) image = nativeImage.createFromPath(ICON);
+  if (process.platform !== 'win32' && !image.isEmpty()) image = image.resize({ width: 16, height: 16 });
+  tray = new Tray(image);
+  tray.setToolTip('Lantern');
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Ouvrir Lantern', click: showWindow },
+      { type: 'separator' },
+      { label: 'Quitter Lantern', click: () => app.quit() },
+    ]),
+  );
+  tray.on('click', showWindow);
+  tray.on('double-click', showWindow);
+}
 
 // Seuls les liens web et e-mail partent vers le navigateur : jamais file:, ni les protocoles de Windows
 // (search-ms:, ms-…:) qui peuvent lancer un programme.
@@ -108,7 +155,15 @@ app.on('web-contents-created', (_event, contents) => {
 
 async function boot() {
   lockDownSession();
-  showSplash();
+  if (background) {
+    try {
+      createTray();
+    } catch {
+      // Sans zone de notification, Lantern s'ouvre normalement.
+      wantWindow = true;
+    }
+  }
+  if (wantWindow) showSplash();
   const { readSettings, recordUpdate } = await load('src/server/settings.mjs');
   const { updateLantern, prepare } = await load('src/server/update.mjs');
 
@@ -169,8 +224,18 @@ async function boot() {
   win.webContents.on('will-redirect', (event, url) => {
     if (!sameOrigin(url, appOrigin)) event.preventDefault();
   });
+  // Démarré avec Windows : fermer la fenêtre la remet en arrière-plan ; « Quitter Lantern » (icône) ferme l'application.
+  win.on('close', (event) => {
+    if (!tray || quitting) return;
+    event.preventDefault();
+    win.hide();
+  });
+  // Fermeture de session Windows : la fenêtre doit pouvoir se fermer vraiment.
+  win.on('session-end', () => {
+    quitting = true;
+  });
   win.once('ready-to-show', () => {
-    win.show();
+    if (wantWindow) win.show();
     if (splash && !splash.isDestroyed()) splash.close();
     splash = null;
   });
@@ -182,17 +247,18 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    const w = win || splash;
-    if (!w || w.isDestroyed()) return;
-    if (w.isMinimized()) w.restore();
-    w.show();
-    w.focus();
+    if (app.isReady()) showWindow();
+    else wantWindow = true;
   });
   app.whenReady().then(boot).catch((err) => {
     dialog.showErrorBox('Lantern', `Lantern n'a pas pu démarrer :\n${err && err.stack ? err.stack : err}`);
     app.exit(1);
   });
 }
+
+app.on('before-quit', () => {
+  quitting = true;
+});
 
 app.on('window-all-closed', () => {
   if (splash) return; // La fenêtre de démarrage se ferme avant l'ouverture de la principale.

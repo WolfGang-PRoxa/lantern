@@ -2,6 +2,7 @@
 //   node src/server/finish-update.mjs [--wait <pid>] [--launch]
 // --wait <pid> : attend la fermeture de la fenêtre Lantern (Electron ne peut pas remplacer ses propres fichiers).
 // --launch     : relance l'application de bureau à la fin.
+// --background : la relance se fait en arrière-plan (Lantern démarré avec Windows, fenêtre pas encore ouverte).
 // Utilisé par l'installeur et quand une mise à jour change les composants d'Electron.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -15,6 +16,7 @@ const args = process.argv.slice(2);
 const waitIndex = args.indexOf('--wait');
 const pid = waitIndex >= 0 ? Number(args[waitIndex + 1]) : 0;
 const launch = args.includes('--launch');
+const background = args.includes('--background');
 
 fs.mkdirSync(settingsDir(), { recursive: true });
 const logFile = path.join(settingsDir(), 'update.log');
@@ -49,5 +51,5 @@ if (done.error) {
 
 if (launch && !done.error) {
   const electron = createRequire(path.join(ROOT, 'package.json'))('electron');
-  spawn(electron, [ROOT, '--skip-update'], { cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: false }).unref();
+  spawn(electron, [ROOT, '--skip-update', ...(background ? ['--autostart'] : [])], { cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: false }).unref();
 }
