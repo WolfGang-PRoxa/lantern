@@ -38,7 +38,7 @@ Les réglages sont enregistrés dans `%APPDATA%\Lantern\settings.json`.
 
 ### Désinstallation
 
-Depuis les applications installées de Windows (Paramètres › Applications), entrée « Lantern ». La désinstallation supprime le dossier `%LOCALAPPDATA%\Programs\Lantern`, y compris les images déposées sur les plans (`books/<livre>/images/`), ainsi que les raccourcis et le démarrage avec Windows.
+Depuis les applications installées de Windows (Paramètres › Applications), entrée « Lantern ». La désinstallation supprime le dossier `%LOCALAPPDATA%\Programs\Lantern`, y compris les images déposées sur les plans qui n'ont pas encore été envoyées sur GitHub, ainsi que les raccourcis et le démarrage avec Windows.
 
 ## Lancement sans installation
 
@@ -118,7 +118,7 @@ Si les changements présents sur GitHub touchent les mêmes lignes que les modif
 
 - **Chaque livre a sa licence**, choisie depuis le badge à côté du titre dans l'application. Elle est enregistrée dans `book.json` et rédigée dans le fichier `LICENSE.md` du livre. *Livre* est sous licence **tous droits réservés** ([books/livre/LICENSE.md](books/livre/LICENSE.md)).
 - **Le texte du roman n'est modifié que par son auteur**, depuis la vue Édition. Lantern ne réécrit jamais le roman de lui-même.
-- Les images déposées restent en local (`books/<livre>/images/`) et ne sont pas versionnées.
+- Les images déposées sur les plans (`books/<livre>/images/`) font partie des données du livre : elles partent sur GitHub avec « Commit et push » et apparaissent ainsi sur les autres PC. Une image peut être rejetée (masquée, mais gardée) ou supprimée définitivement (elle reste dans l'historique Git).
 
 ## Organisation du dépôt
 
