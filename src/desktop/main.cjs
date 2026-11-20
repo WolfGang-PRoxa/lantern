@@ -1,7 +1,7 @@
 // Version application de bureau : une fenêtre Electron qui affiche la même interface que le navigateur.
 // Au lancement : recherche d'une mise à jour (si le réglage est actif), puis ouverture de la fenêtre.
-// Lancée avec Windows (--autostart), elle démarre en arrière-plan : aucune fenêtre, seulement l'icône
-// dans la zone de notification, qui ouvre la fenêtre au clic.
+// Une fois lancée, Lantern reste ouverte en arrière-plan : fermer la fenêtre la cache, l'icône de la zone
+// de notification la rouvre. Lancée avec Windows (--autostart), elle démarre directement en arrière-plan.
 const { app, BrowserWindow, Tray, Menu, nativeImage, shell, dialog, session } = require('electron');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -27,8 +27,8 @@ let quitting = false;
 const background = process.argv.includes('--autostart');
 let wantWindow = !background;
 
-// Après une mise à jour, la relance reste en arrière-plan si la fenêtre n'a pas encore été demandée.
-const relaunchInBackground = () => background && !wantWindow;
+// Après une mise à jour, la relance reste en arrière-plan si la fenêtre est cachée (ou pas encore demandée).
+const relaunchInBackground = () => (win && !win.isDestroyed() ? !win.isVisible() : !wantWindow);
 
 // Relance l'application (nouveau code), sans refaire la recherche de mise à jour.
 function relaunch() {
@@ -155,13 +155,11 @@ app.on('web-contents-created', (_event, contents) => {
 
 async function boot() {
   lockDownSession();
-  if (background) {
-    try {
-      createTray();
-    } catch {
-      // Sans zone de notification, Lantern s'ouvre normalement.
-      wantWindow = true;
-    }
+  try {
+    createTray();
+  } catch {
+    // Sans zone de notification, Lantern s'ouvre et se ferme comme une fenêtre ordinaire.
+    wantWindow = true;
   }
   if (wantWindow) showSplash();
   const { readSettings, recordUpdate } = await load('src/server/settings.mjs');
@@ -233,7 +231,7 @@ async function boot() {
   win.webContents.on('will-redirect', (event, url) => {
     if (!sameOrigin(url, appOrigin)) event.preventDefault();
   });
-  // Démarré avec Windows : fermer la fenêtre la remet en arrière-plan ; « Quitter Lantern » (icône) ferme l'application.
+  // Fermer la fenêtre la remet en arrière-plan ; seul « Quitter Lantern » (icône) ou le Gestionnaire des tâches ferme l'application.
   win.on('close', (event) => {
     if (!tray || quitting) return;
     event.preventDefault();
