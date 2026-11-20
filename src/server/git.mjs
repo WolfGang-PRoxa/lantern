@@ -217,8 +217,11 @@ function assertSafePaths(paths, known) {
 }
 
 // Enregistre (commit) les fichiers choisis, récupère les changements de GitHub, puis envoie (push).
-export function commitAndPush({ message, paths } = {}) {
+// resolve : réponse à un conflit signalé par un envoi précédent (code SYNC_CONFLICT) — 'mine' garde la version de
+// ce PC pour les passages modifiés des deux côtés, 'theirs' celle de GitHub. Le reste des deux côtés est gardé.
+export function commitAndPush({ message, paths, resolve } = {}) {
   message = String(message || '').trim();
+  resolve = resolve === 'mine' || resolve === 'theirs' ? resolve : null;
   return exclusive(async () => {
     const state = await repoState();
     if (!state.available) throw httpError(409, state.reason === 'no-git' ? "Git n'est pas installé sur ce PC." : "Ce dossier n'est pas un dépôt Git.");
@@ -239,7 +242,7 @@ export function commitAndPush({ message, paths } = {}) {
       await git(['commit', '--quiet', '-m', message, '--', ...paths]);
       committed = await tryGit(['rev-parse', '--short', 'HEAD']);
     }
-    return synced() ? pushSynced(branch, committed) : pushLegacy(branch, committed);
+    return synced() ? pushSynced(branch, committed, resolve) : pushLegacy(branch, committed);
   });
 }
 
@@ -264,7 +267,7 @@ async function assertDataOnly(remote, committed) {
  * mêmes fichiers, rien n'est intégré (il faut d'abord les enregistrer avec « Commit et push »).
  * Renvoie { status: 'ok' | 'blocked' | 'conflict', received: [fichiers des livres reçus], files?, message? }.
  */
-export async function integrateRemote(remote) {
+export async function integrateRemote(remote, { resolve = null } = {}) {
   const behind = Number(await tryGit(['rev-list', '--count', `HEAD..${remote}`])) || 0;
   if (!behind) return { status: 'ok', received: [] };
   const incoming = (await tryGit(['diff', '--name-only', '--no-renames', `HEAD...${remote}`])).split('\n').filter(Boolean);
@@ -272,13 +275,18 @@ export async function integrateRemote(remote) {
   const overlap = incoming.filter((f) => dirty.includes(f));
   if (overlap.length) return { status: 'blocked', received: [], files: overlap };
   const ahead = Number(await tryGit(['rev-list', '--count', `${remote}..HEAD`])) || 0;
+  // Pendant un rebase, « theirs » désigne les commits de ce PC et « ours » ceux de GitHub.
+  const strategy = resolve === 'mine' ? ['-X', 'theirs'] : resolve === 'theirs' ? ['-X', 'ours'] : [];
+  // L'état d'avant reste retrouvable, quel que soit le choix.
+  if (ahead && strategy.length) await tryGit(['update-ref', 'refs/lantern/avant-fusion', 'HEAD']);
   try {
-    if (ahead) await git(['rebase', '--autostash', '--quiet', remote], { timeout: 2 * MINUTE });
+    if (ahead) await git(['rebase', '--autostash', '--quiet', ...strategy, remote], { timeout: 2 * MINUTE });
     else await git(['merge', '--ff-only', '--quiet', remote], { timeout: 2 * MINUTE });
   } catch (err) {
+    const files = ahead ? (await tryGit(['diff', '--name-only', '--diff-filter=U'])).split('\n').filter(Boolean) : [];
     if (ahead) await tryGit(['rebase', '--abort']);
     const last = (err.stderr || err.message || '').trim().split('\n').filter(Boolean).slice(-2).join(' ');
-    return { status: 'conflict', received: [], message: last };
+    return { status: 'conflict', received: [], files, message: last };
   }
   const received = incoming.filter(isData);
   if (received.length) bumpGeneration();
@@ -290,11 +298,24 @@ export function describeBlocked(files) {
   return `Des fichiers modifiés sur ce PC (${list}) ont aussi changé sur un autre PC : enregistre-les d'abord avec « Commit et push ».`;
 }
 
-const CONFLICT_MESSAGE =
-  "Les mêmes passages ont été modifiés sur ce PC et sur un autre : la synchronisation est arrêtée pour ne rien perdre. Il faut fusionner à la main (git pull dans le dossier .lantern-livres de Lantern).";
+function conflictError(files, committed, resolved) {
+  const names = files.map((f) => f.replace(/^books\/[^/]+\//, ''));
+  const list = names.length ? ` (${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''})` : '';
+  if (resolved)
+    return httpError(
+      409,
+      `Les changements de ce PC et ceux d'un autre PC${list} n'ont pas pu être réunis automatiquement (un fichier supprimé d'un côté et modifié de l'autre, par exemple). Rien n'est perdu : le commit reste sur ce PC. Il faut fusionner à la main (git pull dans le dossier .lantern-livres de Lantern).`,
+      { committed },
+    );
+  return httpError(
+    409,
+    `Le même passage a été modifié sur ce PC et sur un autre PC${list}. Quelle version garder pour ce passage ? Tout le reste des deux côtés est conservé, et l'autre version reste dans l'historique Git.`,
+    { committed, code: 'SYNC_CONFLICT' },
+  );
+}
 
 // Envoi depuis la copie synchronisée : les changements des autres PC sont d'abord intégrés (rebase), puis envoyés.
-async function pushSynced(branch, committed) {
+async function pushSynced(branch, committed, resolve = null) {
   const remote = `refs/remotes/origin/${branch}`;
   const msg = later(committed);
   let received = [];
@@ -304,9 +325,9 @@ async function pushSynced(branch, committed) {
     } catch (err) {
       throw httpError(502, msg(explainPushError(err)), { committed });
     }
-    const merged = await integrateRemote(remote);
+    const merged = await integrateRemote(remote, { resolve });
     if (merged.status === 'blocked') throw httpError(409, msg(describeBlocked(merged.files)), { committed });
-    if (merged.status === 'conflict') throw httpError(409, msg(CONFLICT_MESSAGE), { committed });
+    if (merged.status === 'conflict') throw conflictError(merged.files, committed, Boolean(resolve));
     received = [...new Set([...received, ...merged.received])];
 
     const pending = Number(await tryGit(['rev-list', '--count', `${remote}..HEAD`])) || 0;

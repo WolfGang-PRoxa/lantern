@@ -42,6 +42,7 @@ function blob(spec, cwd = ROOT) {
 const readOrNull = (file) => fs.readFile(file).catch(() => null);
 const same = (a, b) => (a == null && b == null) || (a != null && b != null && Buffer.compare(a, b) === 0);
 const isText = (buf) => buf != null && !buf.subarray(0, 8000).includes(0);
+const toLF = (buf) => (isText(buf) && buf.includes(13) ? Buffer.from(buf.toString('latin1').replace(/\r\n/g, '\n'), 'latin1') : buf);
 
 // Fusion à trois versions d'un fichier texte (git merge-file) : le résultat, ou null en cas de désaccord.
 async function mergeText(base, ours, theirs) {
@@ -85,7 +86,10 @@ async function carryOver(remote) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   for (const rel of [...changed].filter(isData)) {
     const parts = rel.split('/');
-    const [ours, theirs, before] = await Promise.all([readOrNull(path.join(ROOT, ...parts)), readOrNull(path.join(DATA_DIR, ...parts)), blob(`${base}:${rel}`)]);
+    // Fins de ligne ramenées à LF : sous Windows, Git peut écrire les fichiers en CRLF alors qu'il les garde en LF.
+    const [ours, theirs, before] = (
+      await Promise.all([readOrNull(path.join(ROOT, ...parts)), readOrNull(path.join(DATA_DIR, ...parts)), blob(`${base}:${rel}`)])
+    ).map(toLF);
     const target = path.join(DATA_DIR, ...parts);
     if (same(ours, theirs)) continue;
     // GitHub n'a pas touché ce fichier : la version de ce PC s'applique telle quelle.

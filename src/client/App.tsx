@@ -40,7 +40,8 @@ export default function App() {
   const [reading, setReading] = useState<number | null>(null);
   // Envoi sur GitHub en arrière-plan, et son résultat affiché dans une notification.
   const [pushing, setPushing] = useState(false);
-  const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string; reload?: boolean; id: number } | null>(null);
+  // conflict : le même passage a changé sur deux PC, la notification propose de choisir la version à garder.
+  const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string; reload?: boolean; conflict?: boolean; id: number } | null>(null);
   const pendingSaves = useRef(new Set<Promise<unknown>>());
 
   // État Git (nombre de fichiers modifiés), rafraîchi régulièrement et au retour sur la fenêtre.
@@ -117,11 +118,11 @@ export default function App() {
     [slug, refreshGit],
   );
 
-  const startPush = (message: string, paths: string[]) => {
+  const startPush = (message: string, paths: string[], resolve?: 'mine' | 'theirs') => {
     setShowGit(false);
     setPushing(true);
     setToast(null);
-    api.gitPush(message, paths).then(
+    api.gitPush(message, paths, resolve).then(
       (r) => {
         const received = r.received > 0 ? ` ${r.received} modification${r.received > 1 ? 's' : ''} venue${r.received > 1 ? 's' : ''} de GitHub ${r.received > 1 ? 'ont' : 'a'} aussi été récupérée${r.received > 1 ? 's' : ''}.` : '';
         setToast({
@@ -131,7 +132,10 @@ export default function App() {
           id: Date.now(),
         });
       },
-      (e) => setToast({ kind: 'error', text: `Échec de l'envoi : ${(e as Error).message}`, id: Date.now() }),
+      (e) => {
+        const conflict = (e as Error & { code?: string }).code === 'SYNC_CONFLICT';
+        setToast({ kind: 'error', text: conflict ? (e as Error).message : `Échec de l'envoi : ${(e as Error).message}`, conflict, id: Date.now() });
+      },
     ).finally(() => {
       setPushing(false);
       refreshGit();
@@ -355,17 +359,28 @@ export default function App() {
       )}
 
       {toast && (
-        <div className={`toast ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
+        <div className={`toast ${toast.kind}${toast.conflict ? ' choice' : ''}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
           <span>{toast.text}</span>
           {toast.reload && (
             <button className="ghost small" onClick={() => window.location.reload()}>
               Recharger les fichiers
             </button>
           )}
-          {toast.kind === 'error' && (
-            <button className="ghost small" onClick={openGit}>
-              Réessayer
-            </button>
+          {toast.conflict ? (
+            <>
+              <button className="ghost small" onClick={() => startPush('', [], 'mine')}>
+                Garder celle de ce PC
+              </button>
+              <button className="ghost small" onClick={() => startPush('', [], 'theirs')}>
+                Garder celle de l'autre PC
+              </button>
+            </>
+          ) : (
+            toast.kind === 'error' && (
+              <button className="ghost small" onClick={openGit}>
+                Réessayer
+              </button>
+            )
           )}
           <button className="toast-close" onClick={() => setToast(null)} aria-label="Fermer">
             ×

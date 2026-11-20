@@ -22,7 +22,7 @@ Lantern utilise le compte GitHub connecté dans le navigateur, sans jeton à cr�
 
 ### Mises à jour
 
-À chaque lancement, Lantern passe à la dernière version publiée sur GitHub (page Releases, tag `vX.Y.Z`), réinstalle ses composants si besoin, puis s'ouvre. Les commits poussés sur `main` sans release ne sont jamais installés : une version n'arrive sur le PC qu'une fois publiée. Hors connexion, la version installée s'ouvre directement. Les modifications de livres faites sur le PC sont conservées, et celles déjà envoyées ne sont pas proposées de nouveau à l'envoi ; si une mise à jour touche un fichier modifié sur le PC et pas encore enregistré, elle attend que ce fichier soit envoyé avec « Commit et push ».
+À chaque lancement, Lantern passe à la dernière version publiée sur GitHub (page Releases, tag `vX.Y.Z`), réinstalle ses composants si besoin, puis s'ouvre. Le code poussé sur `main` sans release n'est jamais installé : une version n'arrive sur le PC qu'une fois publiée. Les livres, eux, suivent `main` sans attendre de release (voir « Synchronisation des livres »). Hors connexion, la version installée s'ouvre directement. Les modifications de livres faites sur le PC sont conservées, et celles déjà envoyées ne sont pas proposées de nouveau à l'envoi ; si une mise à jour touche un fichier modifié sur le PC et pas encore enregistré, elle attend que ce fichier soit envoyé avec « Commit et push ».
 
 ### Paramètres
 
@@ -38,7 +38,7 @@ Les réglages sont enregistrés dans `%APPDATA%\Lantern\settings.json`.
 
 ### Désinstallation
 
-Depuis les applications installées de Windows (Paramètres › Applications), entrée « Lantern ». La désinstallation supprime le dossier `%LOCALAPPDATA%\Programs\Lantern`, y compris les images déposées sur les plans qui n'ont pas encore été envoyées sur GitHub, ainsi que les raccourcis et le démarrage avec Windows.
+Depuis les applications installées de Windows (Paramètres › Applications), entrée « Lantern ». La désinstallation supprime le dossier `%LOCALAPPDATA%\Programs\Lantern`, y compris les modifications de livres (textes, images…) pas encore envoyées sur GitHub, ainsi que les raccourcis et le démarrage avec Windows.
 
 ## Lancement sans installation
 
@@ -60,7 +60,7 @@ En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm
 | Mode lecture | Bouton « Mode lecture » en haut (ou touche L) : le livre seul, en plein écran si voulu, avec des pages à tourner (voir ci-dessous) |
 | Storyboard | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation |
 | Bible | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence |
-| Paramètres | Mises à jour, démarrage avec Windows, compte GitHub |
+| Paramètres | Mises à jour, synchronisation des livres, démarrage avec Windows, compte GitHub |
 | Commit et push | Bouton en haut à droite : liste des fichiers de données modifiés (livres uniquement), choix des fichiers, message de commit proposé d'après ce qui a changé (chapitres retouchés et nombre de paragraphes, notes, prompts, tri des images, points relevés, fiches de la bible, style…), puis envoi sur GitHub. Le bouton luit doucement tant que des changements attendent d'être envoyés, et sursaute à chaque nouveau changement |
 
 La génération d'images depuis Lantern n'est pas encore disponible. En attendant, le prompt d'un plan se copie, l'image se génère dans un service externe, puis se dépose sur le plan.
@@ -104,7 +104,7 @@ Les remarques du storyboard (`remarks` dans `storyboard.json`) peuvent pointer v
 
 ## Envoi des modifications sur GitHub
 
-Le bouton **Commit et push** sert aux données des livres (texte, bible, storyboard, licence, style, dans `books/`) : le code de Lantern n'est jamais envoyé par ce bouton. Il enregistre les fichiers modifiés dans un commit, puis l'envoie sur la branche courante. Si la branche a avancé sur GitHub entre-temps, Git fusionne le commit avec elle sans modifier les fichiers du PC : le code installé reste celui de la dernière release, et les changements venus de GitHub (code ou données) arrivent avec la release suivante. Le nombre affiché sur le bouton indique les fichiers modifiés depuis le dernier commit. Une fois « Commit et push » lancé, la fenêtre se ferme : l'envoi se fait en arrière-plan (le bouton affiche « Envoi en cours… ») et Lantern reste utilisable ; une notification en bas à droite donne le résultat.
+Le bouton **Commit et push** sert aux données des livres (texte, bible, storyboard, images, licence, style, dans `books/`) : le code de Lantern n'est jamais envoyé par ce bouton. Il enregistre les fichiers modifiés dans un commit, récupère d'abord les livres envoyés depuis les autres PC, puis envoie le tout sur `main`. Le nombre affiché sur le bouton indique les fichiers modifiés depuis le dernier commit. Une fois « Commit et push » lancé, la fenêtre se ferme : l'envoi se fait en arrière-plan (le bouton affiche « Envoi en cours… ») et Lantern reste utilisable ; une notification en bas à droite donne le résultat.
 
 Prérequis :
 
@@ -112,7 +112,16 @@ Prérequis :
 - un accès à GitHub déjà configuré pour Git sur le PC (le gestionnaire d'identifiants de Git pour Windows ouvre une fenêtre de connexion au premier envoi) ;
 - un nom et un e-mail Git ; s'ils manquent, Lantern les demande et les enregistre dans le dépôt.
 
-Si les changements présents sur GitHub touchent les mêmes lignes que les modifications locales, l'envoi est annulé : le commit reste sur le PC et la fusion se fait à la main. Cette fusion demande Git 2.38 ou plus récent.
+Si le même passage a été modifié sur ce PC et sur un autre, la notification demande quelle version garder pour ce passage (« Garder celle de ce PC » ou « Garder celle de l'autre PC ») ; tout le reste des deux côtés est conservé, et la version écartée reste dans l'historique Git.
+
+## Synchronisation des livres
+
+Réglage **Paramètres › Synchronisation des livres**, activé par défaut. Les livres d'un PC ne vivent pas dans le dossier du code mais dans une copie Git à part, `.lantern-livres` dans le dossier de Lantern, qui suit la branche `main` de GitHub. Ce qui est envoyé avec « Commit et push » depuis un PC arrive sur les autres au lancement de Lantern, puis toutes les cinq minutes (ou avec « Synchroniser maintenant »), sans release ; l'interface recharge alors les livres. Le code de Lantern, lui, ne change qu'avec les releases.
+
+- Un fichier modifié sur ce PC et pas encore envoyé n'est jamais écrasé : si un autre PC a changé ce même fichier, la synchronisation attend qu'il soit envoyé avec « Commit et push ».
+- Mise en place (au premier lancement d'une version qui la propose) : la copie est créée depuis GitHub, puis les modifications de livres faites sur ce PC et pas encore envoyées y sont reportées, fusionnées avec celles de GitHub. En cas de désaccord sur un même passage, la version de GitHub est gardée et celle du PC est mise de côté dans `.lantern-conflits/`. Le dossier `books/` de l'installation revient ensuite à l'état de la release (ses modifications restent dans un `git stash` de l'installation).
+- Réglage désactivé : rien n'arrive tout seul ; les livres des autres PC arrivent seulement lors d'un « Commit et push ».
+- Sans la copie (Git absent, pas de connexion au premier lancement), Lantern utilise les livres du dossier de l'installation, comme avant ; l'envoi fusionne alors le commit avec GitHub sans modifier les fichiers du PC (Git 2.38 ou plus récent).
 
 ## Règles
 
@@ -130,6 +139,7 @@ Si les changements présents sur GitHub touchent les mêmes lignes que les modif
 | `src/desktop/` | La version application de bureau (Electron) et son icône |
 | `installer/` | L'installeur Windows : `install.ps1` (étapes), `lantern.iss` (exécutable Inno Setup), `Installer Lantern.bat` (lancement du script) |
 | `docs/releases/` | Notes de version |
+| `.lantern-livres/` | Sur chaque PC (hors dépôt) : copie des livres synchronisée avec `main` |
 | `docs/` | Notes de conception |
 
 Ajout d'un livre : bouton **+** en haut de l'application, qui crée `books/<nom>/` avec `book.json` (titre, auteur, fiche, fichier texte) et le texte ; le nom du dossier reste le même si le titre change ensuite. La licence se choisit ensuite depuis le badge à côté du titre.

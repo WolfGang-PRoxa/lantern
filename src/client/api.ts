@@ -64,7 +64,8 @@ export const api = {
   gitIdentity: (identity: { name: string; email: string }) => request<{ name: string; email: string }>('/api/git/identity', json('PUT', identity)),
   gitSummary: (paths: string[]) => request<ChangeSummary>('/api/git/summary', json('POST', { paths })),
   committed: (slug: string) => request<Committed>(`/api/books/${slug}/committed`),
-  gitPush: (message: string, paths: string[]) => request<GitPushResult>('/api/git/push', json('POST', { message, paths })),
+  gitPush: (message: string, paths: string[], resolve?: 'mine' | 'theirs') =>
+    request<GitPushResult>('/api/git/push', json('POST', { message, paths, resolve })),
   settings: () => request<Settings>('/api/settings'),
   saveSettings: (patch: { autoUpdate?: boolean; autostart?: boolean; syncBooks?: boolean }) => request<Settings>('/api/settings', json('PUT', patch)),
   sync: () => request<SyncState>('/api/sync', json('POST', {})),

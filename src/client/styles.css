@@ -549,6 +549,10 @@ mark.pin { background: rgba(79, 179, 191, 0.3); box-shadow: 0 0 0 2px rgba(79, 1
 .toast button { flex: none; white-space: nowrap; }
 .toast-close { background: none; border: 0; color: var(--muted); font-size: 16px; line-height: 1; padding: 0 4px; }
 .toast-close:hover { color: var(--text); }
+.toast.choice { flex-wrap: wrap; }
+.toast.choice span { flex: 1 1 calc(100% - 40px); }
+.toast.choice .toast-close { order: 1; align-self: flex-start; }
+.toast.choice button:not(.toast-close) { order: 2; }
 @keyframes toast-in { from { transform: translateY(12px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .git-spinner { animation-duration: 2s; } .toast { animation: none; } }
 
