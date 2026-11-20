@@ -195,6 +195,15 @@ async function boot() {
   const started = await startServer(0, {
     mode: 'desktop',
     restart,
+    // Paramètres › Synchronisation : choix du dossier Google Drive avec la fenêtre de Windows.
+    pickFolder: async () => {
+      const result = await dialog.showOpenDialog(win, {
+        title: 'Dossier Google Drive pour les livres',
+        buttonLabel: 'Choisir ce dossier',
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      return result.canceled ? null : result.filePaths[0];
+    },
     onUpdated: (result) => {
       if (result.depsPending) pendingDeps = true;
     },

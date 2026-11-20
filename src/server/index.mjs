@@ -28,7 +28,7 @@ import { committedChapters, summarizeChanges } from './changes.mjs';
 import { readSettings, writeSettingsPatch, recordUpdate, getAutostart, setAutostart, githubAccess, githubSignIn, githubSignOut } from './settings.mjs';
 import { updateLantern, currentVersion } from './update.mjs';
 import { readPrefs, updatePrefs } from './prefs.mjs';
-import { syncBooks, syncView, syncIdle, startSyncLoop } from './sync.mjs';
+import { syncBooks, syncView, syncIdle, startSyncLoop, syncModeOf, applySyncMode, driveSuggestions, initDataLocation, beginOwnWrite } from './sync.mjs';
 import { dataGeneration } from './paths.mjs';
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((data) => res.json(data)).catch(next);
@@ -97,6 +97,8 @@ export function createApp(hooks = {}) {
     const seen = Number(req.headers['x-lantern-data']);
     if (seen && seen !== dataGeneration())
       return res.status(409).json({ error: "Des modifications venues d'un autre PC viennent d'arriver : les livres sont rechargés.", code: 'DATA_CHANGED' });
+    const done = beginOwnWrite();
+    res.on('close', done);
     next();
   });
 
@@ -114,6 +116,15 @@ export function createApp(hooks = {}) {
   app.get('/api/git/status', wrap(async () => ({ ...(await gitStatus()), sync: syncView() })));
   // Synchronisation des livres demandée depuis Paramètres.
   app.post('/api/sync', jsonOnly, wrap(() => syncBooks({ manual: true })));
+  // Choix du dossier Google Drive avec la fenêtre de Windows (application de bureau seulement).
+  app.post(
+    '/api/drive/pick',
+    jsonOnly,
+    wrap(async () => {
+      if (typeof hooks.pickFolder !== 'function') throw Object.assign(new Error('Indique le chemin du dossier.'), { status: 409 });
+      return { folder: (await hooks.pickFolder()) || null };
+    }),
+  );
   app.put('/api/git/identity', jsonOnly, wrap((req) => setIdentity(req.body)));
   app.post('/api/git/push', jsonOnly, wrap((req) => commitAndPush(req.body)));
   app.post('/api/git/summary', jsonOnly, wrap((req) => summarizeChanges(req.body?.paths)));
@@ -124,6 +135,10 @@ export function createApp(hooks = {}) {
     return {
       autoUpdate: settings.autoUpdate,
       syncBooks: settings.syncBooks,
+      syncMode: syncModeOf(settings),
+      driveFolder: settings.driveFolder || null,
+      driveSuggestions: await driveSuggestions(),
+      canPickFolder: typeof hooks.pickFolder === 'function',
       sync: syncView(),
       lastCheck: settings.lastCheck || null,
       lastUpdate: settings.lastUpdate || null,
@@ -138,13 +153,20 @@ export function createApp(hooks = {}) {
     '/api/settings',
     jsonOnly,
     wrap(async (req) => {
-      const { autoUpdate, autostart, syncBooks: sync } = req.body || {};
+      const { autoUpdate, autostart, syncBooks: sync, syncMode, driveFolder } = req.body || {};
       if (typeof autoUpdate === 'boolean') {
         await writeSettingsPatch({ autoUpdate });
       }
       if (typeof sync === 'boolean') {
-        await writeSettingsPatch({ syncBooks: sync });
+        await writeSettingsPatch({ syncBooks: sync, syncMode: sync ? 'git' : 'off' });
+        await applySyncMode(sync ? 'git' : 'off');
         if (sync) await syncBooks();
+      }
+      if (['git', 'drive', 'off'].includes(syncMode)) {
+        // Le dossier est vérifié (et les livres copiés) avant d'enregistrer le choix.
+        const { folder } = await applySyncMode(syncMode, driveFolder);
+        await writeSettingsPatch(syncMode === 'drive' ? { syncMode, driveFolder: folder, syncBooks: true } : { syncMode, syncBooks: syncMode === 'git' });
+        if (syncMode === 'git') await syncBooks();
       }
       if (typeof autostart === 'boolean') await setAutostart(autostart);
       return settingsView();
@@ -274,7 +296,8 @@ export function createApp(hooks = {}) {
 }
 
 // Démarre le serveur sur 127.0.0.1 (accessible seulement depuis ton PC). Renvoie le port utilisé.
-export function startServer(port = 4317, hooks = {}) {
+export async function startServer(port = 4317, hooks = {}) {
+  await initDataLocation().catch(() => {});
   return new Promise((resolve, reject) => {
     const server = createApp(hooks).listen(port, '127.0.0.1', () => {
       if (hooks.sync !== false) startSyncLoop();

@@ -611,3 +611,13 @@ mark.pin { background: rgba(79, 179, 191, 0.3); box-shadow: 0 0 0 2px rgba(79, 1
 .empty-library p { color: var(--muted); }
 .add-chapter { margin-top: 10px; width: 100%; border-style: dashed; color: var(--muted); }
 .add-chapter:hover { color: var(--text); }
+
+/* Paramètres › Synchronisation des livres */
+.sync-modes { display: grid; gap: 6px; margin-bottom: 10px; }
+.sync-mode { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.sync-mode.active { border-color: var(--accent); background: var(--accent-soft); }
+.sync-mode input { margin-top: 3px; accent-color: var(--accent); }
+.drive-folder { display: grid; gap: 8px; padding: 10px 12px; margin-bottom: 10px; border: 1px dashed var(--line); border-radius: 8px; }
+.drive-input { display: flex; gap: 8px; margin-top: 4px; }
+.drive-input input { flex: 1; min-width: 0; }
+.drive-folder .link { margin-right: 10px; }

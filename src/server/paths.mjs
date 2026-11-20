@@ -14,13 +14,20 @@ export const DATA_DIR = path.join(ROOT, '.lantern-livres');
 export const DATA_BRANCH = 'lantern-livres';
 
 let current = existsSync(path.join(DATA_DIR, '.git')) ? DATA_DIR : ROOT;
+// 'git' : livres dans un dossier Git (copie synchronisée ou installation) ; 'drive' : dans un dossier choisi
+// par l'utilisateur et synchronisé par Google Drive pour ordinateur (pas de Git pour les livres).
+let kind = 'git';
 
-/** Dossier Git où se trouvent les livres (books/<livre>/…) : la copie synchronisée, ou l'installation. */
+/** Dossier où se trouvent les livres (books/<livre>/…) : copie synchronisée, dossier Google Drive ou installation. */
 export const dataRoot = () => current;
-export const synced = () => current !== ROOT;
-export function setDataRoot(dir) {
+export const inDrive = () => kind === 'drive';
+export const synced = () => kind === 'git' && current !== ROOT;
+export function setDataRoot(dir, as = 'git') {
   current = dir;
+  kind = as;
 }
+// Copie Git des livres (synchronisée avec GitHub si elle existe, sinon l'installation).
+export const gitDataDir = () => (existsSync(path.join(DATA_DIR, '.git')) ? DATA_DIR : ROOT);
 
 // Numéro qui change à chaque fois que des données arrivent d'un autre PC : l'interface recharge alors les livres,
 // et refuse une écriture faite sur des données plus anciennes.

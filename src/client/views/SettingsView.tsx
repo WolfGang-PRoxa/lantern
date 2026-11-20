@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import type { GithubAccess, Settings, SyncState, UpdateResult } from '../types';
+import type { GithubAccess, Settings, SyncMode, SyncState, UpdateResult } from '../types';
 
 // onSynced : des livres ont peut-être été reçus, l'application vérifie s'il faut les relire.
 type Props = { onError: (msg: string) => void; onSynced?: () => void };
@@ -34,7 +34,21 @@ async function waitForRestart() {
   }
 }
 
-const SYNC_OK = new Set<SyncState['status']>(['ok', 'idle']);
+const SYNC_OK = new Set<SyncState['status']>(['ok', 'idle', 'drive']);
+
+const SYNC_MODES: { id: SyncMode; label: string; hint: string }[] = [
+  {
+    id: 'git',
+    label: 'Avec GitHub',
+    hint: "Ce qui est envoyé avec « Commit et push » sur un PC (texte, storyboard, images, bible…) arrive sur les autres au lancement de Lantern, puis toutes les cinq minutes, sans attendre une nouvelle version. Le code de Lantern, lui, ne change qu'avec les releases.",
+  },
+  {
+    id: 'drive',
+    label: 'Avec un dossier Google Drive',
+    hint: 'Les livres sont rangés dans un dossier de Google Drive sur ce PC ; Google Drive pour ordinateur les fait passer sur les autres PC, sans Git.',
+  },
+  { id: 'off', label: 'Aucune', hint: "Rien n'arrive tout seul : les livres des autres PC arrivent seulement lors d'un « Commit et push »." },
+];
 
 export default function SettingsView({ onError, onSynced }: Props) {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -47,9 +61,14 @@ export default function SettingsView({ onError, onSynced }: Props) {
   const [signingIn, setSigningIn] = useState(false);
   const [signError, setSignError] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const [driveOpen, setDriveOpen] = useState(false);
+  const [folder, setFolder] = useState('');
 
   useEffect(() => {
-    api.settings().then(setSettings, (e) => onError(e.message));
+    api.settings().then((s) => {
+      setSettings(s);
+      setFolder(s.driveFolder || s.driveSuggestions[0] || '');
+    }, (e) => onError(e.message));
     testAccess();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -63,6 +82,30 @@ export default function SettingsView({ onError, onSynced }: Props) {
       onError((e as Error).message);
     } finally {
       setSaving('');
+    }
+  };
+
+  const chooseMode = async (syncMode: SyncMode, driveFolder?: string) => {
+    setSaving('syncMode');
+    try {
+      const s = await api.saveSettings({ syncMode, driveFolder });
+      setSettings(s);
+      if (s.driveFolder) setFolder(s.driveFolder);
+      setDriveOpen(false);
+      onSynced?.();
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setSaving('');
+    }
+  };
+
+  const pickFolder = async () => {
+    try {
+      const { folder: picked } = await api.pickFolder();
+      if (picked) setFolder(picked);
+    } catch (e) {
+      onError((e as Error).message);
     }
   };
 
@@ -203,14 +246,67 @@ export default function SettingsView({ onError, onSynced }: Props) {
 
       <section className="settings-card">
         <h2>Synchronisation des livres</h2>
-        <Switch
-          label="Synchroniser mes livres entre mes PC"
-          hint="Ce qui est envoyé avec « Commit et push » sur un PC (texte, storyboard, images, bible…) arrive sur les autres au lancement de Lantern, puis toutes les cinq minutes, sans attendre une nouvelle version. Le code de Lantern, lui, ne change qu'avec les releases. Désactivé : les livres des autres PC arrivent seulement lors d'un « Commit et push »."
-          checked={settings.syncBooks}
-          disabled={saving === 'syncBooks'}
-          onChange={(v) => save('syncBooks', v)}
-        />
-        {settings.syncBooks && (
+        <div className="sync-modes" role="radiogroup" aria-label="Synchronisation des livres">
+          {SYNC_MODES.map((m) => (
+            <label key={m.id} className={settings.syncMode === m.id ? 'sync-mode active' : 'sync-mode'}>
+              <input
+                type="radio"
+                name="sync-mode"
+                checked={settings.syncMode === m.id}
+                disabled={saving === 'syncMode'}
+                onChange={() => (m.id === 'drive' ? setDriveOpen(true) : chooseMode(m.id))}
+              />
+              <span className="setting-text">
+                <span>{m.label}</span>
+                <span className="meta">{m.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {(driveOpen || settings.syncMode === 'drive') && (
+          <div className="drive-folder">
+            <label className="field">
+              Dossier Google Drive où ranger les livres (le même sur chaque PC)
+              <span className="drive-input">
+                <input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="G:\Mon Drive\Lantern" spellCheck={false} />
+                {settings.canPickFolder && (
+                  <button className="ghost" onClick={pickFolder} disabled={saving === 'syncMode'}>
+                    Parcourir…
+                  </button>
+                )}
+              </span>
+            </label>
+            {settings.driveSuggestions.length > 0 && (
+              <p className="meta">
+                Trouvé sur ce PC :{' '}
+                {settings.driveSuggestions.map((d) => (
+                  <button key={d} className="link" onClick={() => setFolder(d)}>
+                    {d}
+                  </button>
+                ))}
+              </p>
+            )}
+            <p className="meta">
+              Google Drive pour ordinateur doit être installé et connecté sur chaque PC. Les livres de ce PC qui ne sont pas encore dans le dossier y sont
+              copiés ; ceux qui y sont déjà (venus d'un autre PC) sont gardés tels quels. « Commit et push » n'est plus utilisé pour les livres dans ce mode.
+            </p>
+            <div className="button-group">
+              <button
+                className="primary"
+                onClick={() => chooseMode('drive', folder)}
+                disabled={saving === 'syncMode' || !folder.trim() || (settings.syncMode === 'drive' && folder.trim() === settings.driveFolder)}
+              >
+                {settings.syncMode === 'drive' ? 'Changer de dossier' : 'Utiliser ce dossier'}
+              </button>
+              {settings.syncMode !== 'drive' && (
+                <button className="ghost" onClick={() => setDriveOpen(false)}>
+                  Annuler
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {settings.syncMode !== 'off' && (
           <div className="setting-row">
             <span className="setting-text">
               <span className={SYNC_OK.has(settings.sync.status) ? '' : 'status-bad'}>
@@ -218,9 +314,11 @@ export default function SettingsView({ onError, onSynced }: Props) {
               </span>
               {settings.sync.at && <span className="meta">Dernière synchronisation le {formatDate(settings.sync.at)}</span>}
             </span>
-            <button className="ghost" onClick={syncNow} disabled={syncing}>
-              {syncing ? 'Synchronisation…' : 'Synchroniser maintenant'}
-            </button>
+            {settings.syncMode === 'git' && (
+              <button className="ghost" onClick={syncNow} disabled={syncing}>
+                {syncing ? 'Synchronisation…' : 'Synchroniser maintenant'}
+              </button>
+            )}
           </div>
         )}
         {settings.sync.conflicts.length > 0 && (

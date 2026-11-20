@@ -1,4 +1,4 @@
-import type { BibleEntry, Book, BookDetails, ImportedFile, ChangeSummary, Committed, BookStyle, BookSummary, GithubAccess, GitPushResult, GitStatus, LicenseOption, Settings, Storyboard, SyncState, UpdateResult } from './types';
+import type { BibleEntry, Book, BookDetails, ImportedFile, ChangeSummary, Committed, BookStyle, BookSummary, GithubAccess, GitPushResult, GitStatus, LicenseOption, Settings, Storyboard, SyncMode, SyncState, UpdateResult } from './types';
 
 // Version des données des livres vue par l'interface (elle change quand des livres arrivent d'un autre PC).
 // Envoyée avec chaque écriture : le serveur refuse d'écrire par-dessus des données plus récentes.
@@ -67,8 +67,10 @@ export const api = {
   gitPush: (message: string, paths: string[], resolve?: 'mine' | 'theirs') =>
     request<GitPushResult>('/api/git/push', json('POST', { message, paths, resolve })),
   settings: () => request<Settings>('/api/settings'),
-  saveSettings: (patch: { autoUpdate?: boolean; autostart?: boolean; syncBooks?: boolean }) => request<Settings>('/api/settings', json('PUT', patch)),
+  saveSettings: (patch: { autoUpdate?: boolean; autostart?: boolean; syncBooks?: boolean; syncMode?: SyncMode; driveFolder?: string }) =>
+    request<Settings>('/api/settings', json('PUT', patch)),
   sync: () => request<SyncState>('/api/sync', json('POST', {})),
+  pickFolder: () => request<{ folder: string | null }>('/api/drive/pick', json('POST', {})),
   update: () => request<UpdateResult>('/api/update', json('POST', {})),
   restart: () => request<{ restarting: boolean }>('/api/restart', json('POST', {})),
   github: () => request<GithubAccess>('/api/github'),

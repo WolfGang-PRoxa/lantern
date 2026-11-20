@@ -306,7 +306,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        {git && (
+        {git && !(git.available === false && git.reason === 'drive') && (
           <button
             key={bump}
             className={`git-button${pushing ? ' pushing' : changes || unpushed ? ' pending' : ''}${bump && !pushing ? ' bump' : ''}`}

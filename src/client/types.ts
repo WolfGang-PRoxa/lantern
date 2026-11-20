@@ -81,19 +81,23 @@ export type BibleEntry = {
 
 export type GitFile = { path: string; code: string; label: string };
 
-// Synchronisation des livres entre les PC (voir src/server/sync.mjs).
+// Synchronisation des livres entre les PC (voir src/server/sync.mjs) : par GitHub, par un dossier Google Drive, ou aucune.
+export type SyncMode = 'git' | 'drive' | 'off';
+
 export type SyncState = {
-  status: 'idle' | 'ok' | 'off' | 'offline' | 'auth' | 'blocked' | 'conflict' | 'error' | 'skipped';
+  status: 'idle' | 'ok' | 'off' | 'drive' | 'offline' | 'auth' | 'blocked' | 'conflict' | 'error' | 'skipped';
   message: string;
   at: string | null;
   received: number;
   conflicts: string[];
   synced: boolean;
+  // Dossier Google Drive où sont les livres (mode Google Drive), sinon null.
+  drive: string | null;
   generation: number;
 };
 
 export type GitStatus = { sync?: SyncState } & (
-  | { available: false; reason: 'no-git' | 'no-repo' }
+  | { available: false; reason: 'no-git' | 'no-repo' | 'drive' }
   | {
       available: true;
       branch: string | null;
@@ -121,6 +125,10 @@ export type UpdateStatus = 'updated' | 'up-to-date' | 'offline' | 'auth' | 'skip
 export type Settings = {
   autoUpdate: boolean;
   syncBooks: boolean;
+  syncMode: SyncMode;
+  driveFolder: string | null;
+  driveSuggestions: string[];
+  canPickFolder: boolean;
   sync: SyncState;
   lastCheck: { at: string; status: UpdateStatus; message: string } | null;
   lastUpdate: { at: string; commits: { hash: string; subject: string }[] } | null;

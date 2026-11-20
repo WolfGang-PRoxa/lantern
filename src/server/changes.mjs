@@ -4,7 +4,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { bookDir, splitChapters } from './library.mjs';
-import { dataRoot } from './paths.mjs';
+import { dataRoot, inDrive } from './paths.mjs';
 import { git } from './git.mjs';
 
 const toLines = (raw) => {
@@ -45,7 +45,7 @@ const chaptersOf = (lines) => splitChapters(lines).map((c) => ({ title: c.title,
 /** Texte de chaque chapitre au dernier commit : { available, chapters: [{ title, lines }] }. */
 export async function committedChapters(slug) {
   const meta = await bookMeta(slug);
-  if (!meta.text) return { available: false, chapters: [] };
+  if (!meta.text || inDrive()) return { available: false, chapters: [] };
   try {
     await git(['rev-parse', '--verify', '--quiet', 'HEAD']);
   } catch {

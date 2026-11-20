@@ -5,7 +5,7 @@
 // Avec la synchronisation des livres, Git travaille dans la copie des livres (DATA_DIR, qui suit la branche
 // de GitHub) ; sans elle, dans le dossier de l'installation (voir paths.mjs).
 import { execFile } from 'node:child_process';
-import { ROOT, dataRoot, synced, bumpGeneration } from './paths.mjs';
+import { ROOT, dataRoot, synced, inDrive, bumpGeneration } from './paths.mjs';
 
 const MINUTE = 60_000;
 
@@ -123,6 +123,8 @@ export function parseStatus(raw) {
 }
 
 async function repoState() {
+  // Livres dans un dossier Google Drive : c'est Drive qui les synchronise, Git ne s'en occupe pas.
+  if (inDrive()) return { available: false, reason: 'drive' };
   try {
     await git(['--version']);
   } catch {
@@ -224,7 +226,15 @@ export function commitAndPush({ message, paths, resolve } = {}) {
   resolve = resolve === 'mine' || resolve === 'theirs' ? resolve : null;
   return exclusive(async () => {
     const state = await repoState();
-    if (!state.available) throw httpError(409, state.reason === 'no-git' ? "Git n'est pas installé sur ce PC." : "Ce dossier n'est pas un dépôt Git.");
+    if (!state.available)
+      throw httpError(
+        409,
+        state.reason === 'no-git'
+          ? "Git n'est pas installé sur ce PC."
+          : state.reason === 'drive'
+            ? 'Les livres sont synchronisés par Google Drive : « Commit et push » ne sert pas dans ce mode.'
+            : "Ce dossier n'est pas un dépôt Git.",
+      );
 
     if (!(await tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd: ROOT })))
       throw httpError(409, "Le dépôt n'est sur aucune branche : impossible d'envoyer.");
