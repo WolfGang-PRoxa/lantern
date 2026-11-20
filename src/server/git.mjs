@@ -2,8 +2,10 @@
 // Lantern utilise le Git installé sur le PC et l'identité Git déjà configurée (nom, e-mail, connexion à GitHub).
 // Le bouton n'envoie que les données des livres (books/<livre>/…) : jamais le code de Lantern.
 // Les images des plans en font partie : elles passent d'un PC à l'autre comme le reste du livre.
+// Avec la synchronisation des livres, Git travaille dans la copie des livres (DATA_DIR, qui suit la branche
+// de GitHub) ; sans elle, dans le dossier de l'installation (voir paths.mjs).
 import { execFile } from 'node:child_process';
-import { ROOT } from './library.mjs';
+import { ROOT, dataRoot, synced, bumpGeneration } from './paths.mjs';
 
 const MINUTE = 60_000;
 
@@ -14,13 +16,13 @@ function httpError(status, message, extra = {}) {
   return err;
 }
 
-export function git(args, { timeout = MINUTE, env = {} } = {}) {
+export function git(args, { timeout = MINUTE, env = {}, cwd = dataRoot() } = {}) {
   return new Promise((resolve, reject) => {
     const child = execFile(
       'git',
       args,
       {
-        cwd: ROOT,
+        cwd,
         timeout,
         windowsHide: true,
         maxBuffer: 20 * 1024 * 1024,
@@ -42,6 +44,14 @@ export function git(args, { timeout = MINUTE, env = {} } = {}) {
 }
 
 const tryGit = (args, opts) => git(args, opts).then((out) => out.trim(), () => '');
+export { tryGit };
+
+// En arrière-plan : jamais de fenêtre de connexion à GitHub (sans accès, la commande échoue simplement).
+export const QUIET = { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
+
+// Branche principale de GitHub : celle de l'installation (main).
+export const mainBranch = async () => (await tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd: ROOT })) || 'main';
+export const fetchArgs = (branch) => ['fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`];
 
 // Contenu brut (binaire) d'un fichier enregistré dans Git, ou null s'il n'y est pas.
 function gitBlob(spec) {
@@ -49,7 +59,7 @@ function gitBlob(spec) {
     const child = execFile(
       'git',
       ['cat-file', 'blob', spec],
-      { cwd: ROOT, encoding: 'buffer', timeout: MINUTE, windowsHide: true, maxBuffer: 200 * 1024 * 1024, env: { ...process.env, GIT_PAGER: 'cat', LC_ALL: 'C' } },
+      { cwd: dataRoot(), encoding: 'buffer', timeout: MINUTE, windowsHide: true, maxBuffer: 200 * 1024 * 1024, env: { ...process.env, GIT_PAGER: 'cat', LC_ALL: 'C' } },
       (error, stdout) => resolve(error ? null : stdout),
     );
     child.stdin?.end();
@@ -65,11 +75,7 @@ function refreshRemote(branch) {
   if (Date.now() - lastFetch < 2 * MINUTE) return Promise.resolve();
   lastFetch = Date.now();
   fetching = exclusive(() =>
-    git(['fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], {
-      timeout: MINUTE,
-      // En arrière-plan : jamais de fenêtre de connexion à GitHub (sans accès, l'image reste simplement absente).
-      env: { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' },
-    }).catch(() => {}),
+    git(fetchArgs(branch), { timeout: MINUTE, env: QUIET }).catch(() => {}),
   ).finally(() => {
     fetching = null;
   });
@@ -79,10 +85,10 @@ function refreshRemote(branch) {
 /**
  * Image d'un livre absente de ce PC mais déjà envoyée sur GitHub depuis un autre PC (« Commit et push ») :
  * lue directement dans Git, sur la branche de GitHub, sans toucher au dossier de travail. Elle arrive
- * ensuite pour de bon avec la prochaine version. `rel` : « <plan>/<fichier> » dans books/<livre>/images/.
+ * ensuite pour de bon avec la prochaine synchronisation. `rel` : « <plan>/<fichier> » dans books/<livre>/images/.
  */
 export async function remoteImage(slug, rel) {
-  const branch = (await tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD'])) || 'main';
+  const branch = await mainBranch();
   const spec = `refs/remotes/origin/${branch}:books/${slug}/images/${rel}`;
   const found = await gitBlob(spec);
   if (found) return found;
@@ -102,9 +108,9 @@ export function exclusive(fn) {
 const STATUS_LABELS = { M: 'modifié', A: 'ajouté', D: 'supprimé', R: 'renommé', C: 'copié', T: 'modifié', U: 'en conflit', '?': 'nouveau' };
 
 // Données d'un livre : texte, bible, storyboard, licence…
-const isData = (file) => /^books\/[^/]+\/./.test(file);
+export const isData = (file) => /^books\/[^/]+\/./.test(file);
 
-function parseStatus(raw) {
+export function parseStatus(raw) {
   const files = [];
   for (const entry of raw.split('\0')) {
     if (!entry) continue;
@@ -145,19 +151,18 @@ export function gitStatus() {
     const state = await repoState();
     if (!state.available) return state;
 
-    const [branch, raw, name, email, remoteUrl, upstream, head] = await Promise.all([
-      tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD']),
+    const [branch, raw, name, email, remoteUrl, head] = await Promise.all([
+      mainBranch(),
       git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']),
       tryGit(['config', 'user.name']),
       tryGit(['config', 'user.email']),
       tryGit(['remote', 'get-url', 'origin']),
-      tryGit(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']),
       tryGit(['rev-parse', 'HEAD']),
     ]);
 
     // Commits enregistrés sur ce PC mais pas encore envoyés (par exemple après un envoi interrompu).
     let ahead = 0;
-    if (branch && remoteUrl) ahead = await unpushed(upstream || `origin/${branch}`);
+    if (branch && remoteUrl) ahead = await unpushed(`refs/remotes/origin/${branch}`);
 
     const conflicts = await tryGit(['ls-files', '--unmerged']);
     const all = parseStatus(raw);
@@ -218,8 +223,9 @@ export function commitAndPush({ message, paths } = {}) {
     const state = await repoState();
     if (!state.available) throw httpError(409, state.reason === 'no-git' ? "Git n'est pas installé sur ce PC." : "Ce dossier n'est pas un dépôt Git.");
 
-    const branch = await tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD']);
-    if (!branch) throw httpError(409, "Le dépôt n'est sur aucune branche : impossible d'envoyer.");
+    if (!(await tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd: ROOT })))
+      throw httpError(409, "Le dépôt n'est sur aucune branche : impossible d'envoyer.");
+    const branch = await mainBranch();
     if (!(await tryGit(['remote', 'get-url', 'origin']))) throw httpError(409, "Le dépôt n'a pas de dépôt distant « origin ».");
     if (!(await tryGit(['config', 'user.name'])) || !(await tryGit(['config', 'user.email'])))
       throw httpError(409, 'Indique d’abord ton nom et ton e-mail Git.', { code: 'NO_IDENTITY' });
@@ -233,67 +239,131 @@ export function commitAndPush({ message, paths } = {}) {
       await git(['commit', '--quiet', '-m', message, '--', ...paths]);
       committed = await tryGit(['rev-parse', '--short', 'HEAD']);
     }
-
-    // Le code installé reste celui de la dernière release : on ne récupère PAS la branche dans le dossier
-    // de Lantern. Si GitHub a avancé, les commits de ce PC y sont fusionnés sans toucher aux fichiers locaux.
-    const later = (msg) => `${msg}${committed ? ' Le commit est enregistré sur ce PC, il partira au prochain envoi.' : ''}`;
-    try {
-      await git(['fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], { timeout: 2 * MINUTE });
-    } catch (err) {
-      throw httpError(502, later(explainPushError(err)), { committed });
-    }
-    const remote = `origin/${branch}`;
-    const pending = Number(await tryGit(['rev-list', '--count', `${remote}..HEAD`])) || 0;
-    if (pending) {
-      // Garde-fou : des commits locaux faits à la main peuvent contenir du code ; ceux-là ne partent pas par le bouton.
-      // --no-renames : un fichier de code déplacé vers books/ compte aussi par son ancien chemin.
-      const outgoing = (await tryGit(['diff', '--name-only', '--no-renames', `${remote}...HEAD`])).split('\n').filter(Boolean);
-      const code = outgoing.filter((f) => !isData(f));
-      if (code.length)
-        throw httpError(
-          409,
-          `Des commits de ce PC contiennent des fichiers hors des livres (${code.slice(0, 3).join(', ')}${code.length > 3 ? '…' : ''}) : le bouton n'envoie que les données des livres, l'envoi est annulé.${committed ? ' Le commit est enregistré sur ce PC.' : ''}`,
-          { committed },
-        );
-
-      let target = 'HEAD';
-      const behind = Number(await tryGit(['rev-list', '--count', `HEAD..${remote}`])) || 0;
-      if (behind) {
-        // Fusion calculée par Git sans dossier de travail (git merge-tree, Git 2.38 ou plus récent).
-        let tree;
-        try {
-          tree = (await git(['merge-tree', '--write-tree', '--no-messages', remote, 'HEAD'])).trim().split('\n')[0];
-        } catch (err) {
-          const text = `${err.stderr || ''}${err.message || ''}`;
-          if (/unknown option|usage: git merge-tree/i.test(text))
-            throw httpError(409, later('Git est trop ancien pour cet envoi : installer la dernière version de Git pour Windows, puis réessayer.'), { committed });
-          throw httpError(
-            409,
-            later("Les mêmes lignes ont aussi changé sur GitHub : l'envoi est annulé. Il faut fusionner à la main (git pull)."),
-            { committed },
-          );
-        }
-        const subject = (await tryGit(['log', '-1', '--format=%s', 'HEAD'])) || 'données des livres';
-        target = await tryGit(['commit-tree', tree, '-p', remote, '-p', 'HEAD', '-m', `Fusionne « ${subject} » avec ${branch}`]);
-        if (!target) throw httpError(500, later("La fusion avec GitHub n'a pas pu être enregistrée."), { committed });
-      }
-      try {
-        await git(['push', '--quiet', 'origin', `${target}:refs/heads/${branch}`], { timeout: 3 * MINUTE });
-      } catch (err) {
-        throw httpError(502, later(explainPushError(err)), { committed });
-      }
-      // Le commit de fusion est maintenant sur GitHub : la référence locale le suit (le dossier de travail ne change pas).
-      if (target !== 'HEAD') await tryGit(['update-ref', `refs/remotes/${remote}`, target]);
-    }
-
-    return {
-      committed,
-      pushed: pending,
-      // Le code et les données venus de GitHub arrivent avec la prochaine release, pas par ce bouton.
-      received: 0,
-      restartNeeded: false,
-      reloadNeeded: false,
-      branch,
-    };
+    return synced() ? pushSynced(branch, committed) : pushLegacy(branch, committed);
   });
+}
+
+const later = (committed) => (msg) => `${msg}${committed ? ' Le commit est enregistré sur ce PC, il partira au prochain envoi.' : ''}`;
+
+// Garde-fou : des commits locaux faits à la main peuvent contenir du code ; ceux-là ne partent pas par le bouton.
+// --no-renames : un fichier de code déplacé vers books/ compte aussi par son ancien chemin.
+async function assertDataOnly(remote, committed) {
+  const outgoing = (await tryGit(['diff', '--name-only', '--no-renames', `${remote}...HEAD`])).split('\n').filter(Boolean);
+  const code = outgoing.filter((f) => !isData(f));
+  if (code.length)
+    throw httpError(
+      409,
+      `Des commits de ce PC contiennent des fichiers hors des livres (${code.slice(0, 3).join(', ')}${code.length > 3 ? '…' : ''}) : le bouton n'envoie que les données des livres, l'envoi est annulé.${committed ? ' Le commit est enregistré sur ce PC.' : ''}`,
+      { committed },
+    );
+}
+
+/**
+ * Intègre dans la copie des livres les changements arrivés sur GitHub (déjà récupérés dans `remote`).
+ * Les fichiers modifiés sur ce PC mais pas encore enregistrés restent tels quels ; si GitHub a changé ces
+ * mêmes fichiers, rien n'est intégré (il faut d'abord les enregistrer avec « Commit et push »).
+ * Renvoie { status: 'ok' | 'blocked' | 'conflict', received: [fichiers des livres reçus], files?, message? }.
+ */
+export async function integrateRemote(remote) {
+  const behind = Number(await tryGit(['rev-list', '--count', `HEAD..${remote}`])) || 0;
+  if (!behind) return { status: 'ok', received: [] };
+  const incoming = (await tryGit(['diff', '--name-only', '--no-renames', `HEAD...${remote}`])).split('\n').filter(Boolean);
+  const dirty = parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'])).map((f) => f.path);
+  const overlap = incoming.filter((f) => dirty.includes(f));
+  if (overlap.length) return { status: 'blocked', received: [], files: overlap };
+  const ahead = Number(await tryGit(['rev-list', '--count', `${remote}..HEAD`])) || 0;
+  try {
+    if (ahead) await git(['rebase', '--autostash', '--quiet', remote], { timeout: 2 * MINUTE });
+    else await git(['merge', '--ff-only', '--quiet', remote], { timeout: 2 * MINUTE });
+  } catch (err) {
+    if (ahead) await tryGit(['rebase', '--abort']);
+    const last = (err.stderr || err.message || '').trim().split('\n').filter(Boolean).slice(-2).join(' ');
+    return { status: 'conflict', received: [], message: last };
+  }
+  const received = incoming.filter(isData);
+  if (received.length) bumpGeneration();
+  return { status: 'ok', received };
+}
+
+export function describeBlocked(files) {
+  const list = files.slice(0, 3).map((f) => f.replace(/^books\/[^/]+\//, '')).join(', ') + (files.length > 3 ? '…' : '');
+  return `Des fichiers modifiés sur ce PC (${list}) ont aussi changé sur un autre PC : enregistre-les d'abord avec « Commit et push ».`;
+}
+
+const CONFLICT_MESSAGE =
+  "Les mêmes passages ont été modifiés sur ce PC et sur un autre : la synchronisation est arrêtée pour ne rien perdre. Il faut fusionner à la main (git pull dans le dossier .lantern-livres de Lantern).";
+
+// Envoi depuis la copie synchronisée : les changements des autres PC sont d'abord intégrés (rebase), puis envoyés.
+async function pushSynced(branch, committed) {
+  const remote = `refs/remotes/origin/${branch}`;
+  const msg = later(committed);
+  let received = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await git(fetchArgs(branch), { timeout: 2 * MINUTE });
+    } catch (err) {
+      throw httpError(502, msg(explainPushError(err)), { committed });
+    }
+    const merged = await integrateRemote(remote);
+    if (merged.status === 'blocked') throw httpError(409, msg(describeBlocked(merged.files)), { committed });
+    if (merged.status === 'conflict') throw httpError(409, msg(CONFLICT_MESSAGE), { committed });
+    received = [...new Set([...received, ...merged.received])];
+
+    const pending = Number(await tryGit(['rev-list', '--count', `${remote}..HEAD`])) || 0;
+    if (!pending) return { committed, pushed: 0, received: received.length, restartNeeded: false, reloadNeeded: false, branch };
+    await assertDataOnly(remote, committed);
+    try {
+      await git(['push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], { timeout: 3 * MINUTE });
+      await tryGit(['update-ref', remote, 'HEAD']);
+      return { committed, pushed: pending, received: received.length, restartNeeded: false, reloadNeeded: false, branch };
+    } catch (err) {
+      // Un autre PC vient d'envoyer : on récupère et on recommence une fois.
+      if (attempt === 0 && /rejected|non-fast-forward|fetch first/i.test(`${err.stderr || ''}${err.message || ''}`)) continue;
+      throw httpError(502, msg(explainPushError(err)), { committed });
+    }
+  }
+  throw httpError(502, msg("GitHub a reçu d'autres changements pendant l'envoi : réessaie."), { committed });
+}
+
+// Envoi depuis le dossier de l'installation (synchronisation pas encore en place) : le code installé reste celui
+// de la dernière release. Si GitHub a avancé, les commits de ce PC y sont fusionnés sans toucher aux fichiers locaux.
+// Appelée aussi par la mise en place de la synchronisation (déjà dans exclusive()).
+export async function pushLegacy(branch, committed = null) {
+  const msg = later(committed);
+  try {
+    await git(fetchArgs(branch), { timeout: 2 * MINUTE });
+  } catch (err) {
+    throw httpError(502, msg(explainPushError(err)), { committed });
+  }
+  const remote = `origin/${branch}`;
+  const pending = Number(await tryGit(['rev-list', '--count', `${remote}..HEAD`])) || 0;
+  if (pending) {
+    await assertDataOnly(remote, committed);
+    let target = 'HEAD';
+    const behind = Number(await tryGit(['rev-list', '--count', `HEAD..${remote}`])) || 0;
+    if (behind) {
+      // Fusion calculée par Git sans dossier de travail (git merge-tree, Git 2.38 ou plus récent).
+      let tree;
+      try {
+        tree = (await git(['merge-tree', '--write-tree', '--no-messages', remote, 'HEAD'])).trim().split('\n')[0];
+      } catch (err) {
+        const text = `${err.stderr || ''}${err.message || ''}`;
+        if (/unknown option|usage: git merge-tree/i.test(text))
+          throw httpError(409, msg('Git est trop ancien pour cet envoi : installer la dernière version de Git pour Windows, puis réessayer.'), { committed });
+        throw httpError(409, msg("Les mêmes lignes ont aussi changé sur GitHub : l'envoi est annulé. Il faut fusionner à la main (git pull)."), { committed });
+      }
+      const subject = (await tryGit(['log', '-1', '--format=%s', 'HEAD'])) || 'données des livres';
+      target = await tryGit(['commit-tree', tree, '-p', remote, '-p', 'HEAD', '-m', `Fusionne « ${subject} » avec ${branch}`]);
+      if (!target) throw httpError(500, msg("La fusion avec GitHub n'a pas pu être enregistrée."), { committed });
+    }
+    try {
+      await git(['push', '--quiet', 'origin', `${target}:refs/heads/${branch}`], { timeout: 3 * MINUTE });
+    } catch (err) {
+      throw httpError(502, msg(explainPushError(err)), { committed });
+    }
+    // Le commit de fusion est maintenant sur GitHub : la référence locale le suit (le dossier de travail ne change pas).
+    if (target !== 'HEAD') await tryGit(['update-ref', `refs/remotes/${remote}`, target]);
+  }
+  // Sans synchronisation, le code et les données venus de GitHub arrivent avec la prochaine release.
+  return { committed, pushed: pending, received: 0, restartNeeded: false, reloadNeeded: false, branch };
 }

@@ -3,7 +3,8 @@
 // - un résumé lisible des changements, pour proposer un message de commit qui dit ce qui a été fait.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { ROOT, bookDir, splitChapters } from './library.mjs';
+import { bookDir, splitChapters } from './library.mjs';
+import { dataRoot } from './paths.mjs';
 import { git } from './git.mjs';
 
 const toLines = (raw) => {
@@ -21,10 +22,10 @@ async function atHead(rel) {
 }
 
 const existsAtHead = (rel) => git(['cat-file', '-e', `HEAD:${rel}`]).then(() => true, () => false);
-const exists = (rel) => fs.stat(path.join(ROOT, rel)).then((st) => st.isFile(), () => false);
+const exists = (rel) => fs.stat(path.join(dataRoot(), rel)).then((st) => st.isFile(), () => false);
 
 async function current(rel) {
-  return fs.readFile(path.join(ROOT, rel), 'utf-8').catch(() => null);
+  return fs.readFile(path.join(dataRoot(), rel), 'utf-8').catch(() => null);
 }
 
 const parse = (raw) => {

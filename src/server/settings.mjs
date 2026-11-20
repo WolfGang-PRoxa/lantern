@@ -8,7 +8,8 @@ import { execFile } from 'node:child_process';
 import { ROOT } from './library.mjs';
 import { gitIn, explainNetworkError } from './update.mjs';
 
-const DEFAULTS = { autoUpdate: true };
+// syncBooks : les livres passent d'un PC à l'autre sans attendre une release (voir sync.mjs).
+const DEFAULTS = { autoUpdate: true, syncBooks: true };
 
 export function settingsDir() {
   if (process.env.LANTERN_SETTINGS_DIR) return process.env.LANTERN_SETTINGS_DIR;

@@ -81,7 +81,18 @@ export type BibleEntry = {
 
 export type GitFile = { path: string; code: string; label: string };
 
-export type GitStatus =
+// Synchronisation des livres entre les PC (voir src/server/sync.mjs).
+export type SyncState = {
+  status: 'idle' | 'ok' | 'off' | 'offline' | 'auth' | 'blocked' | 'conflict' | 'error' | 'skipped';
+  message: string;
+  at: string | null;
+  received: number;
+  conflicts: string[];
+  synced: boolean;
+  generation: number;
+};
+
+export type GitStatus = { sync?: SyncState } & (
   | { available: false; reason: 'no-git' | 'no-repo' }
   | {
       available: true;
@@ -93,7 +104,8 @@ export type GitStatus =
       ignored: number;
       ahead: number;
       blocked: 'conflicts' | null;
-    };
+    }
+);
 
 export type GitPushResult = {
   committed: string | null;
@@ -108,6 +120,8 @@ export type UpdateStatus = 'updated' | 'up-to-date' | 'offline' | 'auth' | 'skip
 
 export type Settings = {
   autoUpdate: boolean;
+  syncBooks: boolean;
+  sync: SyncState;
   lastCheck: { at: string; status: UpdateStatus; message: string } | null;
   lastUpdate: { at: string; commits: { hash: string; subject: string }[] } | null;
   autostart: { available: boolean; enabled: boolean; reason?: string };

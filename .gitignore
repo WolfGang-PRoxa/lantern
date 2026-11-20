@@ -1,2 +1,6 @@
 node_modules/
 dist/
+# Copie des livres synchronisée avec GitHub, et versions mises de côté lors de sa mise en place
+.lantern-livres/
+.lantern-livres-*/
+.lantern-conflits/

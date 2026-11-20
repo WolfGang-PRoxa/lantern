@@ -1,8 +1,19 @@
-import type { BibleEntry, Book, BookDetails, ImportedFile, ChangeSummary, Committed, BookStyle, BookSummary, GithubAccess, GitPushResult, GitStatus, LicenseOption, Settings, Storyboard, UpdateResult } from './types';
+import type { BibleEntry, Book, BookDetails, ImportedFile, ChangeSummary, Committed, BookStyle, BookSummary, GithubAccess, GitPushResult, GitStatus, LicenseOption, Settings, Storyboard, SyncState, UpdateResult } from './types';
+
+// Version des données des livres vue par l'interface (elle change quand des livres arrivent d'un autre PC).
+// Envoyée avec chaque écriture : le serveur refuse d'écrire par-dessus des données plus récentes.
+let dataGeneration = 0;
+export const setDataGeneration = (n: number) => {
+  dataGeneration = n;
+};
+export const DATA_CHANGED_EVENT = 'lantern:data-changed';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method || 'GET').toUpperCase();
+  if (dataGeneration && method !== 'GET') init = { ...init, headers: { ...(init?.headers as Record<string, string>), 'X-Lantern-Data': String(dataGeneration) } };
   const res = await fetch(url, init);
   const data = await res.json().catch(() => ({}));
+  if (res.status === 409 && data.code === 'DATA_CHANGED') window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
   if (!res.ok) throw Object.assign(new Error(data.error || `Erreur ${res.status}`), { code: data.code as string | undefined });
   return data as T;
 }
@@ -55,7 +66,8 @@ export const api = {
   committed: (slug: string) => request<Committed>(`/api/books/${slug}/committed`),
   gitPush: (message: string, paths: string[]) => request<GitPushResult>('/api/git/push', json('POST', { message, paths })),
   settings: () => request<Settings>('/api/settings'),
-  saveSettings: (patch: { autoUpdate?: boolean; autostart?: boolean }) => request<Settings>('/api/settings', json('PUT', patch)),
+  saveSettings: (patch: { autoUpdate?: boolean; autostart?: boolean; syncBooks?: boolean }) => request<Settings>('/api/settings', json('PUT', patch)),
+  sync: () => request<SyncState>('/api/sync', json('POST', {})),
   update: () => request<UpdateResult>('/api/update', json('POST', {})),
   restart: () => request<{ restarting: boolean }>('/api/restart', json('POST', {})),
   github: () => request<GithubAccess>('/api/github'),

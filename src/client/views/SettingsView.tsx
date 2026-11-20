@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import type { GithubAccess, Settings, UpdateResult } from '../types';
+import type { GithubAccess, Settings, SyncState, UpdateResult } from '../types';
 
-type Props = { onError: (msg: string) => void };
+// onSynced : des livres ont peut-être été reçus, l'application vérifie s'il faut les relire.
+type Props = { onError: (msg: string) => void; onSynced?: () => void };
 
 const formatDate = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : '';
@@ -33,7 +34,9 @@ async function waitForRestart() {
   }
 }
 
-export default function SettingsView({ onError }: Props) {
+const SYNC_OK = new Set<SyncState['status']>(['ok', 'idle']);
+
+export default function SettingsView({ onError, onSynced }: Props) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [saving, setSaving] = useState('');
   const [checking, setChecking] = useState(false);
@@ -43,6 +46,7 @@ export default function SettingsView({ onError }: Props) {
   const [testing, setTesting] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [signError, setSignError] = useState('');
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     api.settings().then(setSettings, (e) => onError(e.message));
@@ -50,14 +54,28 @@ export default function SettingsView({ onError }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const save = async (key: 'autoUpdate' | 'autostart', value: boolean) => {
+  const save = async (key: 'autoUpdate' | 'autostart' | 'syncBooks', value: boolean) => {
     setSaving(key);
     try {
       setSettings(await api.saveSettings({ [key]: value }));
+      if (key === 'syncBooks') onSynced?.();
     } catch (e) {
       onError((e as Error).message);
     } finally {
       setSaving('');
+    }
+  };
+
+  const syncNow = async () => {
+    setSyncing(true);
+    try {
+      const sync = await api.sync();
+      setSettings((cur) => (cur ? { ...cur, sync } : cur));
+      onSynced?.();
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -179,6 +197,43 @@ export default function SettingsView({ onError }: Props) {
                 </button>
               )
             )}
+          </div>
+        )}
+      </section>
+
+      <section className="settings-card">
+        <h2>Synchronisation des livres</h2>
+        <Switch
+          label="Synchroniser mes livres entre mes PC"
+          hint="Ce qui est envoyé avec « Commit et push » sur un PC (texte, storyboard, images, bible…) arrive sur les autres au lancement de Lantern, puis toutes les cinq minutes, sans attendre une nouvelle version. Le code de Lantern, lui, ne change qu'avec les releases. Désactivé : les livres des autres PC arrivent seulement lors d'un « Commit et push »."
+          checked={settings.syncBooks}
+          disabled={saving === 'syncBooks'}
+          onChange={(v) => save('syncBooks', v)}
+        />
+        {settings.syncBooks && (
+          <div className="setting-row">
+            <span className="setting-text">
+              <span className={SYNC_OK.has(settings.sync.status) ? '' : 'status-bad'}>
+                {syncing ? 'Synchronisation…' : settings.sync.message || 'Pas encore synchronisé depuis le lancement.'}
+              </span>
+              {settings.sync.at && <span className="meta">Dernière synchronisation le {formatDate(settings.sync.at)}</span>}
+            </span>
+            <button className="ghost" onClick={syncNow} disabled={syncing}>
+              {syncing ? 'Synchronisation…' : 'Synchroniser maintenant'}
+            </button>
+          </div>
+        )}
+        {settings.sync.conflicts.length > 0 && (
+          <div className="update-result warn-box">
+            <p>
+              Lors de la mise en place, ces fichiers avaient changé à la fois sur ce PC et sur GitHub, de façon incompatible. La version de GitHub a été gardée ;
+              celle de ce PC est mise de côté dans le dossier <code>.lantern-conflits</code> de Lantern :
+            </p>
+            <ul>
+              {settings.sync.conflicts.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
           </div>
         )}
       </section>

@@ -3,12 +3,12 @@
 // Le texte n'est réécrit que lorsque l'auteur enregistre une modification dans l'éditeur.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { LICENSES, findLicense, licenseText } from './licenses.mjs';
+import { ROOT, dataRoot } from './paths.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-export const ROOT = path.resolve(here, '../..');
-export const BOOKS_DIR = path.join(ROOT, 'books');
+export { ROOT };
+// Dossier des livres : dans la copie synchronisée avec GitHub quand elle existe (voir paths.mjs).
+const booksDir = () => path.join(dataRoot(), 'books');
 
 const SAFE_ID = /^[a-z0-9][a-z0-9_-]*$/i;
 
@@ -22,7 +22,7 @@ export function assertSafeId(id) {
 }
 
 export function bookDir(slug) {
-  return path.join(BOOKS_DIR, assertSafeId(slug));
+  return path.join(booksDir(), assertSafeId(slug));
 }
 
 async function readJson(file) {
@@ -34,12 +34,12 @@ async function writeJson(file, data) {
 }
 
 export async function listBooks() {
-  const entries = await fs.readdir(BOOKS_DIR, { withFileTypes: true });
+  const entries = await fs.readdir(booksDir(), { withFileTypes: true });
   const books = [];
   for (const entry of entries) {
     if (!entry.isDirectory() || !SAFE_ID.test(entry.name)) continue;
     try {
-      const meta = await readJson(path.join(BOOKS_DIR, entry.name, 'book.json'));
+      const meta = await readJson(path.join(booksDir(), entry.name, 'book.json'));
       books.push({ slug: entry.name, ...titleOf(meta), author: meta.author || '', license: describeLicense(meta.license) });
     } catch {
       // Dossier sans book.json : ignoré.
@@ -140,7 +140,7 @@ async function freeSlug(title) {
   for (let n = 1; ; n++) {
     const slug = n === 1 ? base : `${base}-${n}`;
     try {
-      await fs.access(path.join(BOOKS_DIR, slug));
+      await fs.access(path.join(booksDir(), slug));
     } catch {
       return slug;
     }
@@ -155,7 +155,7 @@ async function freeSlug(title) {
 export async function createBook({ title, author, details, text, language } = {}) {
   const t = cleanLine(title);
   const slug = await freeSlug(t);
-  const dir = path.join(BOOKS_DIR, slug);
+  const dir = path.join(booksDir(), slug);
   await fs.mkdir(dir, { recursive: true });
   const body = typeof text === 'string' && text.trim() ? text.replace(/\r\n?/g, '\n') : 'Chapitre 1\n\n';
   const meta = { title: t, author: cleanLine(author), language: cleanLine(language, 10) || 'fr', text: `${slug}.txt` };

@@ -28,6 +28,8 @@ import { committedChapters, summarizeChanges } from './changes.mjs';
 import { readSettings, writeSettingsPatch, recordUpdate, getAutostart, setAutostart, githubAccess, githubSignIn, githubSignOut } from './settings.mjs';
 import { updateLantern, currentVersion } from './update.mjs';
 import { readPrefs, updatePrefs } from './prefs.mjs';
+import { syncBooks, syncView, syncIdle, startSyncLoop } from './sync.mjs';
+import { dataGeneration } from './paths.mjs';
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((data) => res.json(data)).catch(next);
 
@@ -87,6 +89,17 @@ export function createApp(hooks = {}) {
   app.use(express.json({ limit: '20mb' }));
   const mode = hooks.mode || 'browser';
 
+  // Écritures dans les livres : elles attendent la fin d'une synchronisation en cours, et sont refusées si
+  // l'interface travaille sur des données plus anciennes que celles arrivées d'un autre PC (elle se recharge alors).
+  app.use('/api/books', async (req, res, next) => {
+    if (SAFE_METHODS.has(req.method)) return next();
+    await syncIdle().catch(() => {});
+    const seen = Number(req.headers['x-lantern-data']);
+    if (seen && seen !== dataGeneration())
+      return res.status(409).json({ error: "Des modifications venues d'un autre PC viennent d'arriver : les livres sont rechargés.", code: 'DATA_CHANGED' });
+    next();
+  });
+
   app.get('/api/books', wrap(() => listBooks()));
 
   // Git : seules les requêtes JSON envoyées par l'interface sont acceptées (une page web tierce ne peut pas en forger).
@@ -98,7 +111,9 @@ export function createApp(hooks = {}) {
     express.raw({ type: 'application/octet-stream', limit: '60mb' }),
     wrap((req) => readImport(req.body, decodeURIComponent(req.headers['x-filename'] || ''))),
   );
-  app.get('/api/git/status', wrap(() => gitStatus()));
+  app.get('/api/git/status', wrap(async () => ({ ...(await gitStatus()), sync: syncView() })));
+  // Synchronisation des livres demandée depuis Paramètres.
+  app.post('/api/sync', jsonOnly, wrap(() => syncBooks({ manual: true })));
   app.put('/api/git/identity', jsonOnly, wrap((req) => setIdentity(req.body)));
   app.post('/api/git/push', jsonOnly, wrap((req) => commitAndPush(req.body)));
   app.post('/api/git/summary', jsonOnly, wrap((req) => summarizeChanges(req.body?.paths)));
@@ -108,6 +123,8 @@ export function createApp(hooks = {}) {
     const [settings, autostart, version] = await Promise.all([readSettings(), getAutostart(), currentVersion()]);
     return {
       autoUpdate: settings.autoUpdate,
+      syncBooks: settings.syncBooks,
+      sync: syncView(),
       lastCheck: settings.lastCheck || null,
       lastUpdate: settings.lastUpdate || null,
       autostart,
@@ -121,9 +138,13 @@ export function createApp(hooks = {}) {
     '/api/settings',
     jsonOnly,
     wrap(async (req) => {
-      const { autoUpdate, autostart } = req.body || {};
+      const { autoUpdate, autostart, syncBooks: sync } = req.body || {};
       if (typeof autoUpdate === 'boolean') {
         await writeSettingsPatch({ autoUpdate });
+      }
+      if (typeof sync === 'boolean') {
+        await writeSettingsPatch({ syncBooks: sync });
+        if (sync) await syncBooks();
       }
       if (typeof autostart === 'boolean') await setAutostart(autostart);
       return settingsView();
@@ -255,7 +276,10 @@ export function createApp(hooks = {}) {
 // Démarre le serveur sur 127.0.0.1 (accessible seulement depuis ton PC). Renvoie le port utilisé.
 export function startServer(port = 4317, hooks = {}) {
   return new Promise((resolve, reject) => {
-    const server = createApp(hooks).listen(port, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+    const server = createApp(hooks).listen(port, '127.0.0.1', () => {
+      if (hooks.sync !== false) startSyncLoop();
+      resolve({ server, port: server.address().port });
+    });
     server.on('error', reject);
   });
 }

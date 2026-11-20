@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from './api';
+import { api, setDataGeneration, DATA_CHANGED_EVENT } from './api';
 import type { BibleEntry, Book, BookSummary, GitStatus, Storyboard } from './types';
 import Reader from './views/Reader';
 import type { Focus } from './views/Reader';
@@ -45,16 +45,34 @@ export default function App() {
 
   // État Git (nombre de fichiers modifiés), rafraîchi régulièrement et au retour sur la fenêtre.
   const clearFocus = useCallback(() => setFocus(null), []);
+  // Livres reçus d'un autre PC (synchronisation) : le numéro de version des données change, tout est relu.
+  const [dataVersion, setDataVersion] = useState(0);
+  const knownGeneration = useRef(0);
   const refreshGit = useCallback(() => {
-    api.gitStatus().then(setGit, () => setGit(null));
+    api.gitStatus().then(
+      (s) => {
+        setGit(s);
+        const g = s.sync?.generation;
+        if (!g) return;
+        if (knownGeneration.current && g !== knownGeneration.current) {
+          setDataVersion((v) => v + 1);
+          setToast({ kind: 'ok', text: "Livres mis à jour : des modifications sont arrivées d'un autre PC.", id: Date.now() });
+        }
+        knownGeneration.current = g;
+        setDataGeneration(g);
+      },
+      () => setGit(null),
+    );
   }, []);
   useEffect(() => {
     refreshGit();
     const timer = window.setInterval(refreshGit, 20_000);
     window.addEventListener('focus', refreshGit);
+    window.addEventListener(DATA_CHANGED_EVENT, refreshGit);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('focus', refreshGit);
+      window.removeEventListener(DATA_CHANGED_EVENT, refreshGit);
     };
   }, [refreshGit]);
 
@@ -65,7 +83,7 @@ export default function App() {
       const saved = store.getItem('lantern.book');
       if (list.length) setSlug(list.some((b) => b.slug === saved) ? (saved as string) : list[0].slug);
     }, (e) => setError(e.message));
-  }, []);
+  }, [dataVersion]);
 
   useEffect(() => {
     if (!slug) return;
@@ -78,7 +96,7 @@ export default function App() {
       },
       (e) => setError(e.message),
     );
-  }, [slug]);
+  }, [slug, dataVersion]);
 
   useEffect(() => store.setItem('lantern.view', view), [view]);
 
@@ -369,7 +387,7 @@ export default function App() {
       )}
 
       {view === 'parametres' ? (
-        <SettingsView onError={setError} />
+        <SettingsView onError={setError} onSynced={refreshGit} />
       ) : loaded && !books.length ? (
         <div className="empty-library">
           <h1>Aucun livre pour l'instant</h1>
