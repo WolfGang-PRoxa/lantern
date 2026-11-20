@@ -47,6 +47,8 @@ export const api = {
       headers: { 'Content-Type': file.type, 'X-Filename': encodeURIComponent(file.name) },
       body: file,
     }),
+  deleteImage: (slug: string, shotId: string, file: string) =>
+    request<Storyboard>(`/api/books/${slug}/shots/${shotId}/images`, json('DELETE', { file })),
   gitStatus: () => request<GitStatus>('/api/git/status'),
   gitIdentity: (identity: { name: string; email: string }) => request<{ name: string; email: string }>('/api/git/identity', json('PUT', identity)),
   gitSummary: (paths: string[]) => request<ChangeSummary>('/api/git/summary', json('POST', { paths })),

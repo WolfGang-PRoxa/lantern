@@ -12,6 +12,7 @@ function describe(path: string): string {
     const rest = parts.slice(2).join('/');
     if (rest === 'storyboard.json') return 'storyboard';
     if (rest.startsWith('bible/')) return 'bible';
+    if (rest.startsWith('images/')) return 'images';
     if (rest === 'book.json' || rest === 'LICENSE.md') return 'licence';
     if (rest.endsWith('.txt')) return 'texte du roman';
   }

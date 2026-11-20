@@ -12,6 +12,8 @@ import {
   getStoryboard,
   saveStoryboard,
   addShotImage,
+  deleteShotImage,
+  IMAGE_FILE,
   imagesDir,
   bookDir,
   saveStyle,
@@ -21,7 +23,7 @@ import {
   addChapter,
 } from './library.mjs';
 import { readImport } from './importers.mjs';
-import { gitStatus, setIdentity, commitAndPush } from './git.mjs';
+import { gitStatus, setIdentity, commitAndPush, remoteImage } from './git.mjs';
 import { committedChapters, summarizeChanges } from './changes.mjs';
 import { readSettings, writeSettingsPatch, recordUpdate, getAutostart, setAutostart, githubAccess, githubSignIn, githubSignOut } from './settings.mjs';
 import { updateLantern, currentVersion } from './update.mjs';
@@ -187,6 +189,13 @@ export function createApp(hooks = {}) {
     ),
   );
 
+  // Suppression définitive d'une image d'un plan, fichier compris : { file: "<plan>/<fichier>" }.
+  app.delete(
+    '/api/books/:slug/shots/:shotId/images',
+    jsonOnly,
+    wrap((req) => deleteShotImage(req.params.slug, req.params.shotId, req.body?.file)),
+  );
+
   // Images d'un livre : /media/<slug>/<plan>/<fichier>
   app.use('/media/:slug', (req, res, next) => {
     let dir;
@@ -195,7 +204,22 @@ export function createApp(hooks = {}) {
     } catch (e) {
       return next(e);
     }
-    express.static(dir, { fallthrough: false })(req, res, next);
+    express.static(dir, { fallthrough: true })(req, res, next);
+  });
+  // Image pas encore sur ce PC : envoyée depuis un autre PC, elle est lue sur GitHub (voir remoteImage).
+  const MEDIA_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
+  app.get('/media/:slug/:shot/:file', async (req, res, next) => {
+    const rel = `${req.params.shot}/${req.params.file}`;
+    const type = MEDIA_TYPES[path.extname(req.params.file).toLowerCase()];
+    try {
+      bookDir(req.params.slug);
+      if (!type || !IMAGE_FILE.test(rel)) return res.status(404).type('text').send('Image introuvable.');
+      const data = await remoteImage(req.params.slug, rel);
+      if (!data) return res.status(404).type('text').send('Image introuvable.');
+      res.set('Cache-Control', 'no-cache').type(type).send(data);
+    } catch (e) {
+      next(e);
+    }
   });
 
   // Images de décor d'un livre : /decor/<slug>/<fichier>

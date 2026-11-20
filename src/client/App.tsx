@@ -127,6 +127,19 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
+  // Suppression définitive d'une image : après les enregistrements en cours du storyboard, pour qu'aucun
+  // d'eux ne la remette en place ensuite.
+  const deleteImage = async (shotId: string, file: string) => {
+    await Promise.allSettled([...pendingSaves.current]);
+    try {
+      setBoard(await api.deleteImage(slug, shotId, file));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      refreshGit();
+    }
+  };
+
   // Attend la fin des enregistrements en cours (une note quittée juste avant le clic, par exemple).
   const openGit = async () => {
     await flushAll();
@@ -383,7 +396,7 @@ export default function App() {
         <StoryboardView slug={slug} board={board} bible={bible} lines={book.lines} onChange={saveBoard} onBoardReplaced={(b) => {
           setBoard(b);
           refreshGit();
-        }} onGoToLine={goToLine} onError={setError} />
+        }} onDeleteImage={deleteImage} onGoToLine={goToLine} onError={setError} />
       ) : (
         <BibleView bible={bible} />
       )}

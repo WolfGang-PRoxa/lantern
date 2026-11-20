@@ -132,6 +132,18 @@ h1, h2 { margin: 0; }
 .img figcaption button { background: none; border: 0; width: 24px; height: 22px; border-radius: 4px; color: var(--muted); }
 .img figcaption button:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
 .img figcaption button.on { color: var(--accent); }
+.img figcaption button.trash { font-size: 13px; opacity: 0.75; }
+.img figcaption button.trash:hover { color: var(--danger); opacity: 1; }
+.img.confirming { border-color: var(--danger); opacity: 1; }
+.img figcaption.confirm { inset: 0; flex-wrap: wrap; justify-content: center; align-content: center; gap: 6px; padding: 6px; background: rgba(0, 0, 0, 0.8); font-size: 12px; color: var(--text); }
+.img figcaption.confirm span { flex: 1 0 100%; text-align: center; }
+.img figcaption.confirm button { width: auto; height: auto; padding: 2px 8px; border-radius: 4px; color: var(--text); }
+.img figcaption.confirm button.danger { background: var(--danger); color: #fff; }
+.img figcaption.confirm button.danger:hover { background: #c9534a; color: #fff; }
+.board-toolbar { gap: 12px; flex-wrap: wrap; justify-content: flex-start; }
+.board-toolbar .toggle { margin-left: auto; }
+.purge-confirm { display: inline-flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }
+button.danger.small { padding: 3px 10px; font-size: 12px; border: 1px solid var(--danger); background: var(--danger); color: #fff; border-radius: 6px; }
 .img figcaption .status { margin-left: auto; font-size: 11px; color: var(--muted); padding-right: 4px; }
 .drop { aspect-ratio: 2.39 / 1; border: 1px dashed var(--line); border-radius: 8px; display: grid; place-items: center; text-align: center; color: var(--muted); font-size: 12px; padding: 6px; cursor: pointer; }
 .drop:hover { border-color: var(--accent); color: var(--text); }

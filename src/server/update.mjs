@@ -333,7 +333,7 @@ export async function fetchAndMerge(root, log, fetchTimeout, result) {
   const ahead = Number((await gitIn(root, ['rev-list', '--count', `${remote}..HEAD`])).trim()) || 0;
   // Fichiers pas encore enregistrés : la mise à jour attend qu'ils le soient. Les commits de ce PC,
   // eux, sont rejoués par-dessus la nouvelle version (annulé si les mêmes lignes ont changé).
-  const dirtySet = new Set(dirty.filter((f) => !/^books\/[^/]+\/images\//.test(f)));
+  const dirtySet = new Set(dirty);
   const overlap = files.filter((f) => dirtySet.has(f));
   if (overlap.length) {
     const list = overlap.slice(0, 3).join(', ') + (overlap.length > 3 ? '…' : '');

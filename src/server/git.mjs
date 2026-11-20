@@ -1,7 +1,7 @@
 // Envoi des modifications vers le dépôt Git (commit puis push), depuis l'interface.
 // Lantern utilise le Git installé sur le PC et l'identité Git déjà configurée (nom, e-mail, connexion à GitHub).
 // Le bouton n'envoie que les données des livres (books/<livre>/…) : jamais le code de Lantern.
-// Les images déposées restent en local : elles sont exclues par .gitignore.
+// Les images des plans en font partie : elles passent d'un PC à l'autre comme le reste du livre.
 import { execFile } from 'node:child_process';
 import { ROOT } from './library.mjs';
 
@@ -14,7 +14,7 @@ function httpError(status, message, extra = {}) {
   return err;
 }
 
-export function git(args, { timeout = MINUTE } = {}) {
+export function git(args, { timeout = MINUTE, env = {} } = {}) {
   return new Promise((resolve, reject) => {
     const child = execFile(
       'git',
@@ -25,7 +25,7 @@ export function git(args, { timeout = MINUTE } = {}) {
         windowsHide: true,
         maxBuffer: 20 * 1024 * 1024,
         // Pas de pager ni d'éditeur interactif : le serveur n'a pas de console à qui poser la question.
-        env: { ...process.env, GIT_PAGER: 'cat', GIT_EDITOR: 'true', GIT_MERGE_AUTOEDIT: 'no', LC_ALL: 'C' },
+        env: { ...process.env, GIT_PAGER: 'cat', GIT_EDITOR: 'true', GIT_MERGE_AUTOEDIT: 'no', LC_ALL: 'C', ...env },
       },
       (error, stdout, stderr) => {
         if (error) {
@@ -42,6 +42,54 @@ export function git(args, { timeout = MINUTE } = {}) {
 }
 
 const tryGit = (args, opts) => git(args, opts).then((out) => out.trim(), () => '');
+
+// Contenu brut (binaire) d'un fichier enregistré dans Git, ou null s'il n'y est pas.
+function gitBlob(spec) {
+  return new Promise((resolve) => {
+    const child = execFile(
+      'git',
+      ['cat-file', 'blob', spec],
+      { cwd: ROOT, encoding: 'buffer', timeout: MINUTE, windowsHide: true, maxBuffer: 200 * 1024 * 1024, env: { ...process.env, GIT_PAGER: 'cat', LC_ALL: 'C' } },
+      (error, stdout) => resolve(error ? null : stdout),
+    );
+    child.stdin?.end();
+  });
+}
+
+// Récupère la branche de GitHub (référence origin/<branche> seulement : le dossier de travail ne change pas).
+// Au plus une fois toutes les deux minutes, et une seule à la fois même si plusieurs images manquent.
+let lastFetch = 0;
+let fetching = null;
+function refreshRemote(branch) {
+  if (fetching) return fetching;
+  if (Date.now() - lastFetch < 2 * MINUTE) return Promise.resolve();
+  lastFetch = Date.now();
+  fetching = exclusive(() =>
+    git(['fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], {
+      timeout: MINUTE,
+      // En arrière-plan : jamais de fenêtre de connexion à GitHub (sans accès, l'image reste simplement absente).
+      env: { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' },
+    }).catch(() => {}),
+  ).finally(() => {
+    fetching = null;
+  });
+  return fetching;
+}
+
+/**
+ * Image d'un livre absente de ce PC mais déjà envoyée sur GitHub depuis un autre PC (« Commit et push ») :
+ * lue directement dans Git, sur la branche de GitHub, sans toucher au dossier de travail. Elle arrive
+ * ensuite pour de bon avec la prochaine version. `rel` : « <plan>/<fichier> » dans books/<livre>/images/.
+ */
+export async function remoteImage(slug, rel) {
+  const branch = (await tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD'])) || 'main';
+  const spec = `refs/remotes/origin/${branch}:books/${slug}/images/${rel}`;
+  const found = await gitBlob(spec);
+  if (found) return found;
+  // Pas encore là : GitHub a peut-être reçu l'image depuis la dernière récupération.
+  await refreshRemote(branch);
+  return gitBlob(spec);
+}
 
 // Une seule opération Git à la fois (partagé avec les mises à jour de Lantern).
 let queue = Promise.resolve();

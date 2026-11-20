@@ -20,6 +20,9 @@ async function atHead(rel) {
   }
 }
 
+const existsAtHead = (rel) => git(['cat-file', '-e', `HEAD:${rel}`]).then(() => true, () => false);
+const exists = (rel) => fs.stat(path.join(ROOT, rel)).then((st) => st.isFile(), () => false);
+
 async function current(rel) {
   return fs.readFile(path.join(ROOT, rel), 'utf-8').catch(() => null);
 }
@@ -248,8 +251,16 @@ export async function summarizeChanges(paths) {
     const bible = { added: [], changed: [], removed: [] };
     // Le texte d'abord, puis le storyboard, la bible et le reste.
     const rank = (f) => (f === textFile ? 0 : f === 'storyboard.json' ? 1 : f.startsWith('bible/') ? 2 : 3);
+    const pictures = { added: 0, removed: 0 };
     for (const file of files.sort((x, y) => rank(x) - rank(y) || x.localeCompare(y))) {
       const rel = `books/${slug}/${file}`;
+      if (file.startsWith('images/')) {
+        // Fichiers d'images : comptés sans être lus (le storyboard dit déjà à quels plans ils vont).
+        const [was, is] = await Promise.all([existsAtHead(rel), exists(rel)]);
+        if (!was && is) pictures.added++;
+        else if (was && !is) pictures.removed++;
+        continue;
+      }
       const [before, after] = await Promise.all([atHead(rel), current(rel)]);
       if (before === after) continue;
       if (file === textFile) {
@@ -279,6 +290,14 @@ export async function summarizeChanges(paths) {
       } else {
         short.push(file);
       }
+    }
+    // Avec le storyboard, son résumé parle déjà des images ajoutées ou retirées.
+    if ((pictures.added || pictures.removed) && !files.includes('storyboard.json')) {
+      short.push('images');
+      const parts = [];
+      if (pictures.added) parts.push(plural(pictures.added, 'fichier ajouté', 'fichiers ajoutés'));
+      if (pictures.removed) parts.push(plural(pictures.removed, 'fichier supprimé', 'fichiers supprimés'));
+      body.push(`Images : ${parts.join(', ')}`);
     }
     const fiches = [...bible.added, ...bible.changed, ...bible.removed];
     if (fiches.length) {

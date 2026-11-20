@@ -364,6 +364,36 @@ export async function addShotImage(slug, shotId, { buffer, contentType, filename
   return board;
 }
 
+// Chemin d'une image dans le dossier images/ du livre : « <plan>/<fichier> », sans sous-dossier ni « .. ».
+export const IMAGE_FILE = /^[A-Za-z0-9_-]+\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+// Supprime vraiment une image d'un plan : elle sort du storyboard et son fichier est effacé du dossier du livre.
+// (Rejeter une image, au contraire, la garde et la masque seulement.) Après « Commit et push », elle disparaît
+// aussi des autres PC ; elle reste retrouvable dans l'historique Git.
+export async function deleteShotImage(slug, shotId, file) {
+  assertSafeId(shotId);
+  if (typeof file !== 'string' || !IMAGE_FILE.test(file) || !file.startsWith(`${shotId}/`)) {
+    const err = new Error('Image invalide');
+    err.status = 400;
+    throw err;
+  }
+  const board = await getStoryboard(slug);
+  const shot = board.scenes.flatMap((s) => s.shots || []).find((s) => s.id === shotId);
+  if (!shot) {
+    const err = new Error('Plan introuvable');
+    err.status = 404;
+    throw err;
+  }
+  const before = (shot.images || []).length;
+  shot.images = (shot.images || []).filter((im) => im.file !== file);
+  if (shot.images.length !== before) await saveStoryboard(slug, board);
+  const dir = path.join(imagesDir(slug), shotId);
+  await fs.rm(path.join(imagesDir(slug), ...file.split('/')), { force: true });
+  // Dossier du plan vide : il part aussi.
+  await fs.rmdir(dir).catch(() => {});
+  return board;
+}
+
 // ----- Style visuel d'un livre -----
 // Décor et couleurs des éléments autour du texte (fond, page, titres, repères, ornements…), enregistrés
 // dans book.json sous « style ». Le texte du roman n'est jamais touché.
