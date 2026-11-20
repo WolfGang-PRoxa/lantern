@@ -621,3 +621,4 @@ mark.pin { background: rgba(79, 179, 191, 0.3); box-shadow: 0 0 0 2px rgba(79, 1
 .drive-input { display: flex; gap: 8px; margin-top: 4px; }
 .drive-input input { flex: 1; min-width: 0; }
 .drive-folder .link { margin-right: 10px; }
+.drive-warning { margin: 0; padding: 8px 10px; font-size: 13px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 6px; }

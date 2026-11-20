@@ -40,12 +40,12 @@ const SYNC_MODES: { id: SyncMode; label: string; hint: string }[] = [
   {
     id: 'git',
     label: 'Avec GitHub',
-    hint: "Ce qui est envoyé avec « Commit et push » sur un PC (texte, storyboard, images, bible…) arrive sur les autres au lancement de Lantern, puis toutes les cinq minutes, sans attendre une nouvelle version. Le code de Lantern, lui, ne change qu'avec les releases.",
+    hint: "Ce qui est envoyé avec « Commit et push » sur un PC (texte, storyboard, images, bible…) arrive sur les autres au lancement de Lantern, puis toutes les cinq minutes, sans attendre une nouvelle version. Le code de Lantern, lui, ne change qu'avec les releases. Si le même passage a été modifié sur deux PC, Lantern demande quelle version garder.",
   },
   {
     id: 'drive',
     label: 'Avec un dossier Google Drive',
-    hint: 'Les livres sont rangés dans un dossier de Google Drive sur ce PC ; Google Drive pour ordinateur les fait passer sur les autres PC, sans Git.',
+    hint: "Les livres sont rangés dans un dossier de Google Drive sur ce PC ; Google Drive pour ordinateur les fait passer sur les autres PC, sans Git. Attention : si le même livre est modifié sur deux PC avant que Drive ait fait passer les changements, c'est Google Drive qui tranche, sans rien demander (en général, le dernier enregistrement l'emporte).",
   },
   { id: 'off', label: 'Aucune', hint: "Rien n'arrive tout seul : les livres des autres PC arrivent seulement lors d'un « Commit et push »." },
 ];
@@ -289,6 +289,11 @@ export default function SettingsView({ onError, onSynced }: Props) {
             <p className="meta">
               Google Drive pour ordinateur doit être installé et connecté sur chaque PC. Les livres de ce PC qui ne sont pas encore dans le dossier y sont
               copiés ; ceux qui y sont déjà (venus d'un autre PC) sont gardés tels quels. « Commit et push » n'est plus utilisé pour les livres dans ce mode.
+            </p>
+            <p className="drive-warning">
+              Conflits : avec Google Drive, Lantern ne peut pas fusionner deux versions d'un même fichier. Si un livre est modifié sur deux PC avant que Drive
+              ait fait passer les changements, c'est Drive qui tranche (en général, le dernier enregistrement l'emporte et l'autre version est perdue ou gardée
+              à part par Drive). Avec GitHub, Lantern fusionne et demande quelle version garder pour un même passage.
             </p>
             <div className="button-group">
               <button
