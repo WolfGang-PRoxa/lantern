@@ -63,11 +63,16 @@ export default function SettingsView({ onError, onSynced }: Props) {
   const [syncing, setSyncing] = useState(false);
   const [driveOpen, setDriveOpen] = useState(false);
   const [folder, setFolder] = useState('');
+  // Dossier des données (livres) : saisie et déplacement en cours.
+  const [dataInput, setDataInput] = useState('');
+  const [dataOpen, setDataOpen] = useState(false);
+  const [movingData, setMovingData] = useState(false);
 
   useEffect(() => {
     api.settings().then((s) => {
       setSettings(s);
       setFolder(s.driveFolder || s.driveSuggestions[0] || '');
+      setDataInput(s.dataFolder.folder || '');
     }, (e) => onError(e.message));
     testAccess();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -106,6 +111,30 @@ export default function SettingsView({ onError, onSynced }: Props) {
       if (picked) setFolder(picked);
     } catch (e) {
       onError((e as Error).message);
+    }
+  };
+
+  const pickDataFolder = async () => {
+    try {
+      const { folder: picked } = await api.pickFolder('data');
+      if (picked) setDataInput(picked);
+    } catch (e) {
+      onError((e as Error).message);
+    }
+  };
+
+  const moveData = async (target: string | null) => {
+    setMovingData(true);
+    try {
+      const s = await api.setDataFolder(target);
+      setSettings(s);
+      setDataInput(s.dataFolder.folder || '');
+      setDataOpen(false);
+      onSynced?.();
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setMovingData(false);
     }
   };
 
@@ -194,7 +223,7 @@ export default function SettingsView({ onError, onSynced }: Props) {
         <h2>Mises à jour</h2>
         <Switch
           label="Mettre à jour Lantern à chaque lancement"
-          hint="Au démarrage, Lantern passe à la dernière version publiée (release) sur GitHub. Le code poussé sans release n'est jamais installé. Les livres modifiés sur ce PC sont conservés."
+          hint="Au démarrage, Lantern passe à la dernière version publiée (release) sur GitHub. Le code poussé sans release n'est jamais installé. Les livres, rangés à part dans le dossier des livres, ne sont pas touchés."
           checked={settings.autoUpdate}
           disabled={saving === 'autoUpdate'}
           onChange={(v) => save('autoUpdate', v)}
@@ -330,13 +359,74 @@ export default function SettingsView({ onError, onSynced }: Props) {
           <div className="update-result warn-box">
             <p>
               Lors de la mise en place, ces fichiers avaient changé à la fois sur ce PC et sur GitHub, de façon incompatible. La version de GitHub a été gardée ;
-              celle de ce PC est mise de côté dans le dossier <code>.lantern-conflits</code> de Lantern :
+              celle de ce PC est mise de côté dans le dossier <code>conflits</code> du dossier des livres :
             </p>
             <ul>
               {settings.sync.conflicts.map((f) => (
                 <li key={f}>{f}</li>
               ))}
             </ul>
+          </div>
+        )}
+      </section>
+
+      <section className="settings-card">
+        <h2>Dossier des livres</h2>
+        <div className="setting-row">
+          <span className="setting-text">
+            <span>
+              <code>{settings.dataFolder.active || settings.dataFolder.folder}</code>
+              {settings.dataFolder.active && settings.dataFolder.active === settings.dataFolder.defaultFolder && <span className="meta"> · par défaut</span>}
+            </span>
+            <span className="meta">
+              Les livres de ce PC (textes, storyboard, images, bible…) et leurs commits pas encore envoyés vivent ici, hors du dossier d'installation de
+              Lantern : désinstaller ou réinstaller Lantern ne les efface pas.
+              {settings.syncMode === 'drive' && ' En mode Google Drive, les livres utilisés sont ceux du dossier Google Drive ; ce dossier garde la copie GitHub.'}
+            </span>
+          </span>
+          {!dataOpen && (
+            <button className="ghost" onClick={() => setDataOpen(true)} disabled={movingData}>
+              Changer de dossier
+            </button>
+          )}
+        </div>
+        {settings.dataFolder.error && <p className="git-error">{settings.dataFolder.error}</p>}
+        {dataOpen && (
+          <div className="drive-folder">
+            <label className="field">
+              Nouveau dossier pour les livres (vide ou pas encore créé)
+              <span className="drive-input">
+                <input value={dataInput} onChange={(e) => setDataInput(e.target.value)} placeholder="D:\Lantern" spellCheck={false} />
+                {settings.canPickFolder && (
+                  <button className="ghost" onClick={pickDataFolder} disabled={movingData}>
+                    Parcourir…
+                  </button>
+                )}
+              </span>
+            </label>
+            {settings.dataFolder.defaultFolder && settings.dataFolder.active !== settings.dataFolder.defaultFolder && (
+              <p className="meta">
+                Dossier par défaut :{' '}
+                <button className="link" onClick={() => setDataInput(settings.dataFolder.defaultFolder as string)}>
+                  {settings.dataFolder.defaultFolder}
+                </button>
+              </p>
+            )}
+            <p className="meta">
+              Les livres y sont déplacés : copiés, vérifiés (même liste de fichiers, mêmes tailles), puis supprimés de l'ancien dossier. Rien ne reste en double.
+            </p>
+            <div className="button-group">
+              <button
+                className="primary"
+                onClick={() => moveData(dataInput.trim() || null)}
+                disabled={movingData || !dataInput.trim() || dataInput.trim() === settings.dataFolder.active}
+              >
+                {movingData ? 'Déplacement…' : 'Déplacer les livres ici'}
+              </button>
+              <button className="ghost" onClick={() => setDataOpen(false)} disabled={movingData}>
+                Annuler
+              </button>
+            </div>
           </div>
         )}
       </section>

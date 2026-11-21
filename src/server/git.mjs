@@ -2,8 +2,8 @@
 // Lantern utilise le Git installé sur le PC et l'identité Git déjà configurée (nom, e-mail, connexion à GitHub).
 // Le bouton n'envoie que les données des livres (books/<livre>/…) : jamais le code de Lantern.
 // Les images des plans en font partie : elles passent d'un PC à l'autre comme le reste du livre.
-// Avec la synchronisation des livres, Git travaille dans la copie des livres (DATA_DIR, qui suit la branche
-// de GitHub) ; sans elle, dans le dossier de l'installation (voir paths.mjs).
+// Git travaille dans la copie des livres (dossier des données, Documents\\Lantern par défaut, qui suit la branche
+// de GitHub) ; en dernier recours, dans le dossier de l'installation (voir paths.mjs et datafolder.mjs).
 import { execFile } from 'node:child_process';
 import { ROOT, dataRoot, synced, inDrive, bumpGeneration } from './paths.mjs';
 
@@ -314,7 +314,7 @@ function conflictError(files, committed, resolved) {
   if (resolved)
     return httpError(
       409,
-      `Les changements de ce PC et ceux d'un autre PC${list} n'ont pas pu être réunis automatiquement (un fichier supprimé d'un côté et modifié de l'autre, par exemple). Rien n'est perdu : le commit reste sur ce PC. Il faut fusionner à la main (git pull dans le dossier .lantern-livres de Lantern).`,
+      `Les changements de ce PC et ceux d'un autre PC${list} n'ont pas pu être réunis automatiquement (un fichier supprimé d'un côté et modifié de l'autre, par exemple). Rien n'est perdu : le commit reste sur ce PC. Il faut fusionner à la main (git pull dans le dossier des livres, ${dataRoot()}).`,
       { committed },
     );
   return httpError(

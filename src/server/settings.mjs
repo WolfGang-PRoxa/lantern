@@ -6,11 +6,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { ROOT } from './library.mjs';
+import { dataDir } from './paths.mjs';
 import { gitIn, explainNetworkError } from './update.mjs';
 
 // syncBooks : les livres passent d'un PC à l'autre sans attendre une release (voir sync.mjs).
 // syncMode : 'git' (GitHub), 'drive' (dossier Google Drive driveFolder) ou 'off' (remplace syncBooks, gardé pour 0.6.x).
-const DEFAULTS = { autoUpdate: true, syncBooks: true, syncMode: null, driveFolder: null };
+// dataFolder : dossier des données (copie des livres) choisi dans Paramètres ; null = Documents\\Lantern.
+const DEFAULTS = { autoUpdate: true, syncBooks: true, syncMode: null, driveFolder: null, dataFolder: null };
 
 export function settingsDir() {
   if (process.env.LANTERN_SETTINGS_DIR) return process.env.LANTERN_SETTINGS_DIR;
@@ -180,6 +182,13 @@ async function forgetCredential(root) {
   const input = credentialInput(username || cred?.username);
   await gitIn(root, ['credential', 'reject'], { input }).catch(() => {});
   await gitIn(root, ['config', '--unset', USERNAME_KEY]).catch(() => {});
+  await alsoInDataCopy(['config', '--unset-all', USERNAME_KEY]);
+}
+
+// La copie des livres (dossier des données) a ses propres réglages Git : la connexion y est reportée.
+async function alsoInDataCopy(args) {
+  const dir = dataDir();
+  if (dir && existsSync(path.join(dir, '.git')) && dir !== ROOT) await gitIn(dir, args).catch(() => {});
 }
 
 // Connexion : Git Credential Manager ouvre la page de connexion de GitHub dans le navigateur.
@@ -192,6 +201,9 @@ export function githubSignIn(root = ROOT) {
       throw Object.assign(new Error("Git Credential Manager est introuvable : réinstaller Git pour Windows (options par défaut), puis réessayer."), { status: 409 });
     const helpers = (await gitIn(root, ['config', '--get-all', 'credential.helper']).catch(() => '')).trim();
     if (!/manager/.test(helpers)) await gitIn(root, ['config', '--add', 'credential.helper', 'manager']);
+    const dir = dataDir();
+    if (dir && dir !== ROOT && !/manager/.test(await gitIn(dir, ['config', '--get-all', 'credential.helper']).catch(() => '')))
+      await alsoInDataCopy(['config', '--add', 'credential.helper', 'manager']);
 
     await forgetCredential(root);
     try {
@@ -206,7 +218,10 @@ export function githubSignIn(root = ROOT) {
     }
     const cred = await storedCredential(root);
     const account = cred ? await accountOf(cred) : null;
-    if (account?.login) await gitIn(root, ['config', USERNAME_KEY, account.login]);
+    if (account?.login) {
+      await gitIn(root, ['config', USERNAME_KEY, account.login]);
+      await alsoInDataCopy(['config', USERNAME_KEY, account.login]);
+    }
     return githubAccess(root);
   })().finally(() => {
     signingIn = null;

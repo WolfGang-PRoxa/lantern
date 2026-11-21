@@ -6,13 +6,27 @@ Le premier livre travaillé est *Livre*.
 
 ## Installation (Windows)
 
-L'installeur copie Lantern dans `%LOCALAPPDATA%\Programs\Lantern`, crée les raccourcis « Lantern » sur le Bureau et dans le menu Démarrer, et propose le lancement au démarrage de Windows. Lantern apparaît ensuite dans les applications installées de Windows, d'où il se désinstalle.
+L'installeur copie l'application dans `%LOCALAPPDATA%\Programs\Lantern`, crée les raccourcis « Lantern » sur le Bureau et dans le menu Démarrer, et propose le lancement au démarrage de Windows. Lantern apparaît ensuite dans les applications installées de Windows, d'où il se désinstalle.
 
 1. Télécharger `Lantern-Setup-<version>.exe` depuis la page [Releases](https://github.com/WolfGang-PRoxa/lantern/releases) du dépôt (le dépôt est privé : être connecté à GitHub dans le navigateur), puis le lancer. L'exécutable n'est pas signé : si Windows affiche « Windows a protégé votre ordinateur », cliquer sur « Informations complémentaires », puis « Exécuter quand même ».
 2. Pendant l'installation, une fenêtre de commande s'ouvre et installe Git et Node.js s'ils manquent (avec winget).
 3. Une page GitHub s'ouvre ensuite dans le navigateur : se connecter si besoin, puis cliquer sur **Authorize** pour autoriser Git Credential Manager. L'installation continue toute seule.
 
 Relancer l'installeur plus tard répare ou met à jour l'installation existante, sans toucher aux livres.
+
+### Dossier des livres
+
+Les livres de ce PC (textes, bible, storyboard, images déposées sur les plans, commits pas encore envoyés) ne sont pas rangés avec l'application mais dans le **dossier des données**, `Documents\Lantern` par défaut :
+
+| Emplacement | Contenu |
+| --- | --- |
+| `Documents\Lantern\books\<livre>\` | Les livres |
+| `Documents\Lantern\conflits\` | Versions mises de côté lors d'un désaccord avec GitHub (voir « Synchronisation des livres ») |
+| `Documents\Lantern\.git\` | Copie Git des livres (dossier caché) : historique, commits pas encore envoyés |
+
+Une désinstallation ou une réinstallation de Lantern ne touche donc pas aux livres. Le dossier se change dans **Paramètres › Dossier des livres** : les livres y sont déplacés (copiés, vérifiés, puis supprimés de l'ancien dossier ; rien ne reste en double). Le nouveau dossier doit être vide ou ne pas encore exister. Le chemin choisi est enregistré dans `%APPDATA%\Lantern\settings.json` (clé `dataFolder`).
+
+Jusqu'à la version 0.7, les livres étaient dans le dossier de l'installation (`.lantern-livres`). Au premier lancement de la version 0.8, Lantern les déplace dans le dossier des données avec tout ce qui n'a pas encore été envoyé sur GitHub (commits et fichiers modifiés), vérifie la copie (même liste de fichiers, mêmes tailles, même dernier commit), puis seulement supprime l'ancien emplacement. Si le déplacement échoue (dossier `Documents\Lantern` déjà occupé par autre chose, par exemple), rien n'est supprimé : Lantern continue avec l'ancien emplacement et affiche le problème, aussi dans Paramètres, où un autre dossier peut être choisi.
 
 Sans l'exécutable, le dossier `installer/` du dépôt contient le même installeur en script : double-clic sur `Installer Lantern.bat`. Lancé depuis une ancienne copie de Lantern, ce script reprend aussi les images déposées sur les plans et signale les textes modifiés mais pas encore envoyés sur GitHub.
 
@@ -32,13 +46,17 @@ Le bouton ⚙ en haut à droite ouvre les paramètres propres au PC :
 | --- | --- |
 | Mettre à jour Lantern à chaque lancement | Active ou coupe la mise à jour automatique ; le bouton « Rechercher une mise à jour » la fait à la demande |
 | Lancer Lantern au démarrage de Windows | Ouvre Lantern à l'ouverture de la session |
+| Synchronisation des livres | Avec GitHub (par défaut), avec un dossier Google Drive, ou aucune |
+| Dossier des livres | Dossier des données de ce PC (`Documents\Lantern` par défaut) ; « Changer de dossier » y déplace les livres |
 | Compte GitHub | Connexion par le navigateur, changement de compte, déconnexion |
 
 Les réglages sont enregistrés dans `%APPDATA%\Lantern\settings.json`.
 
 ### Désinstallation
 
-Depuis les applications installées de Windows (Paramètres › Applications), entrée « Lantern ». La désinstallation supprime le dossier `%LOCALAPPDATA%\Programs\Lantern`, y compris les modifications de livres (textes, images…) pas encore envoyées sur GitHub, ainsi que les raccourcis et le démarrage avec Windows.
+Depuis les applications installées de Windows (Paramètres › Applications), entrée « Lantern ». La désinstallation supprime les fichiers de l'application (`%LOCALAPPDATA%\Programs\Lantern`), les raccourcis et le démarrage avec Windows. Le dossier des livres (`Documents\Lantern` par défaut) et les réglages (`%APPDATA%\Lantern`) sont conservés : après une réinstallation, Lantern retrouve les livres tels qu'ils étaient, y compris ce qui n'avait pas encore été envoyé sur GitHub. Pour tout effacer, supprimer ensuite ces deux dossiers à la main.
+
+Si des livres sont encore à l'ancien emplacement, dans le dossier de l'application (Lantern 0.7 ou avant, ou déplacement qui n'a pas abouti), le désinstalleur prévient avant de les supprimer.
 
 ## Lancement sans installation
 
@@ -108,21 +126,21 @@ Le bouton **Commit et push** sert aux données des livres (texte, bible, storybo
 
 Prérequis :
 
-- [Git](https://git-scm.com/download/win) installé, et le dossier Lantern obtenu par `git clone` (une copie téléchargée en ZIP ne peut pas être envoyée) ;
+- [Git](https://git-scm.com/download/win) installé, et le dossier Lantern obtenu par `git clone` (une copie téléchargée en ZIP ne peut pas être envoyée) : c'est de lui que Lantern crée la copie Git des livres, dans le dossier des données ;
 - un accès à GitHub déjà configuré pour Git sur le PC (le gestionnaire d'identifiants de Git pour Windows ouvre une fenêtre de connexion au premier envoi) ;
-- un nom et un e-mail Git ; s'ils manquent, Lantern les demande et les enregistre dans le dépôt.
+- un nom et un e-mail Git ; s'ils manquent, Lantern les demande et les enregistre dans la copie des livres.
 
 Si le même passage a été modifié sur ce PC et sur un autre, la notification demande quelle version garder pour ce passage (« Garder celle de ce PC » ou « Garder celle de l'autre PC ») ; tout le reste des deux côtés est conservé, et la version écartée reste dans l'historique Git.
 
 ## Synchronisation des livres
 
-Réglage **Paramètres › Synchronisation des livres**, activé par défaut. Les livres d'un PC ne vivent pas dans le dossier du code mais dans une copie Git à part, `.lantern-livres` dans le dossier de Lantern, qui suit la branche `main` de GitHub. Ce qui est envoyé avec « Commit et push » depuis un PC arrive sur les autres au lancement de Lantern, puis toutes les cinq minutes (ou avec « Synchroniser maintenant »), sans release ; l'interface recharge alors les livres. Le code de Lantern, lui, ne change qu'avec les releases.
+Réglage **Paramètres › Synchronisation des livres**, activé par défaut. Les livres d'un PC ne vivent pas dans le dossier du code mais dans une copie Git à part, dans le dossier des données (`Documents\Lantern` par défaut, voir « Dossier des livres »), qui suit la branche `main` de GitHub. Cette copie ne contient que les livres (`books/`), avec son propre historique. Ce qui est envoyé avec « Commit et push » depuis un PC arrive sur les autres au lancement de Lantern, puis toutes les cinq minutes (ou avec « Synchroniser maintenant »), sans release ; l'interface recharge alors les livres. Le code de Lantern, lui, ne change qu'avec les releases.
 
 - Un fichier modifié sur ce PC et pas encore envoyé n'est jamais écrasé : si un autre PC a changé ce même fichier, la synchronisation attend qu'il soit envoyé avec « Commit et push ».
-- Mise en place (au premier lancement d'une version qui la propose) : la copie est créée depuis GitHub, puis les modifications de livres faites sur ce PC et pas encore envoyées y sont reportées, fusionnées avec celles de GitHub. En cas de désaccord sur un même passage, la version de GitHub est gardée et celle du PC est mise de côté dans `.lantern-conflits/`. Le dossier `books/` de l'installation revient ensuite à l'état de la release (ses modifications restent dans un `git stash` de l'installation).
-- Réglage « Aucune » : rien n'arrive tout seul ; les livres des autres PC arrivent seulement lors d'un « Commit et push ».
-- **Avec un dossier Google Drive** (alternative à GitHub) : les livres sont lus et écrits directement dans un dossier de Google Drive choisi dans Paramètres (par exemple `G:\Mon Drive\Lantern`, le même sur chaque PC) ; Google Drive pour ordinateur, installé sur chaque PC, les fait passer de l'un à l'autre. Les livres de ce PC absents du dossier y sont copiés, ceux qui y sont déjà sont gardés tels quels. Lantern recharge les livres quand Drive apporte des modifications (vérification toutes les dix secondes). Attention : Lantern ne fusionne rien dans ce mode ; si un même livre est modifié sur deux PC avant que Drive ait fait passer les changements, c'est Google Drive qui tranche (en général, le dernier enregistrement l'emporte), ce que Paramètres signale au moment du choix. « Commit et push » n'est pas utilisé dans ce mode ; en revenant à GitHub, les livres du dossier sont recopiés dans la copie Git et leurs changements apparaissent dans « Commit et push ».
-- Sans la copie (Git absent, pas de connexion au premier lancement), Lantern utilise les livres du dossier de l'installation, comme avant ; l'envoi fusionne alors le commit avec GitHub sans modifier les fichiers du PC (Git 2.38 ou plus récent).
+- Mise en place (au premier lancement, s'il n'y a pas encore de copie) : la copie est créée à partir du dépôt de l'installation, puis les modifications de livres faites sur ce PC et pas encore envoyées y sont reportées, fusionnées avec celles de GitHub. En cas de désaccord sur un même passage, la version de GitHub est gardée et celle du PC est mise de côté dans le dossier `conflits` du dossier des données. Le dossier `books/` de l'installation revient ensuite à l'état de la release (ses modifications restent dans un `git stash` de l'installation).
+- Réglage « Aucune » : rien n'arrive tout seul ; les livres des autres PC arrivent seulement lors d'un « Commit et push ». Les livres restent dans le dossier des données.
+- **Avec un dossier Google Drive** (alternative à GitHub, inchangé par le dossier des données) : les livres sont lus et écrits directement dans un dossier de Google Drive choisi dans Paramètres (par exemple `G:\Mon Drive\Lantern`, le même sur chaque PC) ; Google Drive pour ordinateur, installé sur chaque PC, les fait passer de l'un à l'autre. Les livres de ce PC absents du dossier y sont copiés, ceux qui y sont déjà sont gardés tels quels. Lantern recharge les livres quand Drive apporte des modifications (vérification toutes les dix secondes). Attention : Lantern ne fusionne rien dans ce mode ; si un même livre est modifié sur deux PC avant que Drive ait fait passer les changements, c'est Google Drive qui tranche (en général, le dernier enregistrement l'emporte), ce que Paramètres signale au moment du choix. « Commit et push » n'est pas utilisé dans ce mode ; en revenant à GitHub, les livres du dossier sont recopiés dans la copie Git et leurs changements apparaissent dans « Commit et push ».
+- Sans la copie (Git absent, ou dossier des données impossible à créer), Lantern utilise en dernier recours les livres du dossier de l'installation et le signale ; l'envoi fusionne alors le commit avec GitHub sans modifier les fichiers du PC (Git 2.38 ou plus récent). Dans ce cas, envoyer les livres sur GitHub avant toute désinstallation.
 
 ## Règles
 
@@ -140,7 +158,7 @@ Réglage **Paramètres › Synchronisation des livres**, activé par défaut. Le
 | `src/desktop/` | La version application de bureau (Electron) et son icône |
 | `installer/` | L'installeur Windows : `install.ps1` (étapes), `lantern.iss` (exécutable Inno Setup), `Installer Lantern.bat` (lancement du script) |
 | `docs/releases/` | Notes de version |
-| `.lantern-livres/` | Sur chaque PC (hors dépôt) : copie des livres synchronisée avec `main` |
+| `Documents\Lantern\` | Sur chaque PC (hors dépôt et hors installation) : dossier des données, copie des livres synchronisée avec `main` |
 | `docs/` | Notes de conception |
 
 Ajout d'un livre : bouton **+** en haut de l'application, qui crée `books/<nom>/` avec `book.json` (titre, auteur, fiche, fichier texte) et le texte ; le nom du dossier reste le même si le titre change ensuite. La licence se choisit ensuite depuis le badge à côté du titre.

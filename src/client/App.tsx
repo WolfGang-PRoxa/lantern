@@ -49,10 +49,17 @@ export default function App() {
   // Livres reçus d'un autre PC (synchronisation) : le numéro de version des données change, tout est relu.
   const [dataVersion, setDataVersion] = useState(0);
   const knownGeneration = useRef(0);
+  const locationShown = useRef(false);
   const refreshGit = useCallback(() => {
     api.gitStatus().then(
       (s) => {
         setGit(s);
+        // Dossier des livres : déplacement du premier lancement (réussi ou non), signalé une fois.
+        const loc = s.sync?.location;
+        if (loc && !locationShown.current && (loc.error || loc.notice)) {
+          locationShown.current = true;
+          setToast({ kind: loc.error ? 'error' : 'ok', text: (loc.error || loc.notice) as string, id: Date.now() });
+        }
         const g = s.sync?.generation;
         if (!g) return;
         if (knownGeneration.current && g !== knownGeneration.current) {

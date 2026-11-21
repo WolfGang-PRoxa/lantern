@@ -193,10 +193,10 @@ async function boot() {
   const started = await startServer(0, {
     mode: 'desktop',
     restart,
-    // Paramètres › Synchronisation : choix du dossier Google Drive avec la fenêtre de Windows.
-    pickFolder: async () => {
+    // Paramètres : choix du dossier Google Drive ou du dossier des données avec la fenêtre de Windows.
+    pickFolder: async (purpose) => {
       const result = await dialog.showOpenDialog(win, {
-        title: 'Dossier Google Drive pour les livres',
+        title: purpose === 'data' ? 'Dossier des données de Lantern (livres)' : 'Dossier Google Drive pour les livres',
         buttonLabel: 'Choisir ce dossier',
         properties: ['openDirectory', 'createDirectory'],
       });

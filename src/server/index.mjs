@@ -30,6 +30,7 @@ import { updateLantern, currentVersion } from './update.mjs';
 import { readPrefs, updatePrefs } from './prefs.mjs';
 import { syncBooks, syncView, syncIdle, startSyncLoop, syncModeOf, applySyncMode, driveSuggestions, initDataLocation, beginOwnWrite } from './sync.mjs';
 import { dataGeneration } from './paths.mjs';
+import { changeDataFolder, dataIdle, locationView } from './datafolder.mjs';
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((data) => res.json(data)).catch(next);
 
@@ -94,6 +95,7 @@ export function createApp(hooks = {}) {
   app.use('/api/books', async (req, res, next) => {
     if (SAFE_METHODS.has(req.method)) return next();
     await syncIdle().catch(() => {});
+    await dataIdle().catch(() => {});
     const seen = Number(req.headers['x-lantern-data']);
     if (seen && seen !== dataGeneration())
       return res.status(409).json({ error: "Des modifications venues d'un autre PC viennent d'arriver : les livres sont rechargés.", code: 'DATA_CHANGED' });
@@ -116,13 +118,22 @@ export function createApp(hooks = {}) {
   app.get('/api/git/status', wrap(async () => ({ ...(await gitStatus()), sync: syncView() })));
   // Synchronisation des livres demandée depuis Paramètres.
   app.post('/api/sync', jsonOnly, wrap(() => syncBooks({ manual: true })));
-  // Choix du dossier Google Drive avec la fenêtre de Windows (application de bureau seulement).
+  // Changement du dossier des données (Paramètres) : les livres y sont déplacés.
+  app.put(
+    '/api/data-folder',
+    jsonOnly,
+    wrap(async (req) => {
+      await changeDataFolder(req.body?.folder ?? null, { waitFor: () => syncIdle().catch(() => {}) });
+      return settingsView();
+    }),
+  );
+  // Choix d'un dossier (Google Drive, dossier des données) avec la fenêtre de Windows (application de bureau seulement).
   app.post(
     '/api/drive/pick',
     jsonOnly,
-    wrap(async () => {
+    wrap(async (req) => {
       if (typeof hooks.pickFolder !== 'function') throw Object.assign(new Error('Indique le chemin du dossier.'), { status: 409 });
-      return { folder: (await hooks.pickFolder()) || null };
+      return { folder: (await hooks.pickFolder(req.body?.purpose === 'data' ? 'data' : 'drive')) || null };
     }),
   );
   app.put('/api/git/identity', jsonOnly, wrap((req) => setIdentity(req.body)));
@@ -138,6 +149,8 @@ export function createApp(hooks = {}) {
       syncMode: syncModeOf(settings),
       driveFolder: settings.driveFolder || null,
       driveSuggestions: await driveSuggestions(),
+      // Dossier des données (copie des livres), hors du dossier de l'installation.
+      dataFolder: locationView(),
       canPickFolder: typeof hooks.pickFolder === 'function',
       sync: syncView(),
       lastCheck: settings.lastCheck || null,

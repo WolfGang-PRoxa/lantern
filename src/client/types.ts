@@ -94,6 +94,18 @@ export type SyncState = {
   // Dossier Google Drive où sont les livres (mode Google Drive), sinon null.
   drive: string | null;
   generation: number;
+  location?: DataLocation;
+};
+
+// Dossier des données (copie des livres), hors du dossier de l'installation.
+export type DataLocation = {
+  // Dossier choisi (Documents\Lantern par défaut) et dossier réellement utilisé (différent si le déplacement a échoué).
+  folder: string | null;
+  defaultFolder: string | null;
+  active: string | null;
+  error: string | null;
+  notice: string | null;
+  conflicts: string[];
 };
 
 export type GitStatus = { sync?: SyncState } & (
@@ -128,6 +140,7 @@ export type Settings = {
   syncMode: SyncMode;
   driveFolder: string | null;
   driveSuggestions: string[];
+  dataFolder: DataLocation;
   canPickFolder: boolean;
   sync: SyncState;
   lastCheck: { at: string; status: UpdateStatus; message: string } | null;

@@ -70,7 +70,9 @@ export const api = {
   saveSettings: (patch: { autoUpdate?: boolean; autostart?: boolean; syncBooks?: boolean; syncMode?: SyncMode; driveFolder?: string }) =>
     request<Settings>('/api/settings', json('PUT', patch)),
   sync: () => request<SyncState>('/api/sync', json('POST', {})),
-  pickFolder: () => request<{ folder: string | null }>('/api/drive/pick', json('POST', {})),
+  pickFolder: (purpose: 'drive' | 'data' = 'drive') => request<{ folder: string | null }>('/api/drive/pick', json('POST', { purpose })),
+  // Déplace les livres vers un autre dossier des données (null : dossier par défaut, Documents\Lantern).
+  setDataFolder: (folder: string | null) => request<Settings>('/api/data-folder', json('PUT', { folder })),
   update: () => request<UpdateResult>('/api/update', json('POST', {})),
   restart: () => request<{ restarting: boolean }>('/api/restart', json('POST', {})),
   github: () => request<GithubAccess>('/api/github'),
