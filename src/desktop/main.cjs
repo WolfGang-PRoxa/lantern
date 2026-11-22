@@ -48,7 +48,10 @@ function finishUpdateAndRelaunch() {
     windowsHide: true,
   });
   child.on('error', () => {
-    dialog.showErrorBox('Lantern', "La mise à jour n'a pas pu se terminer : Node.js est introuvable. Relancer « Installer Lantern ».");
+    dialog.showErrorBox(
+      'Lantern',
+      "La mise à jour n'a pas pu se terminer : Node.js est introuvable. Relancer « Installer Lantern ».",
+    );
   });
   child.unref();
   setTimeout(() => app.exit(0), 500);
@@ -66,7 +69,15 @@ b{font-size:18px;letter-spacing:.04em;display:flex;align-items:center;gap:10px}b
 </style><b><img src="ICON" alt=""> Lantern</b><div id="s">Démarrage…</div>`;
 
 function showSplash() {
-  splash = new BrowserWindow({ width: 420, height: 130, frame: false, resizable: false, backgroundColor: '#0b1116', icon: ICON, show: false });
+  splash = new BrowserWindow({
+    width: 420,
+    height: 130,
+    frame: false,
+    resizable: false,
+    backgroundColor: '#0b1116',
+    icon: ICON,
+    show: false,
+  });
   let icon = '';
   try {
     icon = `data:image/png;base64,${fs.readFileSync(ICON).toString('base64')}`;
@@ -79,7 +90,9 @@ function showSplash() {
 
 function setSplash(text) {
   if (!splash || splash.isDestroyed()) return;
-  splash.webContents.executeJavaScript(`document.getElementById('s').textContent = ${JSON.stringify(text)}`).catch(() => {});
+  splash.webContents
+    .executeJavaScript(`document.getElementById('s').textContent = ${JSON.stringify(text)}`)
+    .catch(() => {});
 }
 
 // En arrière-plan, les messages de démarrage ne s'affichent pas : inutile de les laisser à l'écran.
@@ -140,7 +153,9 @@ function sameOrigin(url, origin) {
 // (mode lecture). Caméra, micro, position, notifications… sont refusés.
 const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen']);
 function lockDownSession() {
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(ALLOWED_PERMISSIONS.has(permission)));
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) =>
+    callback(ALLOWED_PERMISSIONS.has(permission)),
+  );
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission));
 }
 
@@ -257,10 +272,13 @@ if (!app.requestSingleInstanceLock()) {
     if (app.isReady()) showWindow();
     else wantWindow = true;
   });
-  app.whenReady().then(boot).catch((err) => {
-    dialog.showErrorBox('Lantern', `Lantern n'a pas pu démarrer :\n${err && err.stack ? err.stack : err}`);
-    app.exit(1);
-  });
+  app
+    .whenReady()
+    .then(boot)
+    .catch((err) => {
+      dialog.showErrorBox('Lantern', `Lantern n'a pas pu démarrer :\n${err && err.stack ? err.stack : err}`);
+      app.exit(1);
+    });
 }
 
 app.on('before-quit', () => {

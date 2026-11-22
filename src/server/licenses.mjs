@@ -18,10 +18,26 @@ export const LICENSES = [
     summary:
       "Aucune utilisation sans l'autorisation écrite du titulaire des droits : ni reproduction, ni diffusion, ni adaptation, ni utilisation commerciale.",
   },
-  cc('by-nc-nd', 'Attribution, Pas d’utilisation commerciale, Pas de modification', "Partage autorisé à l'identique, en citant l'auteur, sans usage commercial ni modification."),
-  cc('by-nc-sa', 'Attribution, Pas d’utilisation commerciale, Partage dans les mêmes conditions', "Partage et adaptation autorisés en citant l'auteur, sans usage commercial, sous la même licence."),
-  cc('by-nd', 'Attribution, Pas de modification', "Partage autorisé à l'identique en citant l'auteur, y compris commercialement."),
-  cc('by-sa', 'Attribution, Partage dans les mêmes conditions', "Partage et adaptation autorisés en citant l'auteur, sous la même licence."),
+  cc(
+    'by-nc-nd',
+    'Attribution, Pas d’utilisation commerciale, Pas de modification',
+    "Partage autorisé à l'identique, en citant l'auteur, sans usage commercial ni modification.",
+  ),
+  cc(
+    'by-nc-sa',
+    'Attribution, Pas d’utilisation commerciale, Partage dans les mêmes conditions',
+    "Partage et adaptation autorisés en citant l'auteur, sans usage commercial, sous la même licence.",
+  ),
+  cc(
+    'by-nd',
+    'Attribution, Pas de modification',
+    "Partage autorisé à l'identique en citant l'auteur, y compris commercialement.",
+  ),
+  cc(
+    'by-sa',
+    'Attribution, Partage dans les mêmes conditions',
+    "Partage et adaptation autorisés en citant l'auteur, sous la même licence.",
+  ),
   cc('by', 'Attribution', "Toute utilisation autorisée en citant l'auteur."),
   {
     id: 'domaine-public',
@@ -35,7 +51,10 @@ export const LICENSES = [
 export const findLicense = (id) => LICENSES.find((l) => l.id === id);
 
 // Le titulaire et le titre sont écrits tels quels dans LICENSE.md, mais sans balise HTML possible.
-const escapeHtml = (s) => String(s ?? '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const escapeHtml = (s) =>
+  String(s ?? '')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 
 export function licenseText({ id, holder, year }, rawTitle) {
   const lic = findLicense(id);

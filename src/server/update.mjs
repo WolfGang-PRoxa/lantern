@@ -35,20 +35,41 @@ function run(file, args, { cwd, timeout = MINUTE, env = {}, input } = {}) {
 }
 
 // Git sans aucune question interactive : sans accès, la commande échoue au lieu d'attendre une réponse.
-export const GIT_ENV = { GIT_PAGER: 'cat', GIT_EDITOR: 'true', GIT_MERGE_AUTOEDIT: 'no', GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', LC_ALL: 'C' };
+export const GIT_ENV = {
+  GIT_PAGER: 'cat',
+  GIT_EDITOR: 'true',
+  GIT_MERGE_AUTOEDIT: 'no',
+  GIT_TERMINAL_PROMPT: '0',
+  GCM_INTERACTIVE: 'never',
+  LC_ALL: 'C',
+};
 
 export function gitIn(root, args, opts = {}) {
   return run('git', args, { cwd: root, ...opts, env: { ...GIT_ENV, ...(opts.env || {}) } });
 }
 
-const lines = (out) => out.split('\n').map((l) => l.trim()).filter(Boolean);
+const lines = (out) =>
+  out
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
 
 export function explainNetworkError(err) {
   const text = `${err.stderr || ''}\n${err.message || ''}`;
-  if (err.killed || err.signal === 'SIGTERM') return { reason: 'offline', message: 'GitHub ne répond pas (connexion Internet ?).' };
-  if (/Could not resolve host|CONNECT tunnel failed|Failed to connect|Connection timed out|Connection refused|unable to access/i.test(text) && !/returned error: 40[13]/.test(text))
+  if (err.killed || err.signal === 'SIGTERM')
+    return { reason: 'offline', message: 'GitHub ne répond pas (connexion Internet ?).' };
+  if (
+    /Could not resolve host|CONNECT tunnel failed|Failed to connect|Connection timed out|Connection refused|unable to access/i.test(
+      text,
+    ) &&
+    !/returned error: 40[13]/.test(text)
+  )
     return { reason: 'offline', message: 'Impossible de joindre GitHub : pas de connexion Internet ?' };
-  if (/could not read Username|Authentication failed|terminal prompts disabled|returned error: 40[13]|Repository not found|Permission denied|denied to|Cannot prompt/i.test(text))
+  if (
+    /could not read Username|Authentication failed|terminal prompts disabled|returned error: 40[13]|Repository not found|Permission denied|denied to|Cannot prompt/i.test(
+      text,
+    )
+  )
     return { reason: 'auth', message: "GitHub refuse l'accès au dépôt : se connecter à GitHub dans Paramètres." };
   const last = lines(err.stderr || err.message || '').pop();
   return { reason: 'error', message: last || 'Erreur Git inconnue.' };
@@ -56,13 +77,19 @@ export function explainNetworkError(err) {
 
 // Exécutable Node pour lancer Vite : dans l'application de bureau, Electron sait aussi se comporter comme Node.
 function nodeCommand() {
-  return process.versions.electron ? { file: process.execPath, env: { ELECTRON_RUN_AS_NODE: '1' } } : { file: process.execPath, env: {} };
+  return process.versions.electron
+    ? { file: process.execPath, env: { ELECTRON_RUN_AS_NODE: '1' } }
+    : { file: process.execPath, env: {} };
 }
 
 export async function buildClient(root = ROOT, log = () => {}) {
   log("Construction de l'interface…");
   const { file, env } = nodeCommand();
-  await run(file, [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--logLevel', 'error'], { cwd: root, env, timeout: 5 * MINUTE });
+  await run(file, [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--logLevel', 'error'], {
+    cwd: root,
+    env,
+    timeout: 5 * MINUTE,
+  });
 }
 
 export function installDependencies(root = ROOT, log = () => {}) {
@@ -70,8 +97,10 @@ export function installDependencies(root = ROOT, log = () => {}) {
   return new Promise((resolve, reject) => {
     // --ignore-scripts : aucun script d'installation des paquets ne s'exécute (Electron est installé à part, avec
     // vérification de son empreinte). « npm ci » n'est pas possible ici : il effacerait Electron pendant qu'il tourne.
-    exec('npm install --ignore-scripts --no-audit --no-fund', { cwd: root, timeout: 10 * MINUTE, windowsHide: true, maxBuffer: 20 * 1024 * 1024 }, (error, stdout, stderr) =>
-      error ? reject(Object.assign(error, { stdout, stderr })) : resolve(stdout),
+    exec(
+      'npm install --ignore-scripts --no-audit --no-fund',
+      { cwd: root, timeout: 10 * MINUTE, windowsHide: true, maxBuffer: 20 * 1024 * 1024 },
+      (error, stdout, stderr) => (error ? reject(Object.assign(error, { stdout, stderr })) : resolve(stdout)),
     );
   });
 }
@@ -93,10 +122,15 @@ export function electronOutdated(root = ROOT) {
 // Seul un tag posé sur la branche principale compte : un tag isolé (poussé sur un commit qui n'est pas dans main)
 // n'est jamais installé, même avec un numéro plus élevé.
 export async function latestRelease(root = ROOT, mainRef = null) {
-  const tags = lines(await gitIn(root, ['tag', '--list', 'v*', '--sort=-v:refname']).catch(() => '')).filter((t) => /^v\d+\.\d+\.\d+$/.test(t));
+  const tags = lines(await gitIn(root, ['tag', '--list', 'v*', '--sort=-v:refname']).catch(() => '')).filter((t) =>
+    /^v\d+\.\d+\.\d+$/.test(t),
+  );
   if (!mainRef) return tags[0] || null;
   for (const tag of tags) {
-    const onMain = await gitIn(root, ['merge-base', '--is-ancestor', `refs/tags/${tag}^{commit}`, mainRef]).then(() => true, () => false);
+    const onMain = await gitIn(root, ['merge-base', '--is-ancestor', `refs/tags/${tag}^{commit}`, mainRef]).then(
+      () => true,
+      () => false,
+    );
     if (onMain) return tag;
   }
   return null;
@@ -104,7 +138,9 @@ export async function latestRelease(root = ROOT, mainRef = null) {
 
 function inProgress(root) {
   const gitDir = path.join(root, '.git');
-  return ['rebase-merge', 'rebase-apply', 'MERGE_HEAD', 'CHERRY_PICK_HEAD'].some((f) => fs.existsSync(path.join(gitDir, f)));
+  return ['rebase-merge', 'rebase-apply', 'MERGE_HEAD', 'CHERRY_PICK_HEAD'].some((f) =>
+    fs.existsSync(path.join(gitDir, f)),
+  );
 }
 
 // Version installée : commit courant et sa date.
@@ -117,7 +153,8 @@ export async function currentVersion(root = ROOT) {
   try {
     [commit, date] = (await gitIn(root, ['log', '-1', '--format=%h%x09%cI'])).trim().split('\t');
     branch = (await gitIn(root, ['symbolic-ref', '--quiet', '--short', 'HEAD'])).trim() || null;
-    release = (await gitIn(root, ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*']).catch(() => '')).trim() || null;
+    release =
+      (await gitIn(root, ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*']).catch(() => '')).trim() || null;
   } catch {
     // Pas un dépôt Git (copie téléchargée en ZIP) : seule la version du paquet est connue.
   }
@@ -143,7 +180,11 @@ const writeStamp = (root, parts, commit) => {
   }
 };
 
-const head = (root) => gitIn(root, ['rev-parse', 'HEAD']).then((o) => o.trim(), () => null);
+const head = (root) =>
+  gitIn(root, ['rev-parse', 'HEAD']).then(
+    (o) => o.trim(),
+    () => null,
+  );
 
 // Le code a-t-il changé (selon `pattern`) depuis le commit marqué ? Sans marque : on suppose que non.
 async function changedSince(root, stamp, current, pattern) {
@@ -172,7 +213,8 @@ export function electronInstalled(root = ROOT) {
   }
 }
 
-const ELECTRON_EXE = { win32: 'electron.exe', darwin: 'Electron.app/Contents/MacOS/Electron' }[process.platform] || 'electron';
+const ELECTRON_EXE =
+  { win32: 'electron.exe', darwin: 'Electron.app/Contents/MacOS/Electron' }[process.platform] || 'electron';
 
 // Décompresse une archive zip avec les outils du système (tar.exe est fourni avec Windows 10 et 11).
 async function unzip(zip, dest) {
@@ -225,7 +267,12 @@ async function installElectron(root, log) {
 // Calculé après la mise à jour du code, puisque c'est le package-lock.json reçu qui donne la nouvelle version.
 const canInstallNow = (root) => !process.versions.electron || !electronOutdated(root);
 
-export async function prepare({ root = ROOT, log = () => {}, canInstallDeps = canInstallNow(root), changed = [] } = {}) {
+export async function prepare({
+  root = ROOT,
+  log = () => {},
+  canInstallDeps = canInstallNow(root),
+  changed = [],
+} = {}) {
   const current = await head(root);
   const deps =
     !fs.existsSync(path.join(root, 'node_modules', 'vite')) ||
@@ -243,7 +290,10 @@ export async function prepare({ root = ROOT, log = () => {}, canInstallDeps = ca
     try {
       await installDependencies(root, log);
     } catch (err) {
-      return { ...done, error: `Les composants de Lantern n'ont pas pu être installés : ${lines(err.stderr || err.message || '').pop() || 'erreur npm'}` };
+      return {
+        ...done,
+        error: `Les composants de Lantern n'ont pas pu être installés : ${lines(err.stderr || err.message || '').pop() || 'erreur npm'}`,
+      };
     }
     try {
       await installElectron(root, log);
@@ -260,7 +310,10 @@ export async function prepare({ root = ROOT, log = () => {}, canInstallDeps = ca
       await buildClient(root, log);
       writeStamp(root, BUILD_STAMP, current);
     } catch (err) {
-      return { ...done, error: `L'interface n'a pas pu être reconstruite : ${lines(err.stderr || err.message || '').pop() || 'erreur Vite'}` };
+      return {
+        ...done,
+        error: `L'interface n'a pas pu être reconstruite : ${lines(err.stderr || err.message || '').pop() || 'erreur Vite'}`,
+      };
     }
   }
   return done;
@@ -274,11 +327,26 @@ export async function prepare({ root = ROOT, log = () => {}, canInstallDeps = ca
  */
 export function updateLantern({ root = ROOT, log = () => {}, fetchTimeout = MINUTE, canInstallDeps } = {}) {
   return exclusive(async () => {
-    const result = { status: 'up-to-date', message: 'Lantern est à jour.', commits: [], files: [], needs: { server: false, desktop: false }, depsPending: false };
+    const result = {
+      status: 'up-to-date',
+      message: 'Lantern est à jour.',
+      commits: [],
+      files: [],
+      needs: { server: false, desktop: false },
+      depsPending: false,
+    };
     await fetchAndMerge(root, log, fetchTimeout, result);
-    result.needs = { server: result.files.some((f) => SERVER.test(f)), desktop: result.files.some((f) => DESKTOP.test(f)) };
+    result.needs = {
+      server: result.files.some((f) => SERVER.test(f)),
+      desktop: result.files.some((f) => DESKTOP.test(f)),
+    };
 
-    const prepared = await prepare({ root, log, canInstallDeps: canInstallDeps ?? canInstallNow(root), changed: result.files });
+    const prepared = await prepare({
+      root,
+      log,
+      canInstallDeps: canInstallDeps ?? canInstallNow(root),
+      changed: result.files,
+    });
     result.depsPending = prepared.depsPending;
     if (prepared.error) Object.assign(result, { status: 'error', message: prepared.error });
     return result;
@@ -297,17 +365,31 @@ export async function fetchAndMerge(root, log, fetchTimeout, result) {
     return skip('skipped', "Ce dossier n'est pas une installation Git de Lantern : mises à jour impossibles.");
   const branch = (await gitIn(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']).catch(() => '')).trim();
   if (!branch) return skip('skipped', "Le dépôt n'est sur aucune branche : mise à jour ignorée.");
-  if (!(await gitIn(root, ['remote', 'get-url', 'origin']).catch(() => '')).trim()) return skip('skipped', "Le dépôt n'a pas de dépôt distant « origin ».");
-  if (inProgress(root)) return skip('skipped', 'Une opération Git est en cours dans le dossier de Lantern : mise à jour ignorée.');
+  if (!(await gitIn(root, ['remote', 'get-url', 'origin']).catch(() => '')).trim())
+    return skip('skipped', "Le dépôt n'a pas de dépôt distant « origin ».");
+  if (inProgress(root))
+    return skip('skipped', 'Une opération Git est en cours dans le dossier de Lantern : mise à jour ignorée.');
 
   log('Recherche de mises à jour…');
   try {
     // Le code installé vient seulement des tags de version. La branche est aussi récupérée, mais seulement comme
     // référence (origin/main) : sans elle, les commits de la release paraîtraient « pas encore envoyés » et les
     // envois déjà faits depuis ce PC sembleraient à refaire. Le dossier de travail ne la suit jamais.
-    await gitIn(root, ['fetch', '--quiet', '--force', '--no-tags', 'origin', '+refs/tags/v*:refs/tags/v*', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], {
-      timeout: fetchTimeout,
-    });
+    await gitIn(
+      root,
+      [
+        'fetch',
+        '--quiet',
+        '--force',
+        '--no-tags',
+        'origin',
+        '+refs/tags/v*:refs/tags/v*',
+        `+refs/heads/${branch}:refs/remotes/origin/${branch}`,
+      ],
+      {
+        timeout: fetchTimeout,
+      },
+    );
   } catch (err) {
     const { reason, message } = explainNetworkError(err);
     return skip(reason, message);
@@ -349,7 +431,9 @@ export async function fetchAndMerge(root, log, fetchTimeout, result) {
     else await gitIn(root, ['merge', '--ff-only', '--quiet', remote]);
   } catch (err) {
     if (ahead) await gitIn(root, ['rebase', '--abort']).catch(() => {});
-    const last = lines(err.stderr || err.message || '').slice(-2).join(' ');
+    const last = lines(err.stderr || err.message || '')
+      .slice(-2)
+      .join(' ');
     return skip('error', `La mise à jour vers la version ${release.slice(1)} n'a pas pu être appliquée : ${last}`);
   }
   Object.assign(result, {

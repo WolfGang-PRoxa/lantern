@@ -3,7 +3,11 @@ import { api } from '../api';
 import type { GitFile, GitStatus } from '../types';
 
 // onPush : l'envoi part en arrière-plan (la fenêtre se ferme aussitôt, Lantern reste utilisable).
-type Props = { onClose: () => void; onStatus: (s: GitStatus) => void; onPush: (message: string, paths: string[]) => void };
+type Props = {
+  onClose: () => void;
+  onStatus: (s: GitStatus) => void;
+  onPush: (message: string, paths: string[]) => void;
+};
 
 // Nom lisible d'un fichier du dépôt, pour proposer un message de commit.
 function describe(path: string): string {
@@ -85,7 +89,11 @@ export default function GitDialog({ onClose, onStatus, onPush }: Props) {
       return next;
     });
 
-  const push = () => onPush(message.trim(), chosen.map((f) => f.path));
+  const push = () =>
+    onPush(
+      message.trim(),
+      chosen.map((f) => f.path),
+    );
 
   const saveIdentity = async () => {
     setBusy(true);
@@ -110,19 +118,25 @@ export default function GitDialog({ onClose, onStatus, onPush }: Props) {
     body =
       status.reason === 'no-git' ? (
         <p className="hint">
-          Git n'est pas installé sur ce PC. Installe <a href="https://git-scm.com/download/win" target="_blank" rel="noreferrer">Git pour Windows</a>, puis
-          relance Lantern.
+          Git n'est pas installé sur ce PC. Installe{' '}
+          <a href="https://git-scm.com/download/win" target="_blank" rel="noreferrer">
+            Git pour Windows
+          </a>
+          , puis relance Lantern.
         </p>
       ) : (
         <p className="hint">
-          Ce dossier Lantern n'est pas un dépôt Git (il a sans doute été téléchargé en ZIP). Pour pouvoir envoyer les modifications, il faut utiliser une
-          copie clonée du dépôt avec Git.
+          Ce dossier Lantern n'est pas un dépôt Git (il a sans doute été téléchargé en ZIP). Pour pouvoir envoyer les
+          modifications, il faut utiliser une copie clonée du dépôt avec Git.
         </p>
       );
   } else if (!status.identity) {
     body = (
       <>
-        <p className="hint">Git ne sait pas encore à quel nom signer les commits. Ces informations sont enregistrées dans le dépôt, sur ce PC.</p>
+        <p className="hint">
+          Git ne sait pas encore à quel nom signer les commits. Ces informations sont enregistrées dans le dépôt, sur ce
+          PC.
+        </p>
         <div className="field-row">
           <label className="field">
             Nom
@@ -143,14 +157,23 @@ export default function GitDialog({ onClose, onStatus, onPush }: Props) {
   } else {
     body = (
       <>
-        {status.blocked && <p className="warn">Le dépôt contient des conflits non résolus : il faut les régler avec Git avant d'envoyer.</p>}
+        {status.blocked && (
+          <p className="warn">
+            Le dépôt contient des conflits non résolus : il faut les régler avec Git avant d'envoyer.
+          </p>
+        )}
         {files.length ? (
           <>
             <ul className="git-files">
               {files.map((f) => (
                 <li key={f.path}>
                   <label>
-                    <input type="checkbox" checked={selected.has(f.path)} onChange={() => toggle(f.path)} disabled={busy} />
+                    <input
+                      type="checkbox"
+                      checked={selected.has(f.path)}
+                      onChange={() => toggle(f.path)}
+                      disabled={busy}
+                    />
                     <span className={`git-code c-${f.code === '?' ? 'new' : f.code}`}>{f.label}</span>
                     <span className="git-path">{f.path}</span>
                   </label>
@@ -178,12 +201,14 @@ export default function GitDialog({ onClose, onStatus, onPush }: Props) {
         )}
         {ahead > 0 && (
           <p className="hint">
-            {ahead} commit{ahead > 1 ? 's' : ''} déjà enregistré{ahead > 1 ? 's' : ''} sur ce PC attend{ahead > 1 ? 'ent' : ''} d'être envoyé{ahead > 1 ? 's' : ''}.
+            {ahead} commit{ahead > 1 ? 's' : ''} déjà enregistré{ahead > 1 ? 's' : ''} sur ce PC attend
+            {ahead > 1 ? 'ent' : ''} d'être envoyé{ahead > 1 ? 's' : ''}.
           </p>
         )}
         <p className="hint">
-          Seules les données des livres (texte, bible, storyboard, licence) sont envoyées, jamais le code de Lantern. Les images déposées restent sur ce
-          PC. Le texte modifié dans Édition est enregistré automatiquement et apparaît ici.
+          Seules les données des livres (texte, bible, storyboard, licence) sont envoyées, jamais le code de Lantern.
+          Les images déposées restent sur ce PC. Le texte modifié dans Édition est enregistré automatiquement et
+          apparaît ici.
           {status.ignored > 0 &&
             ` ${status.ignored} fichier${status.ignored > 1 ? 's' : ''} hors des livres modifié${status.ignored > 1 ? 's' : ''} sur ce PC ${status.ignored > 1 ? 'sont ignorés' : 'est ignoré'}.`}
         </p>
@@ -209,7 +234,11 @@ export default function GitDialog({ onClose, onStatus, onPush }: Props) {
             Fermer
           </button>
         </header>
-        {error && <p className="git-error" role="alert">{error}</p>}
+        {error && (
+          <p className="git-error" role="alert">
+            {error}
+          </p>
+        )}
         {body}
       </div>
     </div>

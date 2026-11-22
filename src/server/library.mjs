@@ -40,7 +40,12 @@ export async function listBooks() {
     if (!entry.isDirectory() || !SAFE_ID.test(entry.name)) continue;
     try {
       const meta = await readJson(path.join(booksDir(), entry.name, 'book.json'));
-      books.push({ slug: entry.name, ...titleOf(meta), author: meta.author || '', license: describeLicense(meta.license) });
+      books.push({
+        slug: entry.name,
+        ...titleOf(meta),
+        author: meta.author || '',
+        license: describeLicense(meta.license),
+      });
     } catch {
       // Dossier sans book.json : ignoré.
     }
@@ -60,7 +65,10 @@ export function splitChapters(lines) {
     if (HEADING.test(line)) chapters.push({ title: line.trim().replace(/\s*:\s*$/, ''), headingLine: i + 1 });
   });
   // Texte sans titre de chapitre (livre importé ou tout juste commencé) : tout le texte forme un seul bloc modifiable.
-  if (!chapters.length) return [{ index: 0, title: 'Texte', headingLine: 0, startLine: 1, endLine: Math.max(1, lines.length), implicit: true }];
+  if (!chapters.length)
+    return [
+      { index: 0, title: 'Texte', headingLine: 0, startLine: 1, endLine: Math.max(1, lines.length), implicit: true },
+    ];
   return chapters.map((c, i) => ({
     index: i,
     title: c.title,
@@ -91,7 +99,9 @@ export async function getBook(slug) {
   const { meta, lines } = await readText(slug);
   let licenseFileText = '';
   if (meta.license?.file) {
-    licenseFileText = await fs.readFile(path.join(bookDir(slug), path.basename(meta.license.file)), 'utf-8').catch(() => '');
+    licenseFileText = await fs
+      .readFile(path.join(bookDir(slug), path.basename(meta.license.file)), 'utf-8')
+      .catch(() => '');
   }
   return {
     slug,
@@ -116,7 +126,8 @@ export function cleanDetails(input) {
   const src = input && typeof input === 'object' ? input : {};
   const out = {};
   for (const key of DETAIL_KEYS) {
-    if (typeof src[key] === 'string' && src[key].trim()) out[key] = src[key].replace(/\r\n/g, '\n').replace(/\s+$/, '').slice(0, 20_000);
+    if (typeof src[key] === 'string' && src[key].trim())
+      out[key] = src[key].replace(/\r\n/g, '\n').replace(/\s+$/, '').slice(0, 20_000);
   }
   return out;
 }
@@ -319,7 +330,9 @@ export async function saveStoryboard(slug, data) {
   const valid =
     isObject(data) &&
     Array.isArray(data.scenes) &&
-    data.scenes.every((sc) => isObject(sc) && (sc.shots === undefined || (Array.isArray(sc.shots) && sc.shots.every(isObject)))) &&
+    data.scenes.every(
+      (sc) => isObject(sc) && (sc.shots === undefined || (Array.isArray(sc.shots) && sc.shots.every(isObject))),
+    ) &&
     (data.remarks === undefined || Array.isArray(data.remarks));
   if (!valid) {
     const err = new Error('Storyboard invalide');
@@ -412,7 +425,8 @@ const DECOR_FILE = /^decor\/[a-z0-9][a-z0-9_.-]*$/i;
 export function cleanStyle(input) {
   const src = input && typeof input === 'object' ? input : {};
   const out = {};
-  for (const key of COLOR_KEYS) if (typeof src[key] === 'string' && COLOR.test(src[key])) out[key] = src[key].toLowerCase();
+  for (const key of COLOR_KEYS)
+    if (typeof src[key] === 'string' && COLOR.test(src[key])) out[key] = src[key].toLowerCase();
   for (const [key, values] of Object.entries(STYLE_CHOICES)) if (values.includes(src[key])) out[key] = src[key];
   if (typeof src.image === 'string' && DECOR_FILE.test(src.image)) out.image = src.image;
   if (Number.isFinite(src.imageDim)) out.imageDim = Math.min(85, Math.max(0, Math.round(src.imageDim)));

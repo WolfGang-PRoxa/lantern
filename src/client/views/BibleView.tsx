@@ -51,7 +51,11 @@ export default function BibleView({ bible }: { bible: BibleEntry[] }) {
           <div key={type}>
             <h2>{TYPE_LABEL[type] ?? type}</h2>
             {list.map((e) => (
-              <button key={e.id} className={e.id === entry?.id ? 'chapter active' : 'chapter'} onClick={() => select(e.id)}>
+              <button
+                key={e.id}
+                className={e.id === entry?.id ? 'chapter active' : 'chapter'}
+                onClick={() => select(e.id)}
+              >
                 {e.name}
                 {e.token && <span className="count">[{e.token}]</span>}
               </button>
@@ -61,7 +65,10 @@ export default function BibleView({ bible }: { bible: BibleEntry[] }) {
       </aside>
       {!bible.length && (
         <main className="bible-entry">
-          <p className="hint">Pas encore de fiche pour ce livre : personnages, lieux, créatures et objets s'ajoutent dans le dossier bible/ du livre.</p>
+          <p className="hint">
+            Pas encore de fiche pour ce livre : personnages, lieux, créatures et objets s'ajoutent dans le dossier
+            bible/ du livre.
+          </p>
         </main>
       )}
       {entry && (

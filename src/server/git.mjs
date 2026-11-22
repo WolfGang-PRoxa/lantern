@@ -43,15 +43,26 @@ export function git(args, { timeout = MINUTE, env = {}, cwd = dataRoot() } = {})
   });
 }
 
-const tryGit = (args, opts) => git(args, opts).then((out) => out.trim(), () => '');
+const tryGit = (args, opts) =>
+  git(args, opts).then(
+    (out) => out.trim(),
+    () => '',
+  );
 export { tryGit };
 
 // En arrière-plan : jamais de fenêtre de connexion à GitHub (sans accès, la commande échoue simplement).
 export const QUIET = { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
 
 // Branche principale de GitHub : celle de l'installation (main).
-export const mainBranch = async () => (await tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd: ROOT })) || 'main';
-export const fetchArgs = (branch) => ['fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`];
+export const mainBranch = async () =>
+  (await tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd: ROOT })) || 'main';
+export const fetchArgs = (branch) => [
+  'fetch',
+  '--quiet',
+  '--no-tags',
+  'origin',
+  `+refs/heads/${branch}:refs/remotes/origin/${branch}`,
+];
 
 // Contenu brut (binaire) d'un fichier enregistré dans Git, ou null s'il n'y est pas.
 function gitBlob(spec) {
@@ -59,7 +70,14 @@ function gitBlob(spec) {
     const child = execFile(
       'git',
       ['cat-file', 'blob', spec],
-      { cwd: dataRoot(), encoding: 'buffer', timeout: MINUTE, windowsHide: true, maxBuffer: 200 * 1024 * 1024, env: { ...process.env, GIT_PAGER: 'cat', LC_ALL: 'C' } },
+      {
+        cwd: dataRoot(),
+        encoding: 'buffer',
+        timeout: MINUTE,
+        windowsHide: true,
+        maxBuffer: 200 * 1024 * 1024,
+        env: { ...process.env, GIT_PAGER: 'cat', LC_ALL: 'C' },
+      },
       (error, stdout) => resolve(error ? null : stdout),
     );
     child.stdin?.end();
@@ -74,9 +92,7 @@ function refreshRemote(branch) {
   if (fetching) return fetching;
   if (Date.now() - lastFetch < 2 * MINUTE) return Promise.resolve();
   lastFetch = Date.now();
-  fetching = exclusive(() =>
-    git(fetchArgs(branch), { timeout: MINUTE, env: QUIET }).catch(() => {}),
-  ).finally(() => {
+  fetching = exclusive(() => git(fetchArgs(branch), { timeout: MINUTE, env: QUIET }).catch(() => {})).finally(() => {
     fetching = null;
   });
   return fetching;
@@ -105,7 +121,16 @@ export function exclusive(fn) {
   return run;
 }
 
-const STATUS_LABELS = { M: 'modifié', A: 'ajouté', D: 'supprimé', R: 'renommé', C: 'copié', T: 'modifié', U: 'en conflit', '?': 'nouveau' };
+const STATUS_LABELS = {
+  M: 'modifié',
+  A: 'ajouté',
+  D: 'supprimé',
+  R: 'renommé',
+  C: 'copié',
+  T: 'modifié',
+  U: 'en conflit',
+  '?': 'nouveau',
+};
 
 // Données d'un livre : texte, bible, storyboard, licence…
 export const isData = (file) => /^books\/[^/]+\/./.test(file);
@@ -116,7 +141,7 @@ export function parseStatus(raw) {
     if (!entry) continue;
     const xy = entry.slice(0, 2);
     const file = entry.slice(3);
-    const code = xy === '??' ? '?' : xy.includes('U') ? 'U' : (xy[1] !== ' ' ? xy[1] : xy[0]);
+    const code = xy === '??' ? '?' : xy.includes('U') ? 'U' : xy[1] !== ' ' ? xy[1] : xy[0];
     files.push({ path: file, code, label: STATUS_LABELS[code] || 'modifié' });
   }
   return files.sort((a, b) => a.path.localeCompare(b.path));
@@ -139,7 +164,13 @@ async function repoState() {
 // Commits de ce PC absents de GitHub. Ne comptent pas : ceux d'une release (tag vX.Y.Z, déjà publiés même si
 // la référence origin/main est ancienne) ni ceux dont le même changement est déjà sur GitHub (rejoués par une mise à jour).
 async function unpushed(ref) {
-  const sha = (out) => new Set(out.split('\n').map((l) => l.trim()).filter(Boolean));
+  const sha = (out) =>
+    new Set(
+      out
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean),
+    );
   const [mine, unreleased] = await Promise.all([
     tryGit(['rev-list', '--no-merges', '--right-only', '--cherry-pick', `${ref}...HEAD`]),
     tryGit(['rev-list', 'HEAD', '--not', ref, '--tags=v*']),
@@ -199,10 +230,16 @@ export function setIdentity({ name, email } = {}) {
 function explainPushError(err) {
   const text = `${err.stderr || ''}\n${err.message || ''}`;
   if (err.killed || err.signal === 'SIGTERM') return "L'envoi a pris trop de temps (connexion à GitHub ?).";
-  if (/Could not resolve host|CONNECT tunnel failed|Failed to connect|Connection timed out|Connection refused/i.test(text))
+  if (
+    /Could not resolve host|CONNECT tunnel failed|Failed to connect|Connection timed out|Connection refused/i.test(text)
+  )
     return 'Impossible de joindre GitHub. Vérifie la connexion Internet, puis réessaie.';
-  if (/could not read Username|Authentication failed|terminal prompts disabled|returned error: 40[13]|Permission denied|denied to/i.test(text))
-    return "GitHub a refusé la connexion. Connecte-toi à GitHub dans Paramètres (bouton ⚙ en haut à droite), puis réessaie.";
+  if (
+    /could not read Username|Authentication failed|terminal prompts disabled|returned error: 40[13]|Permission denied|denied to/i.test(
+      text,
+    )
+  )
+    return 'GitHub a refusé la connexion. Connecte-toi à GitHub dans Paramètres (bouton ⚙ en haut à droite), puis réessaie.';
   if (/rejected|non-fast-forward|fetch first/i.test(text))
     return "GitHub contient des changements plus récents qui n'ont pas pu être récupérés automatiquement.";
   const line = (err.stderr || err.message || '').trim().split('\n').filter(Boolean).pop();
@@ -239,11 +276,14 @@ export function commitAndPush({ message, paths, resolve } = {}) {
     if (!(await tryGit(['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd: ROOT })))
       throw httpError(409, "Le dépôt n'est sur aucune branche : impossible d'envoyer.");
     const branch = await mainBranch();
-    if (!(await tryGit(['remote', 'get-url', 'origin']))) throw httpError(409, "Le dépôt n'a pas de dépôt distant « origin ».");
+    if (!(await tryGit(['remote', 'get-url', 'origin'])))
+      throw httpError(409, "Le dépôt n'a pas de dépôt distant « origin ».");
     if (!(await tryGit(['config', 'user.name'])) || !(await tryGit(['config', 'user.email'])))
       throw httpError(409, 'Indique d’abord ton nom et ton e-mail Git.', { code: 'NO_IDENTITY' });
 
-    const files = parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'])).filter((f) => isData(f.path));
+    const files = parseStatus(
+      await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames']),
+    ).filter((f) => isData(f.path));
     let committed = null;
     if (paths && paths.length) {
       if (!message) throw httpError(400, 'Écris un message de commit.');
@@ -256,12 +296,15 @@ export function commitAndPush({ message, paths, resolve } = {}) {
   });
 }
 
-const later = (committed) => (msg) => `${msg}${committed ? ' Le commit est enregistré sur ce PC, il partira au prochain envoi.' : ''}`;
+const later = (committed) => (msg) =>
+  `${msg}${committed ? ' Le commit est enregistré sur ce PC, il partira au prochain envoi.' : ''}`;
 
 // Garde-fou : des commits locaux faits à la main peuvent contenir du code ; ceux-là ne partent pas par le bouton.
 // --no-renames : un fichier de code déplacé vers books/ compte aussi par son ancien chemin.
 async function assertDataOnly(remote, committed) {
-  const outgoing = (await tryGit(['diff', '--name-only', '--no-renames', `${remote}...HEAD`])).split('\n').filter(Boolean);
+  const outgoing = (await tryGit(['diff', '--name-only', '--no-renames', `${remote}...HEAD`]))
+    .split('\n')
+    .filter(Boolean);
   const code = outgoing.filter((f) => !isData(f));
   if (code.length)
     throw httpError(
@@ -280,8 +323,12 @@ async function assertDataOnly(remote, committed) {
 export async function integrateRemote(remote, { resolve = null } = {}) {
   const behind = Number(await tryGit(['rev-list', '--count', `HEAD..${remote}`])) || 0;
   if (!behind) return { status: 'ok', received: [] };
-  const incoming = (await tryGit(['diff', '--name-only', '--no-renames', `HEAD...${remote}`])).split('\n').filter(Boolean);
-  const dirty = parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'])).map((f) => f.path);
+  const incoming = (await tryGit(['diff', '--name-only', '--no-renames', `HEAD...${remote}`]))
+    .split('\n')
+    .filter(Boolean);
+  const dirty = parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'])).map(
+    (f) => f.path,
+  );
   const overlap = incoming.filter((f) => dirty.includes(f));
   if (overlap.length) return { status: 'blocked', received: [], files: overlap };
   const ahead = Number(await tryGit(['rev-list', '--count', `${remote}..HEAD`])) || 0;
@@ -304,7 +351,11 @@ export async function integrateRemote(remote, { resolve = null } = {}) {
 }
 
 export function describeBlocked(files) {
-  const list = files.slice(0, 3).map((f) => f.replace(/^books\/[^/]+\//, '')).join(', ') + (files.length > 3 ? '…' : '');
+  const list =
+    files
+      .slice(0, 3)
+      .map((f) => f.replace(/^books\/[^/]+\//, ''))
+      .join(', ') + (files.length > 3 ? '…' : '');
   return `Des fichiers modifiés sur ce PC (${list}) ont aussi changé sur un autre PC : enregistre-les d'abord avec « Commit et push ».`;
 }
 
@@ -341,15 +392,24 @@ async function pushSynced(branch, committed, resolve = null) {
     received = [...new Set([...received, ...merged.received])];
 
     const pending = Number(await tryGit(['rev-list', '--count', `${remote}..HEAD`])) || 0;
-    if (!pending) return { committed, pushed: 0, received: received.length, restartNeeded: false, reloadNeeded: false, branch };
+    if (!pending)
+      return { committed, pushed: 0, received: received.length, restartNeeded: false, reloadNeeded: false, branch };
     await assertDataOnly(remote, committed);
     try {
       await git(['push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`], { timeout: 3 * MINUTE });
       await tryGit(['update-ref', remote, 'HEAD']);
-      return { committed, pushed: pending, received: received.length, restartNeeded: false, reloadNeeded: false, branch };
+      return {
+        committed,
+        pushed: pending,
+        received: received.length,
+        restartNeeded: false,
+        reloadNeeded: false,
+        branch,
+      };
     } catch (err) {
       // Un autre PC vient d'envoyer : on récupère et on recommence une fois.
-      if (attempt === 0 && /rejected|non-fast-forward|fetch first/i.test(`${err.stderr || ''}${err.message || ''}`)) continue;
+      if (attempt === 0 && /rejected|non-fast-forward|fetch first/i.test(`${err.stderr || ''}${err.message || ''}`))
+        continue;
       throw httpError(502, msg(explainPushError(err)), { committed });
     }
   }
@@ -380,11 +440,32 @@ export async function pushLegacy(branch, committed = null) {
       } catch (err) {
         const text = `${err.stderr || ''}${err.message || ''}`;
         if (/unknown option|usage: git merge-tree/i.test(text))
-          throw httpError(409, msg('Git est trop ancien pour cet envoi : installer la dernière version de Git pour Windows, puis réessayer.'), { committed });
-        throw httpError(409, msg("Les mêmes lignes ont aussi changé sur GitHub : l'envoi est annulé. Il faut fusionner à la main (git pull)."), { committed });
+          throw httpError(
+            409,
+            msg(
+              'Git est trop ancien pour cet envoi : installer la dernière version de Git pour Windows, puis réessayer.',
+            ),
+            { committed },
+          );
+        throw httpError(
+          409,
+          msg(
+            "Les mêmes lignes ont aussi changé sur GitHub : l'envoi est annulé. Il faut fusionner à la main (git pull).",
+          ),
+          { committed },
+        );
       }
       const subject = (await tryGit(['log', '-1', '--format=%s', 'HEAD'])) || 'données des livres';
-      target = await tryGit(['commit-tree', tree, '-p', remote, '-p', 'HEAD', '-m', `Fusionne « ${subject} » avec ${branch}`]);
+      target = await tryGit([
+        'commit-tree',
+        tree,
+        '-p',
+        remote,
+        '-p',
+        'HEAD',
+        '-m',
+        `Fusionne « ${subject} » avec ${branch}`,
+      ]);
       if (!target) throw httpError(500, msg("La fusion avec GitHub n'a pas pu être enregistrée."), { committed });
     }
     try {

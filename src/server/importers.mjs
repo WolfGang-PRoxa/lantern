@@ -59,7 +59,8 @@ function readZip(buffer) {
       try {
         return zlib.inflateRawSync(data, { maxOutputLength: MAX_ENTRY }).toString('utf-8');
       } catch (err) {
-        if (err.code === 'ERR_BUFFER_TOO_LARGE' || err.code === 'ERR_OUT_OF_RANGE') throw fail('Document trop volumineux une fois décompressé.', 413);
+        if (err.code === 'ERR_BUFFER_TOO_LARGE' || err.code === 'ERR_OUT_OF_RANGE')
+          throw fail('Document trop volumineux une fois décompressé.', 413);
         throw fail('Document illisible : contenu compressé invalide.');
       }
     }
@@ -70,7 +71,9 @@ function readZip(buffer) {
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const unescapeXml = (s) =>
   s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) =>
-    e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENTITIES[e] ?? m,
+    e[0] === '#'
+      ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)))
+      : (ENTITIES[e] ?? m),
   );
 
 // Assemble des morceaux { text, italic } en une ligne, l'italique entre astérisques (espaces laissés à l'extérieur).
@@ -109,7 +112,9 @@ function readDocx(buffer) {
       const flag = props.match(/<w:i(?:\s+w:val="([^"]*)")?\s*\/>/);
       const italic = !!flag && !['0', 'false', 'off'].includes(flag[1] ?? '');
       let text = '';
-      for (const piece of run.match(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>|<w:t\/>|<w:tab\/>|<w:br(?:\s[^>]*)?\/>|<w:cr\/>|<w:noBreakHyphen\/>/g) ?? []) {
+      for (const piece of run.match(
+        /<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>|<w:t\/>|<w:tab\/>|<w:br(?:\s[^>]*)?\/>|<w:cr\/>|<w:noBreakHyphen\/>/g,
+      ) ?? []) {
         if (piece.startsWith('<w:tab')) text += '\t';
         else if (piece.startsWith('<w:br') || piece.startsWith('<w:cr')) text += '\n';
         else if (piece.startsWith('<w:noBreakHyphen')) text += '‑';
@@ -147,14 +152,19 @@ function readOdt(buffer) {
         const style = tok.match(/text:style-name="([^"]+)"/)?.[1];
         if (!tok.endsWith('/>')) stack.push(style && italicStyles.has(style) ? true : italic);
       } else if (tok === '</text:span>') stack.length > 1 && stack.pop();
-      else if (tok.startsWith('<text:s')) runs.push({ text: ' '.repeat(Number(tok.match(/text:c="(\d+)"/)?.[1] || 1)), italic });
+      else if (tok.startsWith('<text:s'))
+        runs.push({ text: ' '.repeat(Number(tok.match(/text:c="(\d+)"/)?.[1] || 1)), italic });
       else if (tok.startsWith('<text:tab')) runs.push({ text: '\t', italic });
       else if (tok.startsWith('<text:line-break')) runs.push({ text: '\n', italic });
     }
     lines.push(...joinRuns(runs).split('\n'));
   }
   const meta = zip('meta.xml');
-  return { lines, title: tagValue(meta, 'dc:title'), author: tagValue(meta, 'meta:initial-creator') || tagValue(meta, 'dc:creator') };
+  return {
+    lines,
+    title: tagValue(meta, 'dc:title'),
+    author: tagValue(meta, 'meta:initial-creator') || tagValue(meta, 'dc:creator'),
+  };
 }
 
 /** Lit un fichier importé : { text, title, author } (titre et auteur seulement s'ils figurent dans le document). */

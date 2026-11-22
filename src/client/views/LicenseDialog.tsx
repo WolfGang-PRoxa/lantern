@@ -42,7 +42,9 @@ export default function LicenseDialog({ book, onClose, onSaved, onError }: Props
       <div className="dialog" role="dialog" aria-label="Licence du livre" onClick={(e) => e.stopPropagation()}>
         <header>
           <h2>Licence : {book.title}</h2>
-          <button className="ghost small" onClick={onClose}>Fermer</button>
+          <button className="ghost small" onClick={onClose}>
+            Fermer
+          </button>
         </header>
 
         {!editing && book.license ? (
@@ -50,8 +52,12 @@ export default function LicenseDialog({ book, onClose, onSaved, onError }: Props
             <p className="license-badge big">{book.license.short}</p>
             <article className="markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(book.licenseText) }} />
             <div className="dialog-actions">
-              <span className="meta">Fichier : books/{book.slug}/{book.license.file}</span>
-              <button className="ghost" onClick={() => setEditing(true)}>Changer la licence</button>
+              <span className="meta">
+                Fichier : books/{book.slug}/{book.license.file}
+              </span>
+              <button className="ghost" onClick={() => setEditing(true)}>
+                Changer la licence
+              </button>
             </div>
           </>
         ) : (
@@ -79,12 +85,15 @@ export default function LicenseDialog({ book, onClose, onSaved, onError }: Props
               </label>
             </div>
             <p className="hint">
-              La licence couvre le texte et tout ce qui en est dérivé dans le dossier du livre (bible, storyboard, prompts, images). Elle est
-              enregistrée dans <code>book.json</code> et rédigée dans <code>LICENSE.md</code>.
+              La licence couvre le texte et tout ce qui en est dérivé dans le dossier du livre (bible, storyboard,
+              prompts, images). Elle est enregistrée dans <code>book.json</code> et rédigée dans <code>LICENSE.md</code>
+              .
             </p>
             <div className="dialog-actions">
               {book.license && (
-                <button className="ghost" onClick={() => setEditing(false)} disabled={saving}>Annuler</button>
+                <button className="ghost" onClick={() => setEditing(false)} disabled={saving}>
+                  Annuler
+                </button>
               )}
               <button className="primary" onClick={save} disabled={saving || !holder.trim()}>
                 {saving ? 'Enregistrement…' : 'Enregistrer la licence'}

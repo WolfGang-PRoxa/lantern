@@ -19,7 +19,17 @@ import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
-import { ROOT, LEGACY_DATA_DIR, LEGACY_CONFLICTS_DIR, DATA_BRANCH, dataDir, setGitCopy, setDataRoot, inDrive, bumpGeneration } from './paths.mjs';
+import {
+  ROOT,
+  LEGACY_DATA_DIR,
+  LEGACY_CONFLICTS_DIR,
+  DATA_BRANCH,
+  dataDir,
+  setGitCopy,
+  setDataRoot,
+  inDrive,
+  bumpGeneration,
+} from './paths.mjs';
 import { git, tryGit, exclusive, mainBranch, parseStatus, isData } from './git.mjs';
 import { readSettings, writeSettingsPatch } from './settings.mjs';
 
@@ -56,7 +66,9 @@ export const defaultDataFolder = async () => path.join(await documentsDir(), 'La
 export async function configuredDataFolder() {
   if (process.env.LANTERN_DATA_DIR) return path.resolve(process.env.LANTERN_DATA_DIR);
   const settings = await readSettings().catch(() => ({}));
-  return typeof settings.dataFolder === 'string' && path.isAbsolute(settings.dataFolder) ? path.resolve(settings.dataFolder) : defaultDataFolder();
+  return typeof settings.dataFolder === 'string' && path.isAbsolute(settings.dataFolder)
+    ? path.resolve(settings.dataFolder)
+    : defaultDataFolder();
 }
 
 const samePath = (a, b) => {
@@ -79,7 +91,11 @@ async function inspect(dir) {
     throw err;
   }
   if (!entries.length) return 'empty';
-  if (entries.includes('.git') && (await tryGit(['config', '--local', '--get', 'lantern.donnees'], { cwd: dir })) === 'true') return 'ours';
+  if (
+    entries.includes('.git') &&
+    (await tryGit(['config', '--local', '--get', 'lantern.donnees'], { cwd: dir })) === 'true'
+  )
+    return 'ours';
   return 'other';
 }
 
@@ -182,11 +198,20 @@ async function moveDir(from, to) {
 // ----- Création de la copie Git -----
 
 // Réglages Git propres à l'installation à reprendre dans la copie : identité, connexion à GitHub, fins de ligne.
-const CONFIG_KEYS = ['user.name', 'user.email', 'credential.helper', 'credential.https://github.com.username', 'core.autocrlf'];
+const CONFIG_KEYS = [
+  'user.name',
+  'user.email',
+  'credential.helper',
+  'credential.https://github.com.username',
+  'core.autocrlf',
+];
 
 async function copyConfig(from, to) {
   for (const key of CONFIG_KEYS) {
-    const values = (await tryGit(['config', '--local', '--get-all', key], { cwd: from })).split('\n').map((v) => v.trim()).filter(Boolean);
+    const values = (await tryGit(['config', '--local', '--get-all', key], { cwd: from }))
+      .split('\n')
+      .map((v) => v.trim())
+      .filter(Boolean);
     for (const value of values) await git(['config', '--add', key, value], { cwd: to });
   }
 }
@@ -197,7 +222,19 @@ async function initCopy(staging, refspecs) {
   await fs.mkdir(staging, { recursive: true });
   await git(['init', '--quiet'], { cwd: staging });
   await git(['symbolic-ref', 'HEAD', `refs/heads/${DATA_BRANCH}`], { cwd: staging });
-  await git(['fetch', '--quiet', '--no-tags', '--update-head-ok', '--update-shallow', ROOT, ...refspecs, '+refs/tags/v*:refs/tags/v*'], { cwd: staging, timeout: 15 * MINUTE });
+  await git(
+    [
+      'fetch',
+      '--quiet',
+      '--no-tags',
+      '--update-head-ok',
+      '--update-shallow',
+      ROOT,
+      ...refspecs,
+      '+refs/tags/v*:refs/tags/v*',
+    ],
+    { cwd: staging, timeout: 15 * MINUTE },
+  );
   const url = await tryGit(['remote', 'get-url', 'origin'], { cwd: ROOT });
   if (url) await git(['remote', 'add', 'origin', url], { cwd: staging });
   await copyConfig(ROOT, staging);
@@ -213,8 +250,11 @@ async function initCopy(staging, refspecs) {
 // Contenu brut d'un fichier dans Git (« <commit>:<chemin> »), ou null.
 function blob(spec, cwd = ROOT) {
   return new Promise((resolve) => {
-    execFile('git', ['cat-file', 'blob', spec], { cwd, encoding: 'buffer', windowsHide: true, maxBuffer: 200 * 1024 * 1024, timeout: MINUTE }, (err, out) =>
-      resolve(err ? null : out),
+    execFile(
+      'git',
+      ['cat-file', 'blob', spec],
+      { cwd, encoding: 'buffer', windowsHide: true, maxBuffer: 200 * 1024 * 1024, timeout: MINUTE },
+      (err, out) => resolve(err ? null : out),
     ).stdin?.end();
   });
 }
@@ -222,7 +262,8 @@ function blob(spec, cwd = ROOT) {
 const readOrNull = (file) => fs.readFile(file).catch(() => null);
 const same = (a, b) => (a == null && b == null) || (a != null && b != null && Buffer.compare(a, b) === 0);
 const isText = (buf) => buf != null && !buf.subarray(0, 8000).includes(0);
-const toLF = (buf) => (isText(buf) && buf.includes(13) ? Buffer.from(buf.toString('latin1').replace(/\r\n/g, '\n'), 'latin1') : buf);
+const toLF = (buf) =>
+  isText(buf) && buf.includes(13) ? Buffer.from(buf.toString('latin1').replace(/\r\n/g, '\n'), 'latin1') : buf;
 
 // Fusion à trois versions d'un fichier texte (git merge-file) : le résultat, ou null en cas de désaccord.
 async function mergeText(base, ours, theirs) {
@@ -232,8 +273,11 @@ async function mergeText(base, ours, theirs) {
     const [o, b, t] = ['ici', 'base', 'github'].map((n) => path.join(dir, n));
     await Promise.all([fs.writeFile(o, ours), fs.writeFile(b, base), fs.writeFile(t, theirs)]);
     return await new Promise((resolve) => {
-      execFile('git', ['merge-file', '-p', o, b, t], { encoding: 'buffer', windowsHide: true, maxBuffer: 200 * 1024 * 1024 }, (err, out) =>
-        resolve(err ? null : out),
+      execFile(
+        'git',
+        ['merge-file', '-p', o, b, t],
+        { encoding: 'buffer', windowsHide: true, maxBuffer: 200 * 1024 * 1024 },
+        (err, out) => resolve(err ? null : out),
       ).stdin?.end();
     });
   } finally {
@@ -259,9 +303,15 @@ async function writeOrRemove(file, content) {
 async function carryOver(remote, target) {
   const base = (await tryGit(['merge-base', 'HEAD', remote], { cwd: ROOT })) || remote;
   const changed = new Set(
-    (await tryGit(['diff', '--name-only', '--no-renames', base, '--', 'books/'], { cwd: ROOT })).split('\n').filter(Boolean),
+    (await tryGit(['diff', '--name-only', '--no-renames', base, '--', 'books/'], { cwd: ROOT }))
+      .split('\n')
+      .filter(Boolean),
   );
-  for (const f of parseStatus(await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames', '--', 'books/'], { cwd: ROOT })))
+  for (const f of parseStatus(
+    await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames', '--', 'books/'], {
+      cwd: ROOT,
+    }),
+  ))
     changed.add(f.path);
   const conflicts = [];
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -269,7 +319,11 @@ async function carryOver(remote, target) {
     const parts = rel.split('/');
     // Fins de ligne ramenées à LF : sous Windows, Git peut écrire les fichiers en CRLF alors qu'il les garde en LF.
     const [ours, theirs, before] = (
-      await Promise.all([readOrNull(path.join(ROOT, ...parts)), readOrNull(path.join(target, ...parts)), blob(`${base}:${rel}`)])
+      await Promise.all([
+        readOrNull(path.join(ROOT, ...parts)),
+        readOrNull(path.join(target, ...parts)),
+        blob(`${base}:${rel}`),
+      ])
     ).map(toLF);
     const file = path.join(target, ...parts);
     if (same(ours, theirs)) continue;
@@ -298,9 +352,24 @@ async function carryOver(remote, target) {
 async function resetInstallBooks(base) {
   await git(['update-ref', 'refs/lantern/avant-synchro', 'HEAD'], { cwd: ROOT });
   const dirty = await tryGit(['status', '--porcelain', '--untracked-files=all', '--', 'books/'], { cwd: ROOT });
-  if (dirty) await git(['stash', 'push', '--include-untracked', '--quiet', '-m', 'Lantern : livres reportés dans le dossier des données', '--', 'books/'], { cwd: ROOT });
+  if (dirty)
+    await git(
+      [
+        'stash',
+        'push',
+        '--include-untracked',
+        '--quiet',
+        '-m',
+        'Lantern : livres reportés dans le dossier des données',
+        '--',
+        'books/',
+      ],
+      { cwd: ROOT },
+    );
   // Commits de livres pas encore envoyés : leur contenu est maintenant dans la copie des livres.
-  const local = (await tryGit(['diff', '--name-only', '--no-renames', base, 'HEAD'], { cwd: ROOT })).split('\n').filter(Boolean);
+  const local = (await tryGit(['diff', '--name-only', '--no-renames', base, 'HEAD'], { cwd: ROOT }))
+    .split('\n')
+    .filter(Boolean);
   const clean = !(await tryGit(['status', '--porcelain', '--untracked-files=no'], { cwd: ROOT }));
   if (local.length && local.every(isData) && clean) await git(['reset', '--quiet', '--hard', base], { cwd: ROOT });
 }
@@ -314,7 +383,12 @@ async function createFresh(target) {
   const staging = stagingFor(target);
   let result;
   try {
-    await initCopy(staging, hasRemote ? [`+${remote}:refs/heads/${DATA_BRANCH}`, `+${remote}:${remote}`] : [`+HEAD:refs/heads/${DATA_BRANCH}`]);
+    await initCopy(
+      staging,
+      hasRemote
+        ? [`+${remote}:refs/heads/${DATA_BRANCH}`, `+${remote}:${remote}`]
+        : [`+HEAD:refs/heads/${DATA_BRANCH}`],
+    );
     result = await carryOver(hasRemote ? remote : 'HEAD', staging);
     await placeStaging(staging, target);
   } catch (err) {
@@ -328,13 +402,16 @@ async function createFresh(target) {
 // Les anciennes copies laissées par une mise en place interrompue (.lantern-livres-<date>) et l'ancien dossier des
 // conflits sont rangés dans conflits/ de la nouvelle copie.
 const leftoverDirs = async () =>
-  (await fs.readdir(ROOT).catch(() => [])).filter((n) => /^\.lantern-livres-\d+$/.test(n)).map((n) => path.join(ROOT, n));
+  (await fs.readdir(ROOT).catch(() => []))
+    .filter((n) => /^\.lantern-livres-\d+$/.test(n))
+    .map((n) => path.join(ROOT, n));
 
 // Déplace l'ancienne copie synchronisée (.lantern-livres, dans le dossier de l'installation) vers `target`.
 async function migrateLegacy(target) {
   const old = LEGACY_DATA_DIR;
   const sha = await git(['rev-parse', 'HEAD'], { cwd: old }).then((o) => o.trim());
-  if (await tryGit(['ls-files', '--unmerged'], { cwd: old })) throw new Error('une fusion est en cours dans l\'ancienne copie des livres');
+  if (await tryGit(['ls-files', '--unmerged'], { cwd: old }))
+    throw new Error("une fusion est en cours dans l'ancienne copie des livres");
   const branch = await mainBranch();
   const remote = `refs/remotes/origin/${branch}`;
   const hasRemote = !!(await tryGit(['rev-parse', '--verify', '--quiet', remote], { cwd: ROOT }));
@@ -342,7 +419,11 @@ async function migrateLegacy(target) {
   const staging = stagingFor(target);
   const leftovers = await leftoverDirs();
   try {
-    await initCopy(staging, [`+refs/lantern/a-deplacer:refs/heads/${DATA_BRANCH}`, ...(hasRemote ? [`+${remote}:${remote}`] : []), '+refs/lantern/*:refs/lantern/*']);
+    await initCopy(staging, [
+      `+refs/lantern/a-deplacer:refs/heads/${DATA_BRANCH}`,
+      ...(hasRemote ? [`+${remote}:${remote}`] : []),
+      '+refs/lantern/*:refs/lantern/*',
+    ]);
     // Fichiers des livres tels qu'ils sont sur le disque (modifications pas encore enregistrées comprises).
     await removeDir(path.join(staging, 'books'));
     if (existsSync(path.join(old, 'books'))) await copyVerified(path.join(old, 'books'), path.join(staging, 'books'));
@@ -350,7 +431,12 @@ async function migrateLegacy(target) {
     const head = await tryGit(['rev-parse', 'HEAD'], { cwd: staging });
     if (head !== sha) throw new Error('le dernier commit de la copie ne correspond pas');
     if (existsSync(LEGACY_CONFLICTS_DIR)) await copyVerified(LEGACY_CONFLICTS_DIR, path.join(staging, CONFLICTS));
-    for (const dir of leftovers) await copyVerified(dir, path.join(staging, CONFLICTS, `ancienne-copie-${path.basename(dir).slice(1)}`), (rel) => rel === '.git');
+    for (const dir of leftovers)
+      await copyVerified(
+        dir,
+        path.join(staging, CONFLICTS, `ancienne-copie-${path.basename(dir).slice(1)}`),
+        (rel) => rel === '.git',
+      );
     await git(['config', 'lantern.migre-depuis', sha], { cwd: staging });
     await placeStaging(staging, target);
   } catch (err) {
@@ -386,9 +472,12 @@ async function removeLegacy(leftovers = []) {
 async function dropStaleLegacy(target) {
   const moved = await tryGit(['config', '--get', 'lantern.migre-depuis'], { cwd: target });
   const head = await tryGit(['rev-parse', 'HEAD'], { cwd: LEGACY_DATA_DIR });
-  if (!moved || moved !== head) return `L'ancien dossier des livres ${LEGACY_DATA_DIR} est toujours là : il n'est plus utilisé, mais il n'a pas été supprimé car il a changé après le déplacement.`;
+  if (!moved || moved !== head)
+    return `L'ancien dossier des livres ${LEGACY_DATA_DIR} est toujours là : il n'est plus utilisé, mais il n'a pas été supprimé car il a changé après le déplacement.`;
   const leftover = await removeLegacy(await leftoverDirs());
-  return leftover ? `L'ancien dossier des livres ${leftover} n'a pas pu être supprimé (fichier ouvert ?). Il n'est plus utilisé.` : null;
+  return leftover
+    ? `L'ancien dossier des livres ${leftover} n'a pas pu être supprimé (fichier ouvert ?). Il n'est plus utilisé.`
+    : null;
 }
 
 // ----- État, mise en place au lancement, changement de dossier -----
@@ -415,7 +504,9 @@ export function prepareDataLocation() {
         setGitCopy(target);
         if (legacy) location.notice = await dropStaleLegacy(target).catch(() => null);
       } else if (state === 'other') {
-        throw new Error(`le dossier ${target} existe déjà et contient d'autres fichiers. Choisir un autre dossier pour les livres dans Paramètres`);
+        throw new Error(
+          `le dossier ${target} existe déjà et contient d'autres fichiers. Choisir un autre dossier pour les livres dans Paramètres`,
+        );
       } else if (legacy) {
         const leftover = await migrateLegacy(target);
         setGitCopy(target);
@@ -441,22 +532,36 @@ export function prepareDataLocation() {
 // Vérifie le dossier choisi dans Paramètres pour les données.
 async function checkNewFolder(folder) {
   if (typeof folder !== 'string' || !folder.trim()) throw httpError(400, 'Choisis un dossier.');
-  if (!path.isAbsolute(folder.trim())) throw httpError(400, 'Indique le chemin complet du dossier (par exemple D:\\Lantern).');
+  if (!path.isAbsolute(folder.trim()))
+    throw httpError(400, 'Indique le chemin complet du dossier (par exemple D:\\Lantern).');
   const dir = path.resolve(folder.trim());
-  if (within(dir, ROOT)) throw httpError(400, "Ce dossier est dans celui de l'installation de Lantern, que la désinstallation efface : choisis-en un autre.");
+  if (within(dir, ROOT))
+    throw httpError(
+      400,
+      "Ce dossier est dans celui de l'installation de Lantern, que la désinstallation efface : choisis-en un autre.",
+    );
   const settings = await readSettings().catch(() => ({}));
   if (settings.driveFolder && (within(dir, settings.driveFolder) || within(settings.driveFolder, dir)))
     throw httpError(400, 'Ce dossier est mêlé au dossier Google Drive des livres : choisis-en un autre.');
   const current = dataDir();
   if (current && current !== LEGACY_DATA_DIR) {
     if (samePath(dir, current)) throw httpError(400, 'Les livres sont déjà dans ce dossier.');
-    if (within(dir, current)) throw httpError(400, 'Ce dossier est à l’intérieur du dossier actuel des livres : choisis-en un autre.');
+    if (within(dir, current))
+      throw httpError(400, 'Ce dossier est à l’intérieur du dossier actuel des livres : choisis-en un autre.');
   }
   const state = await inspect(dir).catch((err) => {
     throw httpError(400, `Dossier inaccessible : ${err.code || err.message}.`);
   });
-  if (state === 'ours') throw httpError(400, `Le dossier ${dir} contient déjà une copie des livres de Lantern : choisis un dossier vide ou qui n'existe pas encore.`);
-  if (state === 'other') throw httpError(400, `Le dossier ${dir} n'est pas vide : choisis un dossier vide ou qui n'existe pas encore (Lantern le crée).`);
+  if (state === 'ours')
+    throw httpError(
+      400,
+      `Le dossier ${dir} contient déjà une copie des livres de Lantern : choisis un dossier vide ou qui n'existe pas encore.`,
+    );
+  if (state === 'other')
+    throw httpError(
+      400,
+      `Le dossier ${dir} n'est pas vide : choisis un dossier vide ou qui n'existe pas encore (Lantern le crée).`,
+    );
   try {
     await fs.mkdir(path.dirname(dir), { recursive: true });
     const probe = path.join(path.dirname(dir), `.lantern-test-${process.pid}`);
@@ -495,7 +600,9 @@ export async function changeDataFolder(folder, { waitFor = () => Promise.resolve
       Object.assign(location, {
         folder: dir,
         error: null,
-        notice: leftover ? `Les livres sont maintenant dans ${dir}. L'ancien dossier ${leftover} n'a pas pu être entièrement supprimé (fichier ouvert ?) : il n'est plus utilisé.` : `Les livres sont maintenant dans ${dir}.`,
+        notice: leftover
+          ? `Les livres sont maintenant dans ${dir}. L'ancien dossier ${leftover} n'a pas pu être entièrement supprimé (fichier ouvert ?) : il n'est plus utilisé.`
+          : `Les livres sont maintenant dans ${dir}.`,
       });
       return { retry: false };
     }).then(async ({ retry }) => {

@@ -98,7 +98,12 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     if (!pane) return;
     const measure = () => {
       const css = getComputedStyle(pane);
-      setRoom(Math.max(MIN_EDIT_WIDTH, Math.floor(pane.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight))));
+      setRoom(
+        Math.max(
+          MIN_EDIT_WIDTH,
+          Math.floor(pane.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)),
+        ),
+      );
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -120,7 +125,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     edit && chapter && edit.index === chapter.index && edit.original === original
       ? edit.text
       : chapter
-        ? storedDraft(book.slug, chapter.index, original) ?? original
+        ? (storedDraft(book.slug, chapter.index, original) ?? original)
         : '';
   const dirty = draft !== original;
   const draftLines = useMemo(() => draft.split('\n'), [draft]);
@@ -231,7 +236,8 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
 
   // Un brouillon resté d'une session précédente est enregistré à l'ouverture de son chapitre.
   useEffect(() => {
-    if (chapter && !(edit && edit.index === chapter.index) && draft !== original) schedule(chapter.index, original, draft);
+    if (chapter && !(edit && edit.index === chapter.index) && draft !== original)
+      schedule(chapter.index, original, draft);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chapter?.index, original]);
 
@@ -249,7 +255,8 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
   const unsaved = useMemo(() => {
     const set = new Set<number>();
     for (const c of book.chapters) {
-      if (c.index === chapter?.index ? dirty : storedDraft(book.slug, c.index, bodyOf(book, c)) != null) set.add(c.index);
+      if (c.index === chapter?.index ? dirty : storedDraft(book.slug, c.index, bodyOf(book, c)) != null)
+        set.add(c.index);
     }
     return set;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -265,7 +272,11 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     const target = hit?.line ?? focus.line;
     const c = chapterOfLine(book.chapters, target);
     if (c) setChapterIndex(c.index);
-    setPin(hit && c && hit.line >= c.startLine ? { line: hit.line - c.startLine + 1, start: hit.start, end: hit.end, chapter: c.index } : null);
+    setPin(
+      hit && c && hit.line >= c.startLine
+        ? { line: hit.line - c.startLine + 1, start: hit.start, end: hit.end, chapter: c.index }
+        : null,
+    );
     setMissing(focus.text && !hit ? { text: focus.text, line: target } : null);
     setFlash(hit ? null : { line: target, key: Date.now() });
     const scene = board.scenes.find((s) => target >= s.lines[0] && target <= s.lines[1]);
@@ -326,7 +337,10 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     setCurrent(found < 0 ? 0 : found);
   };
 
-  const move = (delta: 1 | -1) => setCurrent((c) => (matches.length ? (Math.min(c, matches.length - 1) + delta + matches.length) % matches.length : 0));
+  const move = (delta: 1 | -1) =>
+    setCurrent((c) =>
+      matches.length ? (Math.min(c, matches.length - 1) + delta + matches.length) % matches.length : 0,
+    );
 
   const openSearch = () => {
     setSearching(true);
@@ -355,7 +369,6 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
   };
 
   // ----- Enregistrer -----
-
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -388,7 +401,9 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
 
   // Bandeau à droite (comme la règle de VS Code) : chaque modification y est placée à la hauteur
   // qu'elle occupe dans toute la page, mesurée sur le calque des lignes.
-  const [ruler, setRuler] = useState<{ top: number; height: number; kind: LineChange['kind']; line: number; label: string }[]>([]);
+  const [ruler, setRuler] = useState<
+    { top: number; height: number; kind: LineChange['kind']; line: number; label: string }[]
+  >([]);
   useLayoutEffect(() => {
     const pane = textRef.current;
     if (!pane || !chapter) return;
@@ -441,9 +456,15 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     for (const m of matches) {
       if (m.chapter !== chapter.index || m.line !== local) continue;
       const isCurrent = m === active;
-      out.push({ start: m.start, end: m.end, className: isCurrent ? 'hit current' : 'hit', id: isCurrent ? 'search-current' : undefined });
+      out.push({
+        start: m.start,
+        end: m.end,
+        className: isCurrent ? 'hit current' : 'hit',
+        id: isCurrent ? 'search-current' : undefined,
+      });
     }
-    if (pin && pin.chapter === chapter.index && pin.line === local && !searching) out.push({ start: pin.start, end: pin.end, className: 'pin', id: 'pin-mark' });
+    if (pin && pin.chapter === chapter.index && pin.line === local && !searching)
+      out.push({ start: pin.start, end: pin.end, className: 'pin', id: 'pin-mark' });
     return out;
   };
 
@@ -460,7 +481,11 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
       let at = 0;
       for (const m of marksFor(i + 1)) {
         parts.push(text.slice(at, m.start));
-        parts.push(<mark key={m.start} className={m.className} id={m.id}>{text.slice(m.start, m.end)}</mark>);
+        parts.push(
+          <mark key={m.start} className={m.className} id={m.id}>
+            {text.slice(m.start, m.end)}
+          </mark>,
+        );
         at = m.end;
       }
       parts.push(text.slice(at) || (at ? '' : '​'));
@@ -470,11 +495,17 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
           id={`l-${n}`}
           className={`bl${inScene ? ' in-scene' : ''}${scene ? ' scene-start' : ''}${flash?.line === n ? ' flash' : ''}`}
         >
-          {scene && <span className="scene-tag" title={scene.title}>{scene.id}</span>}
+          {scene && (
+            <span className="scene-tag" title={scene.title}>
+              {scene.id}
+            </span>
+          )}
           <span className="gutter">{n}</span>
           {lineChange.kinds.has(i) && <span className={`chg-bar ${lineChange.kinds.get(i)}`} />}
           {lineChange.deletedBefore.has(i) && <span className="chg-del" />}
-          {i === draftLines.length - 1 && lineChange.deletedBefore.has(draftLines.length) && <span className="chg-del after" />}
+          {i === draftLines.length - 1 && lineChange.deletedBefore.has(draftLines.length) && (
+            <span className="chg-del after" />
+          )}
           {parts}
         </div>
       );
@@ -518,119 +549,175 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
       <aside className="chapters">
         <h2>Chapitres</h2>
         {book.chapters.map((c) => (
-          <button key={c.index} className={c.index === chapter.index ? 'chapter active' : 'chapter'} onClick={() => selectChapter(c.index)}>
+          <button
+            key={c.index}
+            className={c.index === chapter.index ? 'chapter active' : 'chapter'}
+            onClick={() => selectChapter(c.index)}
+          >
             <span>
               {c.title}
-              {unsaved.has(c.index) && <span className="unsaved-dot" title="Modifications pas encore enregistrées" aria-label="Modifications pas encore enregistrées" />}
+              {unsaved.has(c.index) && (
+                <span
+                  className="unsaved-dot"
+                  title="Modifications pas encore enregistrées"
+                  aria-label="Modifications pas encore enregistrées"
+                />
+              )}
               {!unsaved.has(c.index) && changedChapters.has(c.index) && (
-                <span className="since-commit" title="Modifié depuis le dernier commit" aria-label="Modifié depuis le dernier commit" />
+                <span
+                  className="since-commit"
+                  title="Modifié depuis le dernier commit"
+                  aria-label="Modifié depuis le dernier commit"
+                />
               )}
             </span>
             <span className="count">{scenesIn(board.scenes, c).length || ''}</span>
           </button>
         ))}
-        <button className="ghost add-chapter" onClick={addChapter} disabled={adding} title="Ajoute un chapitre vide à la fin du livre">
+        <button
+          className="ghost add-chapter"
+          onClick={addChapter}
+          disabled={adding}
+          title="Ajoute un chapitre vide à la fin du livre"
+        >
           + Ajouter un chapitre
         </button>
       </aside>
 
       <div className="text-col">
-      <main className="text-pane" ref={textRef} style={{ '--edit-width': `${shownWidth}px` } as CSSProperties}>
-        {/* Barre d'outils sur toute la largeur : elle ne bouge pas quand la largeur du texte change. */}
-        <div className="edit-toolbar">
-          {committed && (
-            <span className="diff-count" title="Lignes ajoutées, modifiées ou retirées dans ce chapitre depuis le dernier commit (repères dans la marge et sur le bandeau à droite)">
-              {changes.length ? `${changes.length} modification${changes.length > 1 ? 's' : ''} depuis le dernier commit` : 'Aucune modification depuis le dernier commit'}
-            </span>
-          )}
-          <div className="edit-actions">
-            <span className={`save-state ${dirty && saveState !== 'error' ? 'pending' : saveState}`} aria-live="polite">
-              {saveState === 'error' ? "Échec de l'enregistrement" : dirty || saveState === 'saving' || saveState === 'pending' ? 'Enregistrement…' : saveState === 'saved' ? 'Enregistré' : ''}
-            </span>
-            <label className="width-control" title="Largeur du texte : réduire pour élargir les marges sur les côtés (double-clic : largeur par défaut)" onDoubleClick={() => setWidth(DEFAULT_EDIT_WIDTH)}>
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 5v14M20 5v14M8 12h8M10.5 9.5 8 12l2.5 2.5M13.5 9.5 16 12l-2.5 2.5" />
-              </svg>
-              <input
-                type="range"
-                min={MIN_EDIT_WIDTH}
-                max={room}
-                step={10}
-                value={shownWidth}
-                onChange={(e) => setWidth(Number(e.target.value) >= room ? 9999 : Number(e.target.value))}
-                aria-label="Largeur du texte"
-              />
-              <span className="value">{shownWidth >= room ? 'max' : `${Math.round((shownWidth / room) * 100)} %`}</span>
-            </label>
-            <button className="ghost" onClick={openSearch} title="Rechercher dans tout le livre (Ctrl+F)">
-              Rechercher
-            </button>
+        <main className="text-pane" ref={textRef} style={{ '--edit-width': `${shownWidth}px` } as CSSProperties}>
+          {/* Barre d'outils sur toute la largeur : elle ne bouge pas quand la largeur du texte change. */}
+          <div className="edit-toolbar">
+            {committed && (
+              <span
+                className="diff-count"
+                title="Lignes ajoutées, modifiées ou retirées dans ce chapitre depuis le dernier commit (repères dans la marge et sur le bandeau à droite)"
+              >
+                {changes.length
+                  ? `${changes.length} modification${changes.length > 1 ? 's' : ''} depuis le dernier commit`
+                  : 'Aucune modification depuis le dernier commit'}
+              </span>
+            )}
+            <div className="edit-actions">
+              <span
+                className={`save-state ${dirty && saveState !== 'error' ? 'pending' : saveState}`}
+                aria-live="polite"
+              >
+                {saveState === 'error'
+                  ? "Échec de l'enregistrement"
+                  : dirty || saveState === 'saving' || saveState === 'pending'
+                    ? 'Enregistrement…'
+                    : saveState === 'saved'
+                      ? 'Enregistré'
+                      : ''}
+              </span>
+              <label
+                className="width-control"
+                title="Largeur du texte : réduire pour élargir les marges sur les côtés (double-clic : largeur par défaut)"
+                onDoubleClick={() => setWidth(DEFAULT_EDIT_WIDTH)}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  aria-hidden
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M4 5v14M20 5v14M8 12h8M10.5 9.5 8 12l2.5 2.5M13.5 9.5 16 12l-2.5 2.5" />
+                </svg>
+                <input
+                  type="range"
+                  min={MIN_EDIT_WIDTH}
+                  max={room}
+                  step={10}
+                  value={shownWidth}
+                  onChange={(e) => setWidth(Number(e.target.value) >= room ? 9999 : Number(e.target.value))}
+                  aria-label="Largeur du texte"
+                />
+                <span className="value">
+                  {shownWidth >= room ? 'max' : `${Math.round((shownWidth / room) * 100)} %`}
+                </span>
+              </label>
+              <button className="ghost" onClick={openSearch} title="Rechercher dans tout le livre (Ctrl+F)">
+                Rechercher
+              </button>
+            </div>
           </div>
-        </div>
-        <div className="text-header">
-          <h1>{chapter.implicit ? 'Texte' : chapter.title}</h1>
-        </div>
-
-        {searching && (
-          <SearchBar
-            className="reader-search"
-            query={query}
-            onQuery={changeQuery}
-            count={matches.length}
-            current={Math.min(current, Math.max(0, matches.length - 1))}
-            onMove={move}
-            onClose={closeSearch}
-            focusKey={focusKey}
-            placeholder="Rechercher dans tout le livre"
-            where={where}
-          />
-        )}
-
-        {missing && (
-          <div className="missing-passage" role="status">
-            <span>
-              Passage « {missing.text} » introuvable dans le texte actuel : il a sans doute été modifié depuis ce point relevé. La ligne {missing.line} est affichée à la place.
-            </span>
-            <button onClick={() => setMissing(null)} aria-label="Fermer">×</button>
+          <div className="text-header">
+            <h1>{chapter.implicit ? 'Texte' : chapter.title}</h1>
           </div>
-        )}
 
-        {chapter.implicit && (
-          <p className="hint">
-            Pas encore de chapitres : une ligne « Chapitre 1 » ou « Prologue » commence un chapitre, ou « + Ajouter un chapitre » à gauche.
-          </p>
-        )}
-        <p className="hint">
-          *Texte entre astérisques* = italique. Le texte s'enregistre tout seul ; il reste à l'envoyer avec Commit et push. Les numéros de ligne du storyboard peuvent se décaler si des lignes sont ajoutées ou retirées.
-        </p>
-        <div className="editor-wrap">
-          <div className="editor-backdrop" aria-hidden>{backdrop()}</div>
-          <textarea
-            key={chapter.index}
-            ref={editorRef}
-            className="editor"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            spellCheck
-            lang="fr"
-            aria-label={`Texte du chapitre ${chapter.title}`}
-          />
-        </div>
-      </main>
-      {ruler.length > 0 && (
-        <div className="change-ruler" aria-label="Modifications depuis le dernier commit">
-          {ruler.map((m, k) => (
-            <button
-              key={k}
-              className={`ruler-mark ${m.kind}`}
-              style={{ top: `${m.top}%`, height: m.kind === 'deleted' ? undefined : `${m.height}%` }}
-              title={`Ligne ${m.line} : ${m.label} depuis le dernier commit`}
-              aria-label={`Ligne ${m.line} : ${m.label}`}
-              onClick={() => goToChange(m.line)}
+          {searching && (
+            <SearchBar
+              className="reader-search"
+              query={query}
+              onQuery={changeQuery}
+              count={matches.length}
+              current={Math.min(current, Math.max(0, matches.length - 1))}
+              onMove={move}
+              onClose={closeSearch}
+              focusKey={focusKey}
+              placeholder="Rechercher dans tout le livre"
+              where={where}
             />
-          ))}
-        </div>
-      )}
+          )}
+
+          {missing && (
+            <div className="missing-passage" role="status">
+              <span>
+                Passage « {missing.text} » introuvable dans le texte actuel : il a sans doute été modifié depuis ce
+                point relevé. La ligne {missing.line} est affichée à la place.
+              </span>
+              <button onClick={() => setMissing(null)} aria-label="Fermer">
+                ×
+              </button>
+            </div>
+          )}
+
+          {chapter.implicit && (
+            <p className="hint">
+              Pas encore de chapitres : une ligne « Chapitre 1 » ou « Prologue » commence un chapitre, ou « + Ajouter un
+              chapitre » à gauche.
+            </p>
+          )}
+          <p className="hint">
+            *Texte entre astérisques* = italique. Le texte s'enregistre tout seul ; il reste à l'envoyer avec Commit et
+            push. Les numéros de ligne du storyboard peuvent se décaler si des lignes sont ajoutées ou retirées.
+          </p>
+          <div className="editor-wrap">
+            <div className="editor-backdrop" aria-hidden>
+              {backdrop()}
+            </div>
+            <textarea
+              key={chapter.index}
+              ref={editorRef}
+              className="editor"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              spellCheck
+              lang="fr"
+              aria-label={`Texte du chapitre ${chapter.title}`}
+            />
+          </div>
+        </main>
+        {ruler.length > 0 && (
+          <div className="change-ruler" aria-label="Modifications depuis le dernier commit">
+            {ruler.map((m, k) => (
+              <button
+                key={k}
+                className={`ruler-mark ${m.kind}`}
+                style={{ top: `${m.top}%`, height: m.kind === 'deleted' ? undefined : `${m.height}%` }}
+                title={`Ligne ${m.line} : ${m.label} depuis le dernier commit`}
+                aria-label={`Ligne ${m.line} : ${m.label}`}
+                onClick={() => goToChange(m.line)}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       <aside className="scenes-pane">
@@ -640,12 +727,15 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
           <section key={s.id} className={s.id === activeScene ? 'scene-card active' : 'scene-card'}>
             <button className="scene-head" onClick={() => showScene(s)}>
               <span className="scene-id">{s.id}</span> {s.title}
-              <span className="meta">{s.place} · {s.moment}</span>
+              <span className="meta">
+                {s.place} · {s.moment}
+              </span>
             </button>
             {s.id === activeScene && (
               <ol className="shot-list">
                 {s.shots.map((p) => {
-                  const fav = p.images.find((im) => im.status === 'favorite') ?? p.images.find((im) => im.status === 'gardee');
+                  const fav =
+                    p.images.find((im) => im.status === 'favorite') ?? p.images.find((im) => im.status === 'gardee');
                   return (
                     <li key={p.id} onClick={() => p.textLines && showScene(s, p.textLines[0])}>
                       {fav ? (

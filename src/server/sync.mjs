@@ -8,7 +8,17 @@ import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ROOT, dataRoot, setDataRoot, synced, inDrive, gitDataDir, dataDir, bumpGeneration, dataGeneration } from './paths.mjs';
+import {
+  ROOT,
+  dataRoot,
+  setDataRoot,
+  synced,
+  inDrive,
+  gitDataDir,
+  dataDir,
+  bumpGeneration,
+  dataGeneration,
+} from './paths.mjs';
 import { git, tryGit, exclusive, mainBranch, fetchArgs, integrateRemote, describeBlocked, QUIET } from './git.mjs';
 import { readSettings } from './settings.mjs';
 import { explainNetworkError } from './update.mjs';
@@ -34,9 +44,14 @@ export function syncView() {
 // Mode choisi dans Paramètres : 'git' (GitHub, par défaut), 'drive' (dossier Google Drive) ou 'off'.
 // (Les versions 0.6.x n'avaient que l'interrupteur syncBooks.)
 export const syncModeOf = (settings) =>
-  ['git', 'drive', 'off'].includes(settings.syncMode) ? settings.syncMode : settings.syncBooks === false ? 'off' : 'git';
+  ['git', 'drive', 'off'].includes(settings.syncMode)
+    ? settings.syncMode
+    : settings.syncBooks === false
+      ? 'off'
+      : 'git';
 
-const record = (status, message, extra = {}) => Object.assign(state, { status, message, at: new Date().toISOString(), ...extra });
+const record = (status, message, extra = {}) =>
+  Object.assign(state, { status, message, at: new Date().toISOString(), ...extra });
 
 let running = null;
 let lastRun = 0;
@@ -54,7 +69,10 @@ export function syncBooks({ manual = false } = {}) {
       return syncView();
     }
     if (syncModeOf(settings) !== 'git') {
-      record('off', 'Synchronisation désactivée : les livres des autres PC arrivent seulement lors de « Commit et push ».');
+      record(
+        'off',
+        'Synchronisation désactivée : les livres des autres PC arrivent seulement lors de « Commit et push ».',
+      );
       return syncView();
     }
     // Copie des livres pas encore en place (déplacement du premier lancement en échec) : nouvel essai sur demande.
@@ -67,10 +85,14 @@ export function syncBooks({ manual = false } = {}) {
       }
       const dir = gitDataDir();
       if (!synced() || dir === ROOT)
-        return record('error', locationView().error || "Les livres ne sont pas dans une copie Git à part : synchronisation impossible.");
+        return record(
+          'error',
+          locationView().error || 'Les livres ne sont pas dans une copie Git à part : synchronisation impossible.',
+        );
       if ((await tryGit(['rev-parse', '--is-inside-work-tree'], { cwd: dir })) !== 'true')
         return record('error', `La copie des livres (${dir}) ne répond pas : synchronisation impossible.`);
-      if (!(await tryGit(['remote', 'get-url', 'origin'], { cwd: dir }))) return record('error', "La copie des livres n'a pas de dépôt distant « origin ».");
+      if (!(await tryGit(['remote', 'get-url', 'origin'], { cwd: dir })))
+        return record('error', "La copie des livres n'a pas de dépôt distant « origin ».");
       const branch = await mainBranch();
       try {
         await git(fetchArgs(branch), { cwd: dir, timeout: MINUTE, env: manual ? {} : QUIET });
@@ -81,9 +103,16 @@ export function syncBooks({ manual = false } = {}) {
       const result = await integrateRemote(`refs/remotes/origin/${branch}`);
       if (result.status === 'blocked') return record('blocked', describeBlocked(result.files));
       if (result.status === 'conflict')
-        return record('conflict', `Les changements venus de GitHub n'ont pas pu être intégrés (${result.message}). Envoyer d'abord ceux de ce PC avec « Commit et push ».`);
+        return record(
+          'conflict',
+          `Les changements venus de GitHub n'ont pas pu être intégrés (${result.message}). Envoyer d'abord ceux de ce PC avec « Commit et push ».`,
+        );
       const n = result.received.length;
-      record('ok', n ? `${n} fichier${n > 1 ? 's' : ''} reçu${n > 1 ? 's' : ''} d'un autre PC.` : 'Les livres sont à jour.', { received: n });
+      record(
+        'ok',
+        n ? `${n} fichier${n > 1 ? 's' : ''} reçu${n > 1 ? 's' : ''} d'un autre PC.` : 'Les livres sont à jour.',
+        { received: n },
+      );
     });
     lastRun = Date.now();
     return syncView();
@@ -120,16 +149,22 @@ function httpError(status, message) {
   return Object.assign(new Error(message), { status });
 }
 
-const isDir = (dir) => fs.stat(dir).then((st) => st.isDirectory(), () => false);
+const isDir = (dir) =>
+  fs.stat(dir).then(
+    (st) => st.isDirectory(),
+    () => false,
+  );
 
 // Dossiers Google Drive probables sur ce PC (Drive pour ordinateur monte « Mon Drive » sur un lecteur, G: d'habitude).
 export async function driveSuggestions() {
   const home = os.homedir();
   const candidates = [];
   if (process.platform === 'win32') {
-    for (const letter of 'GHIJKLMNOPQRSTUVWXYZDEF') for (const name of ['Mon Drive', 'My Drive']) candidates.push(`${letter}:\\${name}`);
+    for (const letter of 'GHIJKLMNOPQRSTUVWXYZDEF')
+      for (const name of ['Mon Drive', 'My Drive']) candidates.push(`${letter}:\\${name}`);
   }
-  for (const name of ['Google Drive/Mon Drive', 'Google Drive/My Drive', 'Mon Drive', 'My Drive', 'Google Drive']) candidates.push(path.join(home, name));
+  for (const name of ['Google Drive/Mon Drive', 'Google Drive/My Drive', 'Mon Drive', 'My Drive', 'Google Drive'])
+    candidates.push(path.join(home, name));
   const found = [];
   for (const dir of candidates) if (await isDir(dir)) found.push(path.join(dir, 'Lantern'));
   return [...new Set(found)].slice(0, 4);
@@ -139,14 +174,20 @@ export async function driveSuggestions() {
 async function checkDriveFolder(folder) {
   if (typeof folder !== 'string' || !folder.trim()) throw httpError(400, 'Choisis un dossier.');
   const dir = path.resolve(folder.trim());
-  if (!path.isAbsolute(folder.trim())) throw httpError(400, 'Indique le chemin complet du dossier (par exemple G:\\Mon Drive\\Lantern).');
+  if (!path.isAbsolute(folder.trim()))
+    throw httpError(400, 'Indique le chemin complet du dossier (par exemple G:\\Mon Drive\\Lantern).');
   const rel = path.relative(ROOT, dir);
-  if (!rel || (!rel.startsWith('..') && !path.isAbsolute(rel))) throw httpError(400, 'Ce dossier est dans celui de Lantern : choisis un dossier de Google Drive.');
+  if (!rel || (!rel.startsWith('..') && !path.isAbsolute(rel)))
+    throw httpError(400, 'Ce dossier est dans celui de Lantern : choisis un dossier de Google Drive.');
   const copy = dataDir();
   const inCopy = copy && path.relative(copy, dir);
   if (copy && (!inCopy || (!inCopy.startsWith('..') && !path.isAbsolute(inCopy))))
-    throw httpError(400, `Ce dossier est dans le dossier des données de Lantern (${copy}) : choisis un dossier de Google Drive.`);
-  if (!(await isDir(path.dirname(dir)))) throw httpError(400, `Le dossier ${path.dirname(dir)} est introuvable : Google Drive est-il lancé sur ce PC ?`);
+    throw httpError(
+      400,
+      `Ce dossier est dans le dossier des données de Lantern (${copy}) : choisis un dossier de Google Drive.`,
+    );
+  if (!(await isDir(path.dirname(dir))))
+    throw httpError(400, `Le dossier ${path.dirname(dir)} est introuvable : Google Drive est-il lancé sur ce PC ?`);
   try {
     await fs.mkdir(path.join(dir, 'books'), { recursive: true });
     const probe = path.join(dir, `.lantern-test-${process.pid}`);
@@ -160,7 +201,9 @@ async function checkDriveFolder(folder) {
 
 async function slugsIn(dir) {
   const entries = await fs.readdir(path.join(dir, 'books'), { withFileTypes: true }).catch(() => []);
-  return entries.filter((e) => e.isDirectory() && existsSync(path.join(dir, 'books', e.name, 'book.json'))).map((e) => e.name);
+  return entries
+    .filter((e) => e.isDirectory() && existsSync(path.join(dir, 'books', e.name, 'book.json')))
+    .map((e) => e.name);
 }
 
 /**
@@ -181,14 +224,21 @@ export function applySyncMode(mode, folder) {
         const there = new Set(await slugsIn(dir));
         for (const slug of await slugsIn(from)) {
           if (there.has(slug)) continue;
-          await fs.cp(path.join(from, 'books', slug), path.join(dir, 'books', slug), { recursive: true, errorOnExist: false, force: false });
+          await fs.cp(path.join(from, 'books', slug), path.join(dir, 'books', slug), {
+            recursive: true,
+            errorOnExist: false,
+            force: false,
+          });
           copied.push(slug);
         }
       }
       setDataRoot(dir, 'drive');
       bumpGeneration();
       await rememberDrive();
-      record('drive', `Livres dans le dossier ${dir}, synchronisé par Google Drive.${copied.length ? ` Livres copiés depuis ce PC : ${copied.join(', ')}.` : ''}`);
+      record(
+        'drive',
+        `Livres dans le dossier ${dir}, synchronisé par Google Drive.${copied.length ? ` Livres copiés depuis ce PC : ${copied.join(', ')}.` : ''}`,
+      );
       return { folder: dir, copied };
     }
     if (inDrive()) {
@@ -218,7 +268,10 @@ export async function initDataLocation() {
     record('drive', `Livres dans le dossier ${settings.driveFolder}, synchronisé par Google Drive.`);
   } else {
     // Drive pas encore lancé, ou dossier déplacé : Lantern l'indique et garde les livres de la copie Git.
-    record('error', `Le dossier Google Drive ${settings.driveFolder} est introuvable (Google Drive est-il lancé ?). Les livres de ce PC sont utilisés en attendant.`);
+    record(
+      'error',
+      `Le dossier Google Drive ${settings.driveFolder} est introuvable (Google Drive est-il lancé ?). Les livres de ce PC sont utilisés en attendant.`,
+    );
   }
 }
 

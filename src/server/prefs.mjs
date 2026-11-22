@@ -33,12 +33,14 @@ export async function updatePrefs(body) {
   }
   for (const k of remove) if (typeof k === 'string') delete prefs[k];
   // Écritures à la suite, via un fichier temporaire : le fichier n'est jamais à moitié écrit.
-  writing = writing.then(async () => {
-    await fs.mkdir(settingsDir(), { recursive: true });
-    const tmp = `${file()}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(prefs), 'utf-8');
-    await fs.rename(tmp, file());
-  }).catch((e) => console.error('Préférences non enregistrées :', e.message));
+  writing = writing
+    .then(async () => {
+      await fs.mkdir(settingsDir(), { recursive: true });
+      const tmp = `${file()}.tmp`;
+      await fs.writeFile(tmp, JSON.stringify(prefs), 'utf-8');
+      await fs.rename(tmp, file());
+    })
+    .catch((e) => console.error('Préférences non enregistrées :', e.message));
   await writing;
   return { ok: true };
 }

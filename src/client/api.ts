@@ -1,4 +1,22 @@
-import type { BibleEntry, Book, BookDetails, ImportedFile, ChangeSummary, Committed, BookStyle, BookSummary, GithubAccess, GitPushResult, GitStatus, LicenseOption, Settings, Storyboard, SyncMode, SyncState, UpdateResult } from './types';
+import type {
+  BibleEntry,
+  Book,
+  BookDetails,
+  ImportedFile,
+  ChangeSummary,
+  Committed,
+  BookStyle,
+  BookSummary,
+  GithubAccess,
+  GitPushResult,
+  GitStatus,
+  LicenseOption,
+  Settings,
+  Storyboard,
+  SyncMode,
+  SyncState,
+  UpdateResult,
+} from './types';
 
 // Version des données des livres vue par l'interface (elle change quand des livres arrivent d'un autre PC).
 // Envoyée avec chaque écriture : le serveur refuse d'écrire par-dessus des données plus récentes.
@@ -10,11 +28,16 @@ export const DATA_CHANGED_EVENT = 'lantern:data-changed';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const method = (init?.method || 'GET').toUpperCase();
-  if (dataGeneration && method !== 'GET') init = { ...init, headers: { ...(init?.headers as Record<string, string>), 'X-Lantern-Data': String(dataGeneration) } };
+  if (dataGeneration && method !== 'GET')
+    init = {
+      ...init,
+      headers: { ...(init?.headers as Record<string, string>), 'X-Lantern-Data': String(dataGeneration) },
+    };
   const res = await fetch(url, init);
   const data = await res.json().catch(() => ({}));
   if (res.status === 409 && data.code === 'DATA_CHANGED') window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
-  if (!res.ok) throw Object.assign(new Error(data.error || `Erreur ${res.status}`), { code: data.code as string | undefined });
+  if (!res.ok)
+    throw Object.assign(new Error(data.error || `Erreur ${res.status}`), { code: data.code as string | undefined });
   return data as T;
 }
 
@@ -27,21 +50,24 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const api = {
   books: () => request<BookSummary[]>('/api/books'),
   book: (slug: string) => request<Book>(`/api/books/${slug}`),
-  createBook: (data: { title: string; author: string; details: BookDetails; text?: string }) => request<Book>('/api/books', json('POST', data)),
+  createBook: (data: { title: string; author: string; details: BookDetails; text?: string }) =>
+    request<Book>('/api/books', json('POST', data)),
   readImport: (file: File) =>
     request<ImportedFile>('/api/import', {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(file.name) },
       body: file,
     }),
-  saveDetails: (slug: string, data: { title: string; author: string; details: BookDetails }) => request<Book>(`/api/books/${slug}/details`, json('PUT', data)),
+  saveDetails: (slug: string, data: { title: string; author: string; details: BookDetails }) =>
+    request<Book>(`/api/books/${slug}/details`, json('PUT', data)),
   addChapter: (slug: string) => request<Book>(`/api/books/${slug}/chapters`, json('POST', {})),
   licenses: () => request<LicenseOption[]>('/api/licenses'),
   saveLicense: (slug: string, license: { id: string; holder: string; year: string }) =>
     request<Book>(`/api/books/${slug}/license`, json('PUT', license)),
   saveChapter: (slug: string, index: number, original: string, text: string) =>
     request<Book>(`/api/books/${slug}/chapters/${index}`, json('PUT', { original, text })),
-  saveStyle: (slug: string, style: BookStyle) => request<{ style: BookStyle }>(`/api/books/${slug}/style`, json('PUT', style)),
+  saveStyle: (slug: string, style: BookStyle) =>
+    request<{ style: BookStyle }>(`/api/books/${slug}/style`, json('PUT', style)),
   uploadDecor: (slug: string, file: File) =>
     request<{ style: BookStyle }>(`/api/books/${slug}/style/image`, {
       method: 'POST',
@@ -61,16 +87,23 @@ export const api = {
   deleteImage: (slug: string, shotId: string, file: string) =>
     request<Storyboard>(`/api/books/${slug}/shots/${shotId}/images`, json('DELETE', { file })),
   gitStatus: () => request<GitStatus>('/api/git/status'),
-  gitIdentity: (identity: { name: string; email: string }) => request<{ name: string; email: string }>('/api/git/identity', json('PUT', identity)),
+  gitIdentity: (identity: { name: string; email: string }) =>
+    request<{ name: string; email: string }>('/api/git/identity', json('PUT', identity)),
   gitSummary: (paths: string[]) => request<ChangeSummary>('/api/git/summary', json('POST', { paths })),
   committed: (slug: string) => request<Committed>(`/api/books/${slug}/committed`),
   gitPush: (message: string, paths: string[], resolve?: 'mine' | 'theirs') =>
     request<GitPushResult>('/api/git/push', json('POST', { message, paths, resolve })),
   settings: () => request<Settings>('/api/settings'),
-  saveSettings: (patch: { autoUpdate?: boolean; autostart?: boolean; syncBooks?: boolean; syncMode?: SyncMode; driveFolder?: string }) =>
-    request<Settings>('/api/settings', json('PUT', patch)),
+  saveSettings: (patch: {
+    autoUpdate?: boolean;
+    autostart?: boolean;
+    syncBooks?: boolean;
+    syncMode?: SyncMode;
+    driveFolder?: string;
+  }) => request<Settings>('/api/settings', json('PUT', patch)),
   sync: () => request<SyncState>('/api/sync', json('POST', {})),
-  pickFolder: (purpose: 'drive' | 'data' = 'drive') => request<{ folder: string | null }>('/api/drive/pick', json('POST', { purpose })),
+  pickFolder: (purpose: 'drive' | 'data' = 'drive') =>
+    request<{ folder: string | null }>('/api/drive/pick', json('POST', { purpose })),
   // Déplace les livres vers un autre dossier des données (null : dossier par défaut, Documents\Lantern).
   setDataFolder: (folder: string | null) => request<Settings>('/api/data-folder', json('PUT', { folder })),
   update: () => request<UpdateResult>('/api/update', json('POST', {})),

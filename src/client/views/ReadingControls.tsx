@@ -40,4 +40,3 @@ export function Choice<T extends string>({
     </div>
   );
 }
-

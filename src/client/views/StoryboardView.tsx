@@ -91,7 +91,11 @@ function ShotCard({
     const status: ImageStatus = shot.images.find((im) => im.file === file)?.status === wanted ? 'a-trier' : wanted;
     update({
       images: shot.images.map((im) =>
-        im.file === file ? { ...im, status } : status === 'favorite' && im.status === 'favorite' ? { ...im, status: 'gardee' } : im,
+        im.file === file
+          ? { ...im, status }
+          : status === 'favorite' && im.status === 'favorite'
+            ? { ...im, status: 'gardee' }
+            : im,
       ),
     });
   };
@@ -155,11 +159,35 @@ function ShotCard({
               </figcaption>
             ) : (
               <figcaption>
-                <button title="Favorite" className={im.status === 'favorite' ? 'on' : ''} onClick={() => setStatus(im.file, 'favorite')}>★</button>
-                <button title="Garder" className={im.status === 'gardee' ? 'on' : ''} onClick={() => setStatus(im.file, 'gardee')}>✓</button>
-                <button title={im.status === 'rejetee' ? 'Ne plus rejeter (remettre à trier)' : 'Rejeter (masquée, mais gardée)'} className={im.status === 'rejetee' ? 'on' : ''} onClick={() => setStatus(im.file, 'rejetee')}>✕</button>
+                <button
+                  title="Favorite"
+                  className={im.status === 'favorite' ? 'on' : ''}
+                  onClick={() => setStatus(im.file, 'favorite')}
+                >
+                  ★
+                </button>
+                <button
+                  title="Garder"
+                  className={im.status === 'gardee' ? 'on' : ''}
+                  onClick={() => setStatus(im.file, 'gardee')}
+                >
+                  ✓
+                </button>
+                <button
+                  title={
+                    im.status === 'rejetee' ? 'Ne plus rejeter (remettre à trier)' : 'Rejeter (masquée, mais gardée)'
+                  }
+                  className={im.status === 'rejetee' ? 'on' : ''}
+                  onClick={() => setStatus(im.file, 'rejetee')}
+                >
+                  ✕
+                </button>
                 <span className="status">{STATUS_LABEL[im.status]}</span>
-                <button title="Supprimer définitivement l'image" className="trash" onClick={() => setConfirming(im.file)}>
+                <button
+                  title="Supprimer définitivement l'image"
+                  className="trash"
+                  onClick={() => setConfirming(im.file)}
+                >
                   🗑
                 </button>
               </figcaption>
@@ -167,7 +195,13 @@ function ShotCard({
           </figure>
         ))}
         <label className="drop">
-          <input type="file" accept="image/*" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => e.target.files && upload(e.target.files)}
+          />
           {uploading > 0 ? `Ajout… (${uploading})` : 'Glisse tes images ici ou clique'}
         </label>
       </div>
@@ -195,14 +229,26 @@ function ShotCard({
   );
 }
 
-export default function StoryboardView({ slug, board, bible, lines, onChange, onBoardReplaced, onDeleteImage, onGoToLine, onError }: Props) {
+export default function StoryboardView({
+  slug,
+  board,
+  bible,
+  lines,
+  onChange,
+  onBoardReplaced,
+  onDeleteImage,
+  onGoToLine,
+  onError,
+}: Props) {
   const [showRejected, setShowRejected] = useState(false);
   const [purge, setPurge] = useState<'idle' | 'confirm' | 'busy'>('idle');
 
   // Passages cités qui n'existent plus dans le texte (sans doute déjà corrigés).
   const missing = useMemo(() => {
     const set = new Set<string>();
-    for (const r of board.remarks) for (const part of parseLinks(r)) if (typeof part !== 'string' && !locate(lines, part.line, part.text)) set.add(`${part.line}|${part.text}`);
+    for (const r of board.remarks)
+      for (const part of parseLinks(r))
+        if (typeof part !== 'string' && !locate(lines, part.line, part.text)) set.add(`${part.line}|${part.text}`);
     return set;
   }, [board.remarks, lines]);
 
@@ -215,8 +261,15 @@ export default function StoryboardView({ slug, board, bible, lines, onChange, on
     });
 
   const total = board.scenes.reduce((n, s) => n + s.shots.length, 0);
-  const withFav = board.scenes.reduce((n, s) => n + s.shots.filter((p) => p.images.some((im) => im.status === 'favorite')).length, 0);
-  const rejected = board.scenes.flatMap((s) => s.shots.flatMap((p) => p.images.filter((im) => im.status === 'rejetee').map((im) => ({ shot: p.id, file: im.file }))));
+  const withFav = board.scenes.reduce(
+    (n, s) => n + s.shots.filter((p) => p.images.some((im) => im.status === 'favorite')).length,
+    0,
+  );
+  const rejected = board.scenes.flatMap((s) =>
+    s.shots.flatMap((p) =>
+      p.images.filter((im) => im.status === 'rejetee').map((im) => ({ shot: p.id, file: im.file })),
+    ),
+  );
 
   // Supprime définitivement toutes les images rejetées, une par une.
   const purgeRejected = async () => {
@@ -232,16 +285,23 @@ export default function StoryboardView({ slug, board, bible, lines, onChange, on
           {board.scenes.length} scènes · {total} plans · {withFav} avec une image favorite
         </span>
         <label className="toggle">
-          <input type="checkbox" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} /> Afficher les images rejetées
+          <input type="checkbox" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} /> Afficher
+          les images rejetées
         </label>
         {rejected.length > 0 &&
           (purge === 'idle' ? (
-            <button className="ghost small" onClick={() => setPurge('confirm')} title="Efface les fichiers des images rejetées (les autres images ne bougent pas)">
+            <button
+              className="ghost small"
+              onClick={() => setPurge('confirm')}
+              title="Efface les fichiers des images rejetées (les autres images ne bougent pas)"
+            >
               Supprimer les images rejetées ({rejected.length})
             </button>
           ) : (
             <span className="purge-confirm">
-              {purge === 'busy' ? 'Suppression…' : `Supprimer définitivement ${rejected.length > 1 ? `les ${rejected.length} images rejetées` : "l'image rejetée"} ?`}
+              {purge === 'busy'
+                ? 'Suppression…'
+                : `Supprimer définitivement ${rejected.length > 1 ? `les ${rejected.length} images rejetées` : "l'image rejetée"} ?`}
               <button className="danger small" disabled={purge === 'busy'} onClick={purgeRejected}>
                 Supprimer
               </button>
@@ -281,8 +341,8 @@ export default function StoryboardView({ slug, board, bible, lines, onChange, on
           </ul>
           {missing.size > 0 && (
             <p className="remarks-missing">
-              Liens en pointillés gris : {missing.size} passage{missing.size > 1 ? 's' : ''} introuvable{missing.size > 1 ? 's' : ''} dans le texte actuel, sans doute déjà
-              corrigé{missing.size > 1 ? 's' : ''}.
+              Liens en pointillés gris : {missing.size} passage{missing.size > 1 ? 's' : ''} introuvable
+              {missing.size > 1 ? 's' : ''} dans le texte actuel, sans doute déjà corrigé{missing.size > 1 ? 's' : ''}.
             </p>
           )}
         </details>

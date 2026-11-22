@@ -41,7 +41,13 @@ export default function App() {
   // Envoi sur GitHub en arrière-plan, et son résultat affiché dans une notification.
   const [pushing, setPushing] = useState(false);
   // conflict : le même passage a changé sur deux PC, la notification propose de choisir la version à garder.
-  const [toast, setToast] = useState<{ kind: 'ok' | 'error'; text: string; reload?: boolean; conflict?: boolean; id: number } | null>(null);
+  const [toast, setToast] = useState<{
+    kind: 'ok' | 'error';
+    text: string;
+    reload?: boolean;
+    conflict?: boolean;
+    id: number;
+  } | null>(null);
   const pendingSaves = useRef(new Set<Promise<unknown>>());
 
   // État Git (nombre de fichiers modifiés), rafraîchi régulièrement et au retour sur la fenêtre.
@@ -64,7 +70,11 @@ export default function App() {
         if (!g) return;
         if (knownGeneration.current && g !== knownGeneration.current) {
           setDataVersion((v) => v + 1);
-          setToast({ kind: 'ok', text: "Livres mis à jour : des modifications sont arrivées d'un autre PC.", id: Date.now() });
+          setToast({
+            kind: 'ok',
+            text: "Livres mis à jour : des modifications sont arrivées d'un autre PC.",
+            id: Date.now(),
+          });
         }
         knownGeneration.current = g;
         setDataGeneration(g);
@@ -85,12 +95,15 @@ export default function App() {
   }, [refreshGit]);
 
   useEffect(() => {
-    api.books().then((list) => {
-      setBooks(list);
-      setLoaded(true);
-      const saved = store.getItem('lantern.book');
-      if (list.length) setSlug(list.some((b) => b.slug === saved) ? (saved as string) : list[0].slug);
-    }, (e) => setError(e.message));
+    api.books().then(
+      (list) => {
+        setBooks(list);
+        setLoaded(true);
+        const saved = store.getItem('lantern.book');
+        if (list.length) setSlug(list.some((b) => b.slug === saved) ? (saved as string) : list[0].slug);
+      },
+      (e) => setError(e.message),
+    );
   }, [dataVersion]);
 
   useEffect(() => {
@@ -129,24 +142,38 @@ export default function App() {
     setShowGit(false);
     setPushing(true);
     setToast(null);
-    api.gitPush(message, paths, resolve).then(
-      (r) => {
-        const received = r.received > 0 ? ` ${r.received} modification${r.received > 1 ? 's' : ''} venue${r.received > 1 ? 's' : ''} de GitHub ${r.received > 1 ? 'ont' : 'a'} aussi été récupérée${r.received > 1 ? 's' : ''}.` : '';
-        setToast({
-          kind: 'ok',
-          text: (r.pushed ? `Envoyé sur GitHub${r.committed ? ` (commit ${r.committed})` : ''}.` : 'Tout est déjà à jour sur GitHub.') + received,
-          reload: r.reloadNeeded,
-          id: Date.now(),
-        });
-      },
-      (e) => {
-        const conflict = (e as Error & { code?: string }).code === 'SYNC_CONFLICT';
-        setToast({ kind: 'error', text: conflict ? (e as Error).message : `Échec de l'envoi : ${(e as Error).message}`, conflict, id: Date.now() });
-      },
-    ).finally(() => {
-      setPushing(false);
-      refreshGit();
-    });
+    api
+      .gitPush(message, paths, resolve)
+      .then(
+        (r) => {
+          const received =
+            r.received > 0
+              ? ` ${r.received} modification${r.received > 1 ? 's' : ''} venue${r.received > 1 ? 's' : ''} de GitHub ${r.received > 1 ? 'ont' : 'a'} aussi été récupérée${r.received > 1 ? 's' : ''}.`
+              : '';
+          setToast({
+            kind: 'ok',
+            text:
+              (r.pushed
+                ? `Envoyé sur GitHub${r.committed ? ` (commit ${r.committed})` : ''}.`
+                : 'Tout est déjà à jour sur GitHub.') + received,
+            reload: r.reloadNeeded,
+            id: Date.now(),
+          });
+        },
+        (e) => {
+          const conflict = (e as Error & { code?: string }).code === 'SYNC_CONFLICT';
+          setToast({
+            kind: 'error',
+            text: conflict ? (e as Error).message : `Échec de l'envoi : ${(e as Error).message}`,
+            conflict,
+            id: Date.now(),
+          });
+        },
+      )
+      .finally(() => {
+        setPushing(false);
+        refreshGit();
+      });
   };
 
   // Une notification de réussite s'efface seule ; un échec reste affiché jusqu'à sa fermeture.
@@ -216,7 +243,14 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (reading != null || e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return;
+      if (
+        reading != null ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)
+      )
+        return;
       if (target.isContentEditable || document.querySelector('.dialog-backdrop')) return;
       if (e.key === 'l' || e.key === 'L') openReading();
     };
@@ -241,15 +275,23 @@ export default function App() {
   // Nouveau livre : il s'ouvre aussitôt dans Édition, prêt à être écrit.
   const onCreated = (b: Book) => {
     setShowNewBook(false);
-    setBooks((list) => [...list.filter((x) => x.slug !== b.slug), b].sort((x, y) => x.title.localeCompare(y.title, 'fr')));
+    setBooks((list) =>
+      [...list.filter((x) => x.slug !== b.slug), b].sort((x, y) => x.title.localeCompare(y.title, 'fr')),
+    );
     setSlug(b.slug);
     setView('lecture');
     refreshGit();
   };
 
   const onDetailsSaved = (b: Book) => {
-    setBook((cur) => (cur && cur.slug === b.slug ? { ...cur, title: b.title, untitled: b.untitled, author: b.author, details: b.details } : cur));
-    setBooks((list) => list.map((x) => (x.slug === b.slug ? { ...x, title: b.title, untitled: b.untitled, author: b.author } : x)));
+    setBook((cur) =>
+      cur && cur.slug === b.slug
+        ? { ...cur, title: b.title, untitled: b.untitled, author: b.author, details: b.details }
+        : cur,
+    );
+    setBooks((list) =>
+      list.map((x) => (x.slug === b.slug ? { ...x, title: b.title, untitled: b.untitled, author: b.author } : x)),
+    );
     refreshGit();
   };
 
@@ -265,41 +307,85 @@ export default function App() {
           <img className="brand-mark" src="/favicon.png" alt="" aria-hidden /> Lantern
         </div>
         <div className="book-switch">
-        {books.length > 1 ? (
-          <select value={slug} onChange={(e) => setSlug(e.target.value)}>
-            {books.map((b) => (
-              <option key={b.slug} value={b.slug}>{b.title}</option>
-            ))}
-          </select>
-        ) : (
-          <div className="book-title">{book?.title}</div>
-        )}
-        {book && (
-          <button className="icon-button" onClick={() => setShowDetails(true)} title="Fiche du livre : titre, auteur, idée, univers, personnages…" aria-label="Fiche du livre">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M6 3h9l3 3v15H6Z" />
-              <path d="M9 9h6M9 13h6M9 17h3" />
+          {books.length > 1 ? (
+            <select value={slug} onChange={(e) => setSlug(e.target.value)}>
+              {books.map((b) => (
+                <option key={b.slug} value={b.slug}>
+                  {b.title}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="book-title">{book?.title}</div>
+          )}
+          {book && (
+            <button
+              className="icon-button"
+              onClick={() => setShowDetails(true)}
+              title="Fiche du livre : titre, auteur, idée, univers, personnages…"
+              aria-label="Fiche du livre"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                aria-hidden
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M6 3h9l3 3v15H6Z" />
+                <path d="M9 9h6M9 13h6M9 17h3" />
+              </svg>
+            </button>
+          )}
+          <button
+            className="icon-button add-book"
+            onClick={() => setShowNewBook(true)}
+            title="Ajouter un livre : importer un fichier ou commencer un nouveau livre"
+            aria-label="Ajouter un livre"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              aria-hidden
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <path d="M12 5v14M5 12h14" />
             </svg>
           </button>
-        )}
-        <button className="icon-button add-book" onClick={() => setShowNewBook(true)} title="Ajouter un livre : importer un fichier ou commencer un nouveau livre" aria-label="Ajouter un livre">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </button>
         </div>
         {book && (
           <button
             className={book.license ? 'license-badge' : 'license-badge missing'}
             onClick={() => setShowLicense(true)}
-            title={book.license ? `${book.license.name} · © ${book.license.year} ${book.license.holder}` : 'Aucune licence associée'}
+            title={
+              book.license
+                ? `${book.license.name} · © ${book.license.year} ${book.license.holder}`
+                : 'Aucune licence associée'
+            }
           >
             {book.license ? book.license.short : 'Sans licence'}
           </button>
         )}
         {book && board && (
           <button className="read-button" onClick={openReading} title="Mode lecture : le livre seul, page par page (L)">
-            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+            <svg
+              viewBox="0 0 24 24"
+              width="17"
+              height="17"
+              aria-hidden
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinejoin="round"
+            >
               <path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z" />
               <path d="M12 6.5v13" />
             </svg>
@@ -332,9 +418,7 @@ export default function App() {
                 <span className="git-spinner" aria-hidden /> Envoi en cours…
               </>
             ) : (
-              <>
-                Commit et push{(changes || unpushed) > 0 && <span className="git-count">{changes || unpushed}</span>}
-              </>
+              <>Commit et push{(changes || unpushed) > 0 && <span className="git-count">{changes || unpushed}</span>}</>
             )}
           </button>
         )}
@@ -366,7 +450,10 @@ export default function App() {
       )}
 
       {toast && (
-        <div className={`toast ${toast.kind}${toast.conflict ? ' choice' : ''}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
+        <div
+          className={`toast ${toast.kind}${toast.conflict ? ' choice' : ''}`}
+          role={toast.kind === 'error' ? 'alert' : 'status'}
+        >
           <span>{toast.text}</span>
           {toast.reload && (
             <button className="ghost small" onClick={() => window.location.reload()}>
@@ -398,14 +485,25 @@ export default function App() {
       {showNewBook && <NewBookDialog onClose={() => setShowNewBook(false)} onCreated={onCreated} onError={setError} />}
 
       {showDetails && book && (
-        <BookDetailsDialog key={`fiche-${book.slug}`} book={book} onClose={() => setShowDetails(false)} onSaved={onDetailsSaved} onError={setError} />
+        <BookDetailsDialog
+          key={`fiche-${book.slug}`}
+          book={book}
+          onClose={() => setShowDetails(false)}
+          onSaved={onDetailsSaved}
+          onError={setError}
+        />
       )}
 
       {showLicense && book && (
-        <LicenseDialog book={book} onClose={() => setShowLicense(false)} onSaved={(b) => {
+        <LicenseDialog
+          book={book}
+          onClose={() => setShowLicense(false)}
+          onSaved={(b) => {
             setBook(b);
             refreshGit();
-          }} onError={setError} />
+          }}
+          onError={setError}
+        />
       )}
 
       {view === 'parametres' ? (
@@ -414,7 +512,9 @@ export default function App() {
         <div className="empty-library">
           <h1>Aucun livre pour l'instant</h1>
           <p>Importer un texte déjà écrit, ou commencer un nouveau livre.</p>
-          <button className="primary" onClick={() => setShowNewBook(true)}>Ajouter un livre</button>
+          <button className="primary" onClick={() => setShowNewBook(true)}>
+            Ajouter un livre
+          </button>
         </div>
       ) : !book || !board ? (
         <div className="loading">Chargement…</div>
@@ -433,10 +533,20 @@ export default function App() {
           head={git?.available ? git.head : null}
         />
       ) : view === 'storyboard' ? (
-        <StoryboardView slug={slug} board={board} bible={bible} lines={book.lines} onChange={saveBoard} onBoardReplaced={(b) => {
-          setBoard(b);
-          refreshGit();
-        }} onDeleteImage={deleteImage} onGoToLine={goToLine} onError={setError} />
+        <StoryboardView
+          slug={slug}
+          board={board}
+          bible={bible}
+          lines={book.lines}
+          onChange={saveBoard}
+          onBoardReplaced={(b) => {
+            setBoard(b);
+            refreshGit();
+          }}
+          onDeleteImage={deleteImage}
+          onGoToLine={goToLine}
+          onError={setError}
+        />
       ) : (
         <BibleView bible={bible} />
       )}

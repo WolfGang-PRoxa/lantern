@@ -8,7 +8,11 @@ const script = fileURLToPath(import.meta.url);
 
 // Relance ce même script (nouveau code chargé) dans la même fenêtre de commande.
 function relaunch(extra = []) {
-  const child = spawn(process.execPath, [script, ...argv.filter((a) => a !== '--open' && a !== '--skip-update'), '--skip-update', ...extra], { stdio: 'inherit' });
+  const child = spawn(
+    process.execPath,
+    [script, ...argv.filter((a) => a !== '--open' && a !== '--skip-update'), '--skip-update', ...extra],
+    { stdio: 'inherit' },
+  );
   child.on('exit', (code) => process.exit(code ?? 0));
 }
 
@@ -60,13 +64,20 @@ listen()
     console.log(`Lantern est lancé : ${url}`);
     console.log('Fermer cette fenêtre (ou Ctrl+C) arrête Lantern.');
     if (argv.includes('--open')) {
-      const cmd = process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open ${url}` : `xdg-open ${url}`;
+      const cmd =
+        process.platform === 'win32'
+          ? `start "" "${url}"`
+          : process.platform === 'darwin'
+            ? `open ${url}`
+            : `xdg-open ${url}`;
       exec(cmd, () => {});
     }
   })
   .catch((err) => {
     if (err.code === 'EADDRINUSE') {
-      console.error(`Le port ${port} est déjà utilisé : Lantern est peut-être déjà ouvert sur http://localhost:${port}`);
+      console.error(
+        `Le port ${port} est déjà utilisé : Lantern est peut-être déjà ouvert sur http://localhost:${port}`,
+      );
     } else {
       console.error(err);
     }

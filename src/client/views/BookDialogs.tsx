@@ -10,12 +10,32 @@ type DetailKey = keyof BookDetails;
 
 const FIELDS: { key: DetailKey; label: string; placeholder: string; rows?: number }[] = [
   { key: 'pitch', label: "L'idée en une phrase", placeholder: 'Ce que raconte le livre, en quelques mots', rows: 2 },
-  { key: 'synopsis', label: 'Synopsis', placeholder: "Début, développement, fin… ce qu'on sait déjà de l'histoire", rows: 5 },
-  { key: 'univers', label: 'Univers, époque et lieux', placeholder: 'Où et quand se passe l’histoire, les règles du monde', rows: 3 },
-  { key: 'personnages', label: 'Personnages principaux', placeholder: 'Noms, rôles, premières idées (les fiches détaillées vont dans la Bible)', rows: 3 },
+  {
+    key: 'synopsis',
+    label: 'Synopsis',
+    placeholder: "Début, développement, fin… ce qu'on sait déjà de l'histoire",
+    rows: 5,
+  },
+  {
+    key: 'univers',
+    label: 'Univers, époque et lieux',
+    placeholder: 'Où et quand se passe l’histoire, les règles du monde',
+    rows: 3,
+  },
+  {
+    key: 'personnages',
+    label: 'Personnages principaux',
+    placeholder: 'Noms, rôles, premières idées (les fiches détaillées vont dans la Bible)',
+    rows: 3,
+  },
   { key: 'themes', label: 'Thèmes', placeholder: 'Ce dont parle le livre en profondeur', rows: 2 },
   { key: 'ton', label: 'Ton et ambiance', placeholder: 'Sombre, léger, haletant, contemplatif…', rows: 2 },
-  { key: 'notes', label: 'Notes libres', placeholder: 'Tout le reste : idées de scènes, références, questions en suspens…', rows: 4 },
+  {
+    key: 'notes',
+    label: 'Notes libres',
+    placeholder: 'Tout le reste : idées de scènes, références, questions en suspens…',
+    rows: 4,
+  },
 ];
 
 const ACCEPT = '.txt,.md,.markdown,.docx,.odt';
@@ -27,33 +47,56 @@ type Form = { title: string; author: string; genre: string; public: string; deta
 
 function DetailsForm({ form, onChange, autoFocus }: { form: Form; onChange: (f: Form) => void; autoFocus?: boolean }) {
   const set = (patch: Partial<Form>) => onChange({ ...form, ...patch });
-  const setDetail = (key: DetailKey, value: string) => onChange({ ...form, details: { ...form.details, [key]: value } });
+  const setDetail = (key: DetailKey, value: string) =>
+    onChange({ ...form, details: { ...form.details, [key]: value } });
   return (
     <div className="book-form">
       <div className="field-row">
         <label className="field">
           Titre
-          <input value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="Sans titre pour l'instant" autoFocus={autoFocus} />
+          <input
+            value={form.title}
+            onChange={(e) => set({ title: e.target.value })}
+            placeholder="Sans titre pour l'instant"
+            autoFocus={autoFocus}
+          />
         </label>
         <label className="field">
           Auteur
-          <input value={form.author} onChange={(e) => set({ author: e.target.value })} placeholder="Prénom Nom ou pseudonyme" />
+          <input
+            value={form.author}
+            onChange={(e) => set({ author: e.target.value })}
+            placeholder="Prénom Nom ou pseudonyme"
+          />
         </label>
       </div>
       <div className="field-row">
         <label className="field">
           Genre
-          <input value={form.genre} onChange={(e) => set({ genre: e.target.value })} placeholder="Science-fiction, polar, fantasy…" />
+          <input
+            value={form.genre}
+            onChange={(e) => set({ genre: e.target.value })}
+            placeholder="Science-fiction, polar, fantasy…"
+          />
         </label>
         <label className="field">
           Public visé
-          <input value={form.public} onChange={(e) => set({ public: e.target.value })} placeholder="Adultes, jeunesse, tout public…" />
+          <input
+            value={form.public}
+            onChange={(e) => set({ public: e.target.value })}
+            placeholder="Adultes, jeunesse, tout public…"
+          />
         </label>
       </div>
       {FIELDS.map((f) => (
         <label key={f.key} className="field">
           {f.label}
-          <textarea rows={f.rows} value={form.details[f.key] ?? ''} onChange={(e) => setDetail(f.key, e.target.value)} placeholder={f.placeholder} />
+          <textarea
+            rows={f.rows}
+            value={form.details[f.key] ?? ''}
+            onChange={(e) => setDetail(f.key, e.target.value)}
+            placeholder={f.placeholder}
+          />
         </label>
       ))}
     </div>
@@ -110,7 +153,16 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
       const r = await api.readImport(file);
       if (!r.text.trim()) throw new Error('Aucun texte trouvé dans ce fichier.');
       setImported({ ...r, name: file.name });
-      setForm({ ...emptyForm(), title: r.title || file.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim(), author: r.author });
+      setForm({
+        ...emptyForm(),
+        title:
+          r.title ||
+          file.name
+            .replace(/\.[^.]+$/, '')
+            .replace(/[_]+/g, ' ')
+            .trim(),
+        author: r.author,
+      });
       setStep('form');
     } catch (e) {
       setImportError((e as Error).message);
@@ -145,14 +197,34 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
     <div className="dialog-backdrop" onClick={touched ? undefined : onClose}>
       <div className="dialog new-book" role="dialog" aria-label="Ajouter un livre" onClick={(e) => e.stopPropagation()}>
         <header>
-          <h2>{step === 'choice' ? 'Ajouter un livre' : step === 'import' ? 'Importer un fichier' : imported ? 'Nouveau livre importé' : 'Nouveau livre'}</h2>
-          <button className="ghost small" onClick={onClose}>{touched ? 'Annuler' : 'Fermer'}</button>
+          <h2>
+            {step === 'choice'
+              ? 'Ajouter un livre'
+              : step === 'import'
+                ? 'Importer un fichier'
+                : imported
+                  ? 'Nouveau livre importé'
+                  : 'Nouveau livre'}
+          </h2>
+          <button className="ghost small" onClick={onClose}>
+            {touched ? 'Annuler' : 'Fermer'}
+          </button>
         </header>
 
         {step === 'choice' && (
           <div className="new-book-choices">
             <button className="choice-card" onClick={() => setStep('import')}>
-              <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                viewBox="0 0 24 24"
+                width="30"
+                height="30"
+                aria-hidden
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
                 <path d="M14 3v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5" />
               </svg>
@@ -167,12 +239,24 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
                 setStep('form');
               }}
             >
-              <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                viewBox="0 0 24 24"
+                width="30"
+                height="30"
+                aria-hidden
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z" />
                 <path d="M13.5 6.5l4 4" />
               </svg>
               <strong>Commencer un nouveau livre</strong>
-              <span>Une page blanche, et une fiche à remplir si l'envie est là : titre, idée, univers, personnages…</span>
+              <span>
+                Une page blanche, et une fiche à remplir si l'envie est là : titre, idée, univers, personnages…
+              </span>
             </button>
           </div>
         )}
@@ -212,13 +296,19 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
                 }}
               />
             </div>
-            {importError && <p className="import-error" role="alert">{importError}</p>}
+            {importError && (
+              <p className="import-error" role="alert">
+                {importError}
+              </p>
+            )}
             <p className="hint">
-              Le texte est repris tel quel, mot pour mot ; l'italique devient *texte entre astérisques*. Les lignes « Prologue », « Chapitre 1 »… deviennent les
-              chapitres du livre.
+              Le texte est repris tel quel, mot pour mot ; l'italique devient *texte entre astérisques*. Les lignes «
+              Prologue », « Chapitre 1 »… deviennent les chapitres du livre.
             </p>
             <div className="dialog-actions">
-              <button className="ghost" onClick={() => setStep('choice')}>Retour</button>
+              <button className="ghost" onClick={() => setStep('choice')}>
+                Retour
+              </button>
             </div>
           </>
         )}
@@ -232,28 +322,37 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
                   <span className="meta">
                     {' '}
                     · {words.toLocaleString('fr-FR')} mot{words > 1 ? 's' : ''} ·{' '}
-                    {chapters ? `${chapters} chapitre${chapters > 1 ? 's' : ''} repéré${chapters > 1 ? 's' : ''}` : 'aucun titre de chapitre repéré'}
+                    {chapters
+                      ? `${chapters} chapitre${chapters > 1 ? 's' : ''} repéré${chapters > 1 ? 's' : ''}`
+                      : 'aucun titre de chapitre repéré'}
                   </span>
                 </div>
                 {!chapters && (
-                  <p className="hint">Le texte formera un seul bloc dans Édition ; des chapitres pourront être ajoutés ensuite.</p>
+                  <p className="hint">
+                    Le texte formera un seul bloc dans Édition ; des chapitres pourront être ajoutés ensuite.
+                  </p>
                 )}
                 <blockquote className="import-preview">
                   {preview.map((l, i) => (
                     <p key={i}>{l}</p>
                   ))}
                 </blockquote>
-                <button className="ghost small" onClick={() => setStep('import')}>Choisir un autre fichier</button>
+                <button className="ghost small" onClick={() => setStep('import')}>
+                  Choisir un autre fichier
+                </button>
               </div>
             )}
             <p className="hint">
-              Aucun champ n'est obligatoire : tout peut rester vide et se compléter plus tard depuis la fiche du livre (bouton à côté du titre, en haut).
+              Aucun champ n'est obligatoire : tout peut rester vide et se compléter plus tard depuis la fiche du livre
+              (bouton à côté du titre, en haut).
             </p>
             <DetailsForm form={form} onChange={setForm} autoFocus={!imported} />
             <div className="dialog-actions">
               <span className="meta">Dossier du livre : books/…, envoyé sur GitHub avec Commit et push.</span>
               {!imported && (
-                <button className="ghost" onClick={() => setStep('choice')} disabled={creating}>Retour</button>
+                <button className="ghost" onClick={() => setStep('choice')} disabled={creating}>
+                  Retour
+                </button>
               )}
               <button className="primary" onClick={create} disabled={creating}>
                 {creating ? 'Création…' : imported ? 'Créer le livre' : 'Créer et commencer à écrire'}
@@ -320,9 +419,14 @@ export function BookDetailsDialog({ book, onClose, onSaved, onError }: DetailsPr
           <span className={`save-state ${state}`} aria-live="polite">
             {state === 'pending' || state === 'saving' ? 'Enregistrement…' : state === 'saved' ? 'Enregistré' : ''}
           </span>
-          <button className="ghost small" onClick={close}>Fermer</button>
+          <button className="ghost small" onClick={close}>
+            Fermer
+          </button>
         </header>
-        <p className="hint">Tous les champs sont facultatifs et s'enregistrent tout seuls. Le dossier du livre reste books/{book.slug}/, même si le titre change.</p>
+        <p className="hint">
+          Tous les champs sont facultatifs et s'enregistrent tout seuls. Le dossier du livre reste books/{book.slug}/,
+          même si le titre change.
+        </p>
         <DetailsForm form={form} onChange={change} />
       </div>
     </div>

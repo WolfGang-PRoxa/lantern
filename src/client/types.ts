@@ -2,10 +2,18 @@ export type LicenseOption = { id: string; name: string; short: string; url: stri
 
 export type BookLicense = LicenseOption & { holder: string; year: string; file: string };
 
-export type BookSummary = { slug: string; title: string; untitled?: boolean; author?: string; license: BookLicense | null };
+export type BookSummary = {
+  slug: string;
+  title: string;
+  untitled?: boolean;
+  author?: string;
+  license: BookLicense | null;
+};
 
 // Fiche du livre : champs libres, tous facultatifs (book.json, « details »).
-export type BookDetails = Partial<Record<'genre' | 'pitch' | 'synopsis' | 'univers' | 'personnages' | 'themes' | 'ton' | 'public' | 'notes', string>>;
+export type BookDetails = Partial<
+  Record<'genre' | 'pitch' | 'synopsis' | 'univers' | 'personnages' | 'themes' | 'ton' | 'public' | 'notes', string>
+>;
 
 // Fichier importé, lu par Lantern : texte repris tel quel, titre et auteur s'ils figurent dans le document.
 export type ImportedFile = { text: string; title: string; author: string };
@@ -39,7 +47,13 @@ export type BookStyle = {
   dropCap?: boolean;
 };
 
-export type Book = BookSummary & { licenseText: string; lines: string[]; chapters: Chapter[]; style: BookStyle; details: BookDetails };
+export type Book = BookSummary & {
+  licenseText: string;
+  lines: string[];
+  chapters: Chapter[];
+  style: BookStyle;
+  details: BookDetails;
+};
 
 export type ImageStatus = 'a-trier' | 'gardee' | 'favorite' | 'rejetee';
 

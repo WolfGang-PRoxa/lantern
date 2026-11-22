@@ -25,14 +25,36 @@ import {
 import { readImport } from './importers.mjs';
 import { gitStatus, setIdentity, commitAndPush, remoteImage } from './git.mjs';
 import { committedChapters, summarizeChanges } from './changes.mjs';
-import { readSettings, writeSettingsPatch, recordUpdate, getAutostart, setAutostart, githubAccess, githubSignIn, githubSignOut } from './settings.mjs';
+import {
+  readSettings,
+  writeSettingsPatch,
+  recordUpdate,
+  getAutostart,
+  setAutostart,
+  githubAccess,
+  githubSignIn,
+  githubSignOut,
+} from './settings.mjs';
 import { updateLantern, currentVersion } from './update.mjs';
 import { readPrefs, updatePrefs } from './prefs.mjs';
-import { syncBooks, syncView, syncIdle, startSyncLoop, syncModeOf, applySyncMode, driveSuggestions, initDataLocation, beginOwnWrite } from './sync.mjs';
+import {
+  syncBooks,
+  syncView,
+  syncIdle,
+  startSyncLoop,
+  syncModeOf,
+  applySyncMode,
+  driveSuggestions,
+  initDataLocation,
+  beginOwnWrite,
+} from './sync.mjs';
 import { dataGeneration } from './paths.mjs';
 import { changeDataFolder, dataIdle, locationView } from './datafolder.mjs';
 
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((data) => res.json(data)).catch(next);
+const wrap = (fn) => (req, res, next) =>
+  Promise.resolve(fn(req, res))
+    .then((data) => res.json(data))
+    .catch(next);
 
 // hooks.mode : 'desktop' (fenêtre Electron) ou 'browser'.
 // hooks.restart() : relance Lantern pour charger le nouveau code ; hooks.onUpdated(result) : informe le lanceur.
@@ -98,26 +120,46 @@ export function createApp(hooks = {}) {
     await dataIdle().catch(() => {});
     const seen = Number(req.headers['x-lantern-data']);
     if (seen && seen !== dataGeneration())
-      return res.status(409).json({ error: "Des modifications venues d'un autre PC viennent d'arriver : les livres sont rechargés.", code: 'DATA_CHANGED' });
+      return res
+        .status(409)
+        .json({
+          error: "Des modifications venues d'un autre PC viennent d'arriver : les livres sont rechargés.",
+          code: 'DATA_CHANGED',
+        });
     const done = beginOwnWrite();
     res.on('close', done);
     next();
   });
 
-  app.get('/api/books', wrap(() => listBooks()));
+  app.get(
+    '/api/books',
+    wrap(() => listBooks()),
+  );
 
   // Git : seules les requêtes JSON envoyées par l'interface sont acceptées (une page web tierce ne peut pas en forger).
-  const jsonOnly = (req, res, next) => (req.is('application/json') ? next() : res.status(415).json({ error: 'Requête JSON attendue.' }));
+  const jsonOnly = (req, res, next) =>
+    req.is('application/json') ? next() : res.status(415).json({ error: 'Requête JSON attendue.' });
   // Nouveau livre : vierge, ou à partir du texte d'un fichier importé (lu d'abord par /api/import).
-  app.post('/api/books', jsonOnly, wrap((req) => createBook(req.body || {})));
+  app.post(
+    '/api/books',
+    jsonOnly,
+    wrap((req) => createBook(req.body || {})),
+  );
   app.post(
     '/api/import',
     express.raw({ type: 'application/octet-stream', limit: '60mb' }),
     wrap((req) => readImport(req.body, decodeURIComponent(req.headers['x-filename'] || ''))),
   );
-  app.get('/api/git/status', wrap(async () => ({ ...(await gitStatus()), sync: syncView() })));
+  app.get(
+    '/api/git/status',
+    wrap(async () => ({ ...(await gitStatus()), sync: syncView() })),
+  );
   // Synchronisation des livres demandée depuis Paramètres.
-  app.post('/api/sync', jsonOnly, wrap(() => syncBooks({ manual: true })));
+  app.post(
+    '/api/sync',
+    jsonOnly,
+    wrap(() => syncBooks({ manual: true })),
+  );
   // Changement du dossier des données (Paramètres) : les livres y sont déplacés.
   app.put(
     '/api/data-folder',
@@ -132,13 +174,26 @@ export function createApp(hooks = {}) {
     '/api/drive/pick',
     jsonOnly,
     wrap(async (req) => {
-      if (typeof hooks.pickFolder !== 'function') throw Object.assign(new Error('Indique le chemin du dossier.'), { status: 409 });
+      if (typeof hooks.pickFolder !== 'function')
+        throw Object.assign(new Error('Indique le chemin du dossier.'), { status: 409 });
       return { folder: (await hooks.pickFolder(req.body?.purpose === 'data' ? 'data' : 'drive')) || null };
     }),
   );
-  app.put('/api/git/identity', jsonOnly, wrap((req) => setIdentity(req.body)));
-  app.post('/api/git/push', jsonOnly, wrap((req) => commitAndPush(req.body)));
-  app.post('/api/git/summary', jsonOnly, wrap((req) => summarizeChanges(req.body?.paths)));
+  app.put(
+    '/api/git/identity',
+    jsonOnly,
+    wrap((req) => setIdentity(req.body)),
+  );
+  app.post(
+    '/api/git/push',
+    jsonOnly,
+    wrap((req) => commitAndPush(req.body)),
+  );
+  app.post(
+    '/api/git/summary',
+    jsonOnly,
+    wrap((req) => summarizeChanges(req.body?.paths)),
+  );
 
   // Paramètres de ce PC : mises à jour, démarrage avec Windows, accès à GitHub.
   const settingsView = async () => {
@@ -178,7 +233,11 @@ export function createApp(hooks = {}) {
       if (['git', 'drive', 'off'].includes(syncMode)) {
         // Le dossier est vérifié (et les livres copiés) avant d'enregistrer le choix.
         const { folder } = await applySyncMode(syncMode, driveFolder);
-        await writeSettingsPatch(syncMode === 'drive' ? { syncMode, driveFolder: folder, syncBooks: true } : { syncMode, syncBooks: syncMode === 'git' });
+        await writeSettingsPatch(
+          syncMode === 'drive'
+            ? { syncMode, driveFolder: folder, syncBooks: true }
+            : { syncMode, syncBooks: syncMode === 'git' },
+        );
         if (syncMode === 'git') await syncBooks();
       }
       if (typeof autostart === 'boolean') await setAutostart(autostart);
@@ -192,32 +251,82 @@ export function createApp(hooks = {}) {
       const result = await updateLantern();
       await recordUpdate(result);
       hooks.onUpdated?.(result);
-      return { ...result, restartNeeded: result.status === 'updated' && (result.needs.server || result.needs.desktop || result.depsPending), reloadNeeded: result.status === 'updated' };
+      return {
+        ...result,
+        restartNeeded:
+          result.status === 'updated' && (result.needs.server || result.needs.desktop || result.depsPending),
+        reloadNeeded: result.status === 'updated',
+      };
     }),
   );
   app.post(
     '/api/restart',
     jsonOnly,
     wrap(async () => {
-      if (typeof hooks.restart !== 'function') throw Object.assign(new Error('Relance automatique indisponible : fermer Lantern puis le relancer.'), { status: 409 });
+      if (typeof hooks.restart !== 'function')
+        throw Object.assign(new Error('Relance automatique indisponible : fermer Lantern puis le relancer.'), {
+          status: 409,
+        });
       setTimeout(() => hooks.restart(), 300);
       return { restarting: true };
     }),
   );
   // Préférences de l'interface (réglages d'affichage, position de lecture…), gardées sur ce PC.
-  app.get('/api/prefs', wrap(() => readPrefs()));
-  app.put('/api/prefs', jsonOnly, wrap((req) => updatePrefs(req.body)));
-  app.get('/api/github', wrap(() => githubAccess()));
-  app.post('/api/github/signin', jsonOnly, wrap(() => githubSignIn()));
-  app.post('/api/github/signout', jsonOnly, wrap(() => githubSignOut()));
+  app.get(
+    '/api/prefs',
+    wrap(() => readPrefs()),
+  );
+  app.put(
+    '/api/prefs',
+    jsonOnly,
+    wrap((req) => updatePrefs(req.body)),
+  );
+  app.get(
+    '/api/github',
+    wrap(() => githubAccess()),
+  );
+  app.post(
+    '/api/github/signin',
+    jsonOnly,
+    wrap(() => githubSignIn()),
+  );
+  app.post(
+    '/api/github/signout',
+    jsonOnly,
+    wrap(() => githubSignOut()),
+  );
 
-  app.get('/api/licenses', wrap(() => listLicenses()));
-  app.put('/api/books/:slug/license', wrap((req) => saveLicense(req.params.slug, req.body || {})));
-  app.get('/api/books/:slug', wrap((req) => getBook(req.params.slug)));
-  app.put('/api/books/:slug/details', jsonOnly, wrap((req) => saveDetails(req.params.slug, req.body || {})));
-  app.post('/api/books/:slug/chapters', jsonOnly, wrap((req) => addChapter(req.params.slug)));
-  app.put('/api/books/:slug/chapters/:index', wrap((req) => saveChapter(req.params.slug, Number(req.params.index), req.body)));
-  app.put('/api/books/:slug/style', jsonOnly, wrap((req) => saveStyle(req.params.slug, req.body)));
+  app.get(
+    '/api/licenses',
+    wrap(() => listLicenses()),
+  );
+  app.put(
+    '/api/books/:slug/license',
+    wrap((req) => saveLicense(req.params.slug, req.body || {})),
+  );
+  app.get(
+    '/api/books/:slug',
+    wrap((req) => getBook(req.params.slug)),
+  );
+  app.put(
+    '/api/books/:slug/details',
+    jsonOnly,
+    wrap((req) => saveDetails(req.params.slug, req.body || {})),
+  );
+  app.post(
+    '/api/books/:slug/chapters',
+    jsonOnly,
+    wrap((req) => addChapter(req.params.slug)),
+  );
+  app.put(
+    '/api/books/:slug/chapters/:index',
+    wrap((req) => saveChapter(req.params.slug, Number(req.params.index), req.body)),
+  );
+  app.put(
+    '/api/books/:slug/style',
+    jsonOnly,
+    wrap((req) => saveStyle(req.params.slug, req.body)),
+  );
   app.post(
     '/api/books/:slug/style/image',
     express.raw({ type: 'image/*', limit: '30mb' }),
@@ -229,10 +338,22 @@ export function createApp(hooks = {}) {
       }),
     ),
   );
-  app.get('/api/books/:slug/committed', wrap((req) => committedChapters(req.params.slug)));
-  app.get('/api/books/:slug/bible', wrap((req) => getBible(req.params.slug)));
-  app.get('/api/books/:slug/storyboard', wrap((req) => getStoryboard(req.params.slug)));
-  app.put('/api/books/:slug/storyboard', wrap((req) => saveStoryboard(req.params.slug, req.body)));
+  app.get(
+    '/api/books/:slug/committed',
+    wrap((req) => committedChapters(req.params.slug)),
+  );
+  app.get(
+    '/api/books/:slug/bible',
+    wrap((req) => getBible(req.params.slug)),
+  );
+  app.get(
+    '/api/books/:slug/storyboard',
+    wrap((req) => getStoryboard(req.params.slug)),
+  );
+  app.put(
+    '/api/books/:slug/storyboard',
+    wrap((req) => saveStoryboard(req.params.slug, req.body)),
+  );
   app.post(
     '/api/books/:slug/shots/:shotId/images',
     express.raw({ type: 'image/*', limit: '50mb' }),
@@ -263,7 +384,13 @@ export function createApp(hooks = {}) {
     express.static(dir, { fallthrough: true })(req, res, next);
   });
   // Image pas encore sur ce PC : envoyée depuis un autre PC, elle est lue sur GitHub (voir remoteImage).
-  const MEDIA_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
+  const MEDIA_TYPES = {
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+  };
   app.get('/media/:slug/:shot/:file', async (req, res, next) => {
     const rel = `${req.params.shot}/${req.params.file}`;
     const type = MEDIA_TYPES[path.extname(req.params.file).toLowerCase()];
@@ -302,7 +429,13 @@ export function createApp(hooks = {}) {
   app.use((err, req, res, next) => {
     const status = err.status || (err.code === 'ENOENT' ? 404 : 500);
     if (status === 500) console.error(err);
-    res.status(status).json({ error: err.message || 'Erreur inconnue', code: typeof err.code === 'string' ? err.code : undefined, committed: err.committed });
+    res
+      .status(status)
+      .json({
+        error: err.message || 'Erreur inconnue',
+        code: typeof err.code === 'string' ? err.code : undefined,
+        committed: err.committed,
+      });
   });
 
   return app;

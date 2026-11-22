@@ -4,7 +4,7 @@
 
 Lantern transforme un roman en pré-production de film : lecture du texte, découpage en scènes et en plans, bible des personnages, puis tri des images générées pour chaque plan. À terme, les plans pourront être exportés vers un modèle de génération vidéo.
 
-Le premier livre travaillé est *Livre*.
+Le premier livre travaillé est _Livre_.
 
 ## Installation (Windows)
 
@@ -20,11 +20,11 @@ Relancer l'installeur plus tard répare ou met à jour l'installation existante,
 
 Les livres de ce PC (textes, bible, storyboard, images déposées sur les plans, commits pas encore envoyés) ne sont pas rangés avec l'application mais dans le **dossier des données**, `Documents\Lantern` par défaut :
 
-| Emplacement | Contenu |
-| --- | --- |
-| `Documents\Lantern\books\<livre>\` | Les livres |
-| `Documents\Lantern\conflits\` | Versions mises de côté lors d'un désaccord avec GitHub (voir « Synchronisation des livres ») |
-| `Documents\Lantern\.git\` | Copie Git des livres (dossier caché) : historique, commits pas encore envoyés |
+| Emplacement                        | Contenu                                                                                      |
+| ---------------------------------- | -------------------------------------------------------------------------------------------- |
+| `Documents\Lantern\books\<livre>\` | Les livres                                                                                   |
+| `Documents\Lantern\conflits\`      | Versions mises de côté lors d'un désaccord avec GitHub (voir « Synchronisation des livres ») |
+| `Documents\Lantern\.git\`          | Copie Git des livres (dossier caché) : historique, commits pas encore envoyés                |
 
 Une désinstallation ou une réinstallation de Lantern ne touche donc pas aux livres. Le dossier se change dans **Paramètres › Dossier des livres** : les livres y sont déplacés (copiés, vérifiés, puis supprimés de l'ancien dossier ; rien ne reste en double). Le nouveau dossier doit être vide ou ne pas encore exister. Le chemin choisi est enregistré dans `%APPDATA%\Lantern\settings.json` (clé `dataFolder`).
 
@@ -44,13 +44,13 @@ Lantern utilise le compte GitHub connecté dans le navigateur, sans jeton à cr�
 
 Le bouton ⚙ en haut à droite ouvre les paramètres propres au PC :
 
-| Réglage | Effet |
-| --- | --- |
-| Mettre à jour Lantern à chaque lancement | Active ou coupe la mise à jour automatique ; le bouton « Rechercher une mise à jour » la fait à la demande |
-| Lancer Lantern au démarrage de Windows | Ouvre Lantern à l'ouverture de la session |
-| Synchronisation des livres | Avec GitHub (par défaut), avec un dossier Google Drive, ou aucune |
-| Dossier des livres | Dossier des données de ce PC (`Documents\Lantern` par défaut) ; « Changer de dossier » y déplace les livres |
-| Compte GitHub | Connexion par le navigateur, changement de compte, déconnexion |
+| Réglage                                  | Effet                                                                                                       |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Mettre à jour Lantern à chaque lancement | Active ou coupe la mise à jour automatique ; le bouton « Rechercher une mise à jour » la fait à la demande  |
+| Lancer Lantern au démarrage de Windows   | Ouvre Lantern à l'ouverture de la session                                                                   |
+| Synchronisation des livres               | Avec GitHub (par défaut), avec un dossier Google Drive, ou aucune                                           |
+| Dossier des livres                       | Dossier des données de ce PC (`Documents\Lantern` par défaut) ; « Changer de dossier » y déplace les livres |
+| Compte GitHub                            | Connexion par le navigateur, changement de compte, déconnexion                                              |
 
 Les réglages sont enregistrés dans `%APPDATA%\Lantern\settings.json`.
 
@@ -73,15 +73,15 @@ En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm
 
 ## Fonctionnalités
 
-| Vue | Fonctionnalités |
-| --- | --- |
-| Livres | Bouton **+** à côté du titre : importer un fichier (Word `.docx`, LibreOffice `.odt`, texte `.txt`, Markdown `.md`) ou commencer un nouveau livre. Le texte importé est repris mot pour mot (l'italique devient `*texte*`) et les lignes « Prologue », « Chapitre 1 »… deviennent les chapitres. Une fiche (titre, auteur, genre, public, idée en une phrase, synopsis, univers, personnages, thèmes, ton, notes) se remplit à la création ou plus tard avec le bouton à côté du titre ; aucun champ n'est obligatoire et elle s'enregistre toute seule (`details` dans `book.json`). Le menu en haut passe d'un livre à l'autre |
-| Édition | Texte du roman chapitre par chapitre, toujours modifiable et enregistré automatiquement dans le fichier du livre peu après la dernière frappe (il ne reste qu'à l'envoyer avec « Commit et push »), avec les numéros de ligne, le début et l'étendue des scènes, et les plans affichés à côté ; recherche (Ctrl+F) dans tout le livre ; « + Ajouter un chapitre » ajoute un chapitre vide à la fin (un texte sans titre de chapitre forme un seul bloc « Texte », qui devient alors le chapitre 1). Si un enregistrement échoue, le brouillon du chapitre reste gardé sur le PC (point orange dans la liste des chapitres). Un curseur en haut règle la largeur du texte, donc des marges sur les côtés (double-clic : largeur par défaut). Comme dans VS Code, les lignes ajoutées (vert), modifiées (bleu) ou retirées (triangle rouge) depuis le dernier commit sont marquées dans la marge et sur un bandeau à droite (un clic y mène) ; un trait bleu signale dans la liste les chapitres modifiés depuis le dernier commit |
-| Mode lecture | Bouton « Mode lecture » en haut (ou touche L) : le livre seul, en plein écran si voulu, avec des pages à tourner (voir ci-dessous) |
-| Storyboard | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation |
-| Bible | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence |
-| Paramètres | Mises à jour, synchronisation des livres, démarrage avec Windows, compte GitHub |
-| Commit et push | Bouton en haut à droite : liste des fichiers de données modifiés (livres uniquement), choix des fichiers, message de commit proposé d'après ce qui a changé (chapitres retouchés et nombre de paragraphes, notes, prompts, tri des images, points relevés, fiches de la bible, style…), puis envoi sur GitHub. Le bouton luit doucement tant que des changements attendent d'être envoyés, et sursaute à chaque nouveau changement |
+| Vue            | Fonctionnalités                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Livres         | Bouton **+** à côté du titre : importer un fichier (Word `.docx`, LibreOffice `.odt`, texte `.txt`, Markdown `.md`) ou commencer un nouveau livre. Le texte importé est repris mot pour mot (l'italique devient `*texte*`) et les lignes « Prologue », « Chapitre 1 »… deviennent les chapitres. Une fiche (titre, auteur, genre, public, idée en une phrase, synopsis, univers, personnages, thèmes, ton, notes) se remplit à la création ou plus tard avec le bouton à côté du titre ; aucun champ n'est obligatoire et elle s'enregistre toute seule (`details` dans `book.json`). Le menu en haut passe d'un livre à l'autre                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Édition        | Texte du roman chapitre par chapitre, toujours modifiable et enregistré automatiquement dans le fichier du livre peu après la dernière frappe (il ne reste qu'à l'envoyer avec « Commit et push »), avec les numéros de ligne, le début et l'étendue des scènes, et les plans affichés à côté ; recherche (Ctrl+F) dans tout le livre ; « + Ajouter un chapitre » ajoute un chapitre vide à la fin (un texte sans titre de chapitre forme un seul bloc « Texte », qui devient alors le chapitre 1). Si un enregistrement échoue, le brouillon du chapitre reste gardé sur le PC (point orange dans la liste des chapitres). Un curseur en haut règle la largeur du texte, donc des marges sur les côtés (double-clic : largeur par défaut). Comme dans VS Code, les lignes ajoutées (vert), modifiées (bleu) ou retirées (triangle rouge) depuis le dernier commit sont marquées dans la marge et sur un bandeau à droite (un clic y mène) ; un trait bleu signale dans la liste les chapitres modifiés depuis le dernier commit |
+| Mode lecture   | Bouton « Mode lecture » en haut (ou touche L) : le livre seul, en plein écran si voulu, avec des pages à tourner (voir ci-dessous)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Storyboard     | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Bible          | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Paramètres     | Mises à jour, synchronisation des livres, démarrage avec Windows, compte GitHub                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Commit et push | Bouton en haut à droite : liste des fichiers de données modifiés (livres uniquement), choix des fichiers, message de commit proposé d'après ce qui a changé (chapitres retouchés et nombre de paragraphes, notes, prompts, tri des images, points relevés, fiches de la bible, style…), puis envoi sur GitHub. Le bouton luit doucement tant que des changements attendent d'être envoyés, et sursaute à chaque nouveau changement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 La génération d'images depuis Lantern n'est pas encore disponible. En attendant, le prompt d'un plan se copie, l'image se génère dans un service externe, puis se dépose sur le plan.
 
@@ -89,28 +89,28 @@ La génération d'images depuis Lantern n'est pas encore disponible. En attendan
 
 Le mode lecture masque tout sauf le livre et reprend là où la lecture s'était arrêtée (ou au début du chapitre ouvert dans Édition). Le bouton **Aa** règle l'affichage. Les réglages, la position de lecture, l'onglet et le chapitre ouverts ainsi que les modifications non enregistrées sont gardés sur le PC, dans `affichage.json` du dossier des paramètres (`%APPDATA%\Lantern` sous Windows), et retrouvés à chaque lancement.
 
-| Réglage | Choix |
-| --- | --- |
-| Affichage | Page (une page à la fois), Double page (livre ouvert, à partir d'une fenêtre assez large), Défilement (tout le livre en continu) |
-| Thème | Papier, Sépia, Nuit, Lantern |
-| Texte | Taille, police (Palatino, Georgia, sans empattement), interligne, justification |
-| Largeur du texte | En Page et Défilement : part de la largeur de l'écran occupée par le texte (60 % par défaut), ou Auto pour toute la largeur |
-| Illustrations du storyboard | Affiche l'image favorite (ou gardée) de chaque plan au début de son passage |
-| Animation des pages | En double page, la feuille tourne autour de la reliure ; en page simple, la page glisse |
+| Réglage                     | Choix                                                                                                                            |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Affichage                   | Page (une page à la fois), Double page (livre ouvert, à partir d'une fenêtre assez large), Défilement (tout le livre en continu) |
+| Thème                       | Papier, Sépia, Nuit, Lantern                                                                                                     |
+| Texte                       | Taille, police (Palatino, Georgia, sans empattement), interligne, justification                                                  |
+| Largeur du texte            | En Page et Défilement : part de la largeur de l'écran occupée par le texte (60 % par défaut), ou Auto pour toute la largeur      |
+| Illustrations du storyboard | Affiche l'image favorite (ou gardée) de chaque plan au début de son passage                                                      |
+| Animation des pages         | En double page, la feuille tourne autour de la reliure ; en page simple, la page glisse                                          |
 
 ### Style du livre
 
 Le bouton **Style du livre** du mode lecture règle, pour chaque livre, l'apparence de ce qui entoure le texte. Le texte du roman lui-même n'est jamais modifié. Le style est enregistré avec le livre (`style` dans `book.json`, image de décor dans `decor/`) et s'envoie avec « Commit et push » ; chaque réglage laissé vide suit le thème de lecture choisi sur le PC, et un interrupteur permet de n'afficher que le thème de lecture.
 
-| Réglage | Choix |
-| --- | --- |
-| Ambiance | Nuit de lune, Parchemin, Forêt, Braises : point de départ, chaque réglage reste modifiable |
-| Couleurs | Fond autour des pages, page, texte, titres, accent (lettrines, ornements), repères (titres courants, numéros de page) |
-| Décor autour des pages | Uni, vignette, brume, grain, rayures, ou une image (assombrie et floutée au choix) |
-| Cadre des pages | Aucun, filet, double filet, coins |
-| Titres | Police du texte, classique, capitales, moderne |
-| Ornement | Signe de la page de titre et de la fin du livre (❦, ❧, ✦, ⁂, ◆, ☾ ou aucun) |
-| Lettrine | Grande initiale au début de chaque chapitre, ou non |
+| Réglage                | Choix                                                                                                                 |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Ambiance               | Nuit de lune, Parchemin, Forêt, Braises : point de départ, chaque réglage reste modifiable                            |
+| Couleurs               | Fond autour des pages, page, texte, titres, accent (lettrines, ornements), repères (titres courants, numéros de page) |
+| Décor autour des pages | Uni, vignette, brume, grain, rayures, ou une image (assombrie et floutée au choix)                                    |
+| Cadre des pages        | Aucun, filet, double filet, coins                                                                                     |
+| Titres                 | Police du texte, classique, capitales, moderne                                                                        |
+| Ornement               | Signe de la page de titre et de la fin du livre (❦, ❧, ✦, ⁂, ◆, ☾ ou aucun)                                           |
+| Lettrine               | Grande initiale au début de chaque chapitre, ou non                                                                   |
 
 Tourner les pages : flèches du clavier, Espace, Page précédente / suivante, molette, clic sur le bord gauche ou droit de la page, ou glissement du doigt sur écran tactile. Un clic au centre affiche ou masque les barres, qui s'effacent aussi seules pendant la lecture. **Sommaire** mène à un chapitre, la barre du bas à n'importe quelle page, **Rechercher** (Ctrl+F) à chaque occurrence d'un mot dans le livre. F passe en plein écran, Échap quitte le mode lecture.
 
@@ -146,7 +146,7 @@ Réglage **Paramètres › Synchronisation des livres**, activé par défaut. Le
 
 ## Règles
 
-- **Chaque livre a sa licence**, choisie depuis le badge à côté du titre dans l'application. Elle est enregistrée dans `book.json` et rédigée dans le fichier `LICENSE.md` du livre. *Livre* est sous licence **tous droits réservés** ([books/livre/LICENSE.md](books/livre/LICENSE.md)).
+- **Chaque livre a sa licence**, choisie depuis le badge à côté du titre dans l'application. Elle est enregistrée dans `book.json` et rédigée dans le fichier `LICENSE.md` du livre. _Livre_ est sous licence **tous droits réservés** ([books/livre/LICENSE.md](books/livre/LICENSE.md)).
 - **Le texte du roman n'est modifié que par son auteur**, depuis la vue Édition. Lantern ne réécrit jamais le roman de lui-même.
 - Les images déposées sur les plans (`books/<livre>/images/`) font partie des données du livre : elles partent sur GitHub avec « Commit et push » et apparaissent ainsi sur les autres PC. Une image peut être rejetée (masquée, mais gardée) ou supprimée définitivement (elle reste dans l'historique Git).
 
@@ -160,17 +160,17 @@ npm run dev:server    # serveur local (port 4317), relancé à chaque modificati
 npm run dev           # interface avec rechargement à chaud (Vite), dans un second terminal
 ```
 
-| Commande | Effet |
-| --- | --- |
-| `npm start` | Construit l'interface et ouvre Lantern dans le navigateur |
-| `npm run desktop` | Construit l'interface et lance l'application de bureau (Electron) |
-| `npm run serve` | Lance le serveur local sans reconstruire l'interface |
-| `npm run build` | Construit l'interface dans `dist/` |
-| `npm run format` | Met en forme tout le code avec Prettier |
-| `npm run lint` | Vérifie le code avec ESLint |
-| `npm run typecheck` | Vérifie les types TypeScript de l'interface |
-| `npm run check` | Mise en forme (Prettier), ESLint et types : doit passer avant chaque push |
-| `npm test` | Lance les tests (`node --test`) |
+| Commande            | Effet                                                                     |
+| ------------------- | ------------------------------------------------------------------------- |
+| `npm start`         | Construit l'interface et ouvre Lantern dans le navigateur                 |
+| `npm run desktop`   | Construit l'interface et lance l'application de bureau (Electron)         |
+| `npm run serve`     | Lance le serveur local sans reconstruire l'interface                      |
+| `npm run build`     | Construit l'interface dans `dist/`                                        |
+| `npm run format`    | Met en forme tout le code avec Prettier                                   |
+| `npm run lint`      | Vérifie le code avec ESLint                                               |
+| `npm run typecheck` | Vérifie les types TypeScript de l'interface                               |
+| `npm run check`     | Mise en forme (Prettier), ESLint et types : doit passer avant chaque push |
+| `npm test`          | Lance les tests (`node --test`)                                           |
 
 À chaque push, l'intégration continue (`.github/workflows/ci.yml`) lance `npm run check` et `npm test`. Prettier ne touche pas au dossier `books/` : le texte des livres n'est jamais remis en forme.
 
@@ -180,24 +180,24 @@ La version a une seule source, `version` dans `package.json` (format `X.Y.Z`). P
 
 ## Organisation du dépôt
 
-| Dossier | Contenu |
-| --- | --- |
-| `books/livre/` | Le roman (`livre.txt`), sa licence (`LICENSE.md`), sa bible (`bible/`) et son storyboard (`storyboard.json`) |
-| `src/client/` | L'interface (React) |
-| `src/server/` | Le serveur local : lecture et écriture des livres, commits et push, mises à jour, paramètres |
-| `src/desktop/` | La version application de bureau (Electron) et son icône |
-| `installer/` | L'installeur Windows : `install.ps1` (étapes), `lantern.iss` (exécutable Inno Setup), `Installer Lantern.bat` (lancement du script) |
-| `test/` | Tests automatiques (`npm test`) |
-| `.github/workflows/` | Intégration continue (`ci.yml`) et publication des versions (`release.yml`) |
-| `CHANGELOG.md`, `CHANGELOG.fr.md` | Historique des versions (anglais, français) |
-| `Documents\Lantern\` | Sur chaque PC (hors dépôt et hors installation) : dossier des données, copie des livres synchronisée avec `main` |
-| `docs/` | Notes de conception |
+| Dossier                           | Contenu                                                                                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `books/livre/`               | Le roman (`livre.txt`), sa licence (`LICENSE.md`), sa bible (`bible/`) et son storyboard (`storyboard.json`)                   |
+| `src/client/`                     | L'interface (React)                                                                                                                 |
+| `src/server/`                     | Le serveur local : lecture et écriture des livres, commits et push, mises à jour, paramètres                                        |
+| `src/desktop/`                    | La version application de bureau (Electron) et son icône                                                                            |
+| `installer/`                      | L'installeur Windows : `install.ps1` (étapes), `lantern.iss` (exécutable Inno Setup), `Installer Lantern.bat` (lancement du script) |
+| `test/`                           | Tests automatiques (`npm test`)                                                                                                     |
+| `.github/workflows/`              | Intégration continue (`ci.yml`) et publication des versions (`release.yml`)                                                         |
+| `CHANGELOG.md`, `CHANGELOG.fr.md` | Historique des versions (anglais, français)                                                                                         |
+| `Documents\Lantern\`              | Sur chaque PC (hors dépôt et hors installation) : dossier des données, copie des livres synchronisée avec `main`                    |
+| `docs/`                           | Notes de conception                                                                                                                 |
 
 Ajout d'un livre : bouton **+** en haut de l'application, qui crée `books/<nom>/` avec `book.json` (titre, auteur, fiche, fichier texte) et le texte ; le nom du dossier reste le même si le titre change ensuite. La licence se choisit ensuite depuis le badge à côté du titre.
 
 ## Licence
 
-Le code de Lantern n'est pas open source : dépôt privé, tous droits réservés (`"license": "UNLICENSED"` dans `package.json`). Chaque livre a sa propre licence (voir « Règles ») ; *Livre* est sous licence tous droits réservés.
+Le code de Lantern n'est pas open source : dépôt privé, tous droits réservés (`"license": "UNLICENSED"` dans `package.json`). Chaque livre a sa propre licence (voir « Règles ») ; _Livre_ est sous licence tous droits réservés.
 
 ## Documents
 

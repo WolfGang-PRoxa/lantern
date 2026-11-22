@@ -14,13 +14,19 @@ export function diffLines(before: string[], after: string[]): LineChange[] {
   let head = 0;
   while (head < before.length && head < after.length && before[head] === after[head]) head++;
   let tail = 0;
-  while (tail < before.length - head && tail < after.length - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
+  while (
+    tail < before.length - head &&
+    tail < after.length - head &&
+    before[before.length - 1 - tail] === after[after.length - 1 - tail]
+  )
+    tail++;
   const a = before.slice(head, before.length - tail);
   const b = after.slice(head, after.length - tail);
   if (!a.length && !b.length) return [];
   if (!a.length) return [{ kind: 'added', start: head, end: head + b.length, removed: 0 }];
   if (!b.length) return [{ kind: 'deleted', start: head, end: head, removed: a.length }];
-  if (a.length * b.length > MAX_CELLS) return [{ kind: 'modified', start: head, end: head + b.length, removed: a.length }];
+  if (a.length * b.length > MAX_CELLS)
+    return [{ kind: 'modified', start: head, end: head + b.length, removed: a.length }];
 
   // Plus longue sous-suite commune (programmation dynamique, depuis la fin).
   const n = a.length;
@@ -29,7 +35,8 @@ export function diffLines(before: string[], after: string[]): LineChange[] {
   const lcs = new Uint32Array((n + 1) * w);
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      lcs[i * w + j] = a[i] === b[j] ? lcs[(i + 1) * w + j + 1] + 1 : Math.max(lcs[(i + 1) * w + j], lcs[i * w + j + 1]);
+      lcs[i * w + j] =
+        a[i] === b[j] ? lcs[(i + 1) * w + j + 1] + 1 : Math.max(lcs[(i + 1) * w + j], lcs[i * w + j + 1]);
     }
   }
 

@@ -4,7 +4,7 @@
 
 Lantern turns a novel into film pre-production: reading the text, breaking it down into scenes and shots, a character bible, then sorting the images generated for each shot. Eventually, shots will be exportable to a video generation model.
 
-The first book worked on is *Livre*.
+The first book worked on is _Livre_.
 
 ## Installation (Windows)
 
@@ -20,11 +20,11 @@ Running the installer again later repairs or updates the existing installation, 
 
 This PC's books (texts, bible, storyboard, images dropped on shots, commits not yet pushed) are not stored with the application but in the **data folder**, `Documents\Lantern` by default:
 
-| Location | Contents |
-| --- | --- |
-| `Documents\Lantern\books\<book>\` | The books |
-| `Documents\Lantern\conflits\` | Versions set aside during a disagreement with GitHub (see "Book sync") |
-| `Documents\Lantern\.git\` | Git copy of the books (hidden folder): history, commits not yet pushed |
+| Location                          | Contents                                                               |
+| --------------------------------- | ---------------------------------------------------------------------- |
+| `Documents\Lantern\books\<book>\` | The books                                                              |
+| `Documents\Lantern\conflits\`     | Versions set aside during a disagreement with GitHub (see "Book sync") |
+| `Documents\Lantern\.git\`         | Git copy of the books (hidden folder): history, commits not yet pushed |
 
 Uninstalling or reinstalling Lantern therefore does not touch the books. The folder is changed in **Settings › Books folder**: the books are moved there (copied, verified, then deleted from the old folder; nothing is left duplicated). The new folder must be empty or not exist yet. The chosen path is saved in `%APPDATA%\Lantern\settings.json` (key `dataFolder`).
 
@@ -44,13 +44,13 @@ At each launch, Lantern moves to the latest version published on GitHub (Release
 
 The ⚙ button at the top right opens the PC's own settings:
 
-| Setting | Effect |
-| --- | --- |
-| Update Lantern at each launch | Turns automatic updates on or off; the "Check for updates" button runs one on demand |
-| Launch Lantern when Windows starts | Opens Lantern when the session opens |
-| Book sync | With GitHub (default), with a Google Drive folder, or none |
-| Books folder | This PC's data folder (`Documents\Lantern` by default); "Change folder" moves the books there |
-| GitHub account | Browser sign-in, account switch, sign-out |
+| Setting                            | Effect                                                                                        |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- |
+| Update Lantern at each launch      | Turns automatic updates on or off; the "Check for updates" button runs one on demand          |
+| Launch Lantern when Windows starts | Opens Lantern when the session opens                                                          |
+| Book sync                          | With GitHub (default), with a Google Drive folder, or none                                    |
+| Books folder                       | This PC's data folder (`Documents\Lantern` by default); "Change folder" moves the books there |
+| GitHub account                     | Browser sign-in, account switch, sign-out                                                     |
 
 Settings are saved in `%APPDATA%\Lantern\settings.json`.
 
@@ -73,15 +73,15 @@ From the command line, or on macOS and Linux: `npm install` once, then `npm star
 
 ## Features
 
-| View | Features |
-| --- | --- |
-| Books | **+** button next to the title: import a file (Word `.docx`, LibreOffice `.odt`, text `.txt`, Markdown `.md`) or start a new book. Imported text is kept word for word (italics become `*text*`) and lines such as "Prologue", "Chapitre 1"… become chapters. A book sheet (title, author, genre, audience, one-sentence idea, synopsis, world, characters, themes, tone, notes) is filled in at creation or later with the button next to the title; no field is mandatory and it saves itself (`details` in `book.json`). The menu at the top switches between books |
+| View              | Features                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Books             | **+** button next to the title: import a file (Word `.docx`, LibreOffice `.odt`, text `.txt`, Markdown `.md`) or start a new book. Imported text is kept word for word (italics become `*text*`) and lines such as "Prologue", "Chapitre 1"… become chapters. A book sheet (title, author, genre, audience, one-sentence idea, synopsis, world, characters, themes, tone, notes) is filled in at creation or later with the button next to the title; no field is mandatory and it saves itself (`details` in `book.json`). The menu at the top switches between books                                                                                                                                                                                                                                                                                                                                          |
 | Édition (editing) | The novel's text chapter by chapter, always editable and saved automatically to the book's file shortly after the last keystroke (all that remains is to push it with "Commit et push"), with line numbers, the start and extent of scenes, and shots shown alongside; search (Ctrl+F) across the whole book; "+ Ajouter un chapitre" adds an empty chapter at the end (a text with no chapter title forms a single "Texte" block, which then becomes chapter 1). If a save fails, the chapter draft stays kept on the PC (orange dot in the chapter list). A slider at the top sets the text width, hence the side margins (double-click: default width). As in VS Code, lines added (green), modified (blue) or removed (red triangle) since the last commit are marked in the gutter and on a strip on the right (a click goes there); a blue line flags chapters modified since the last commit in the list |
-| Reading mode | "Mode lecture" button at the top (or the L key): the book alone, full screen if desired, with pages to turn (see below) |
-| Storyboard | List of shots, copy of the full prompt, dropping generated images, sorting as favourite, kept or rejected, directing notes |
-| Bible | Sheets for characters, creatures and the visual style, copy of the reference sheet prompts |
-| Settings | Updates, book sync, launch with Windows, GitHub account |
-| Commit et push | Button at the top right: list of modified data files (books only), choice of files, commit message suggested from what changed (chapters edited and number of paragraphs, notes, prompts, image sorting, points raised, bible sheets, style…), then push to GitHub. The button glows softly while changes are waiting to be pushed, and jumps at each new change |
+| Reading mode      | "Mode lecture" button at the top (or the L key): the book alone, full screen if desired, with pages to turn (see below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Storyboard        | List of shots, copy of the full prompt, dropping generated images, sorting as favourite, kept or rejected, directing notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Bible             | Sheets for characters, creatures and the visual style, copy of the reference sheet prompts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Settings          | Updates, book sync, launch with Windows, GitHub account                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Commit et push    | Button at the top right: list of modified data files (books only), choice of files, commit message suggested from what changed (chapters edited and number of paragraphs, notes, prompts, image sorting, points raised, bible sheets, style…), then push to GitHub. The button glows softly while changes are waiting to be pushed, and jumps at each new change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 Generating images from Lantern is not available yet. Meanwhile, a shot's prompt is copied, the image is generated in an external service, then dropped on the shot.
 
@@ -89,28 +89,28 @@ Generating images from Lantern is not available yet. Meanwhile, a shot's prompt 
 
 Reading mode hides everything but the book and resumes where reading stopped (or at the start of the chapter open in Édition). The **Aa** button adjusts the display. Settings, reading position, the open tab and chapter, and unsaved changes are kept on the PC, in `affichage.json` in the settings folder (`%APPDATA%\Lantern` on Windows), and restored at each launch.
 
-| Setting | Choices |
-| --- | --- |
-| Display | Page (one page at a time), Double page (open book, from a wide enough window), Scroll (the whole book continuously) |
-| Theme | Paper, Sepia, Night, Lantern |
-| Text | Size, font (Palatino, Georgia, sans-serif), line spacing, justification |
-| Text width | In Page and Scroll: share of the screen width taken by the text (60% by default), or Auto for the full width |
-| Storyboard illustrations | Shows each shot's favourite (or kept) image at the start of its passage |
-| Page animation | In double page, the sheet turns around the spine; in single page, the page slides |
+| Setting                  | Choices                                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Display                  | Page (one page at a time), Double page (open book, from a wide enough window), Scroll (the whole book continuously) |
+| Theme                    | Paper, Sepia, Night, Lantern                                                                                        |
+| Text                     | Size, font (Palatino, Georgia, sans-serif), line spacing, justification                                             |
+| Text width               | In Page and Scroll: share of the screen width taken by the text (60% by default), or Auto for the full width        |
+| Storyboard illustrations | Shows each shot's favourite (or kept) image at the start of its passage                                             |
+| Page animation           | In double page, the sheet turns around the spine; in single page, the page slides                                   |
 
 ### Book style
 
 The **Style du livre** button in reading mode sets, for each book, the appearance of what surrounds the text. The novel's text itself is never modified. The style is saved with the book (`style` in `book.json`, decor image in `decor/`) and is pushed with "Commit et push"; each setting left empty follows the reading theme chosen on the PC, and a switch shows only the reading theme.
 
-| Setting | Choices |
-| --- | --- |
-| Mood | Moonlit night, Parchment, Forest, Embers: a starting point, each setting stays editable |
-| Colours | Background around the pages, page, text, titles, accent (drop caps, ornaments), markers (running heads, page numbers) |
-| Decor around the pages | Plain, vignette, mist, grain, stripes, or an image (darkened and blurred as desired) |
-| Page frame | None, rule, double rule, corners |
-| Titles | Text font, classic, capitals, modern |
-| Ornament | Sign on the title page and at the end of the book (❦, ❧, ✦, ⁂, ◆, ☾ or none) |
-| Drop cap | Large initial at the start of each chapter, or not |
+| Setting                | Choices                                                                                                               |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Mood                   | Moonlit night, Parchment, Forest, Embers: a starting point, each setting stays editable                               |
+| Colours                | Background around the pages, page, text, titles, accent (drop caps, ornaments), markers (running heads, page numbers) |
+| Decor around the pages | Plain, vignette, mist, grain, stripes, or an image (darkened and blurred as desired)                                  |
+| Page frame             | None, rule, double rule, corners                                                                                      |
+| Titles                 | Text font, classic, capitals, modern                                                                                  |
+| Ornament               | Sign on the title page and at the end of the book (❦, ❧, ✦, ⁂, ◆, ☾ or none)                                          |
+| Drop cap               | Large initial at the start of each chapter, or not                                                                    |
 
 Turning pages: keyboard arrows, Space, Page Up / Page Down, mouse wheel, click on the left or right edge of the page, or a finger swipe on a touch screen. A click in the centre shows or hides the bars, which also fade on their own while reading. **Sommaire** goes to a chapter, the bottom bar to any page, **Rechercher** (Ctrl+F) to each occurrence of a word in the book. F toggles full screen, Escape leaves reading mode.
 
@@ -146,7 +146,7 @@ Setting **Settings › Book sync**, on by default. A PC's books do not live in t
 
 ## Rules
 
-- **Each book has its own licence**, chosen from the badge next to the title in the application. It is saved in `book.json` and written out in the book's `LICENSE.md` file. *Livre* is under an **all rights reserved** licence ([books/livre/LICENSE.md](books/livre/LICENSE.md)).
+- **Each book has its own licence**, chosen from the badge next to the title in the application. It is saved in `book.json` and written out in the book's `LICENSE.md` file. _Livre_ is under an **all rights reserved** licence ([books/livre/LICENSE.md](books/livre/LICENSE.md)).
 - **The novel's text is only modified by its author**, from the Édition view. Lantern never rewrites the novel by itself.
 - Images dropped on shots (`books/<book>/images/`) are part of the book's data: they go to GitHub with "Commit et push" and so appear on the other PCs. An image can be rejected (hidden, but kept) or permanently deleted (it stays in the Git history).
 
@@ -160,17 +160,17 @@ npm run dev:server    # local server (port 4317), restarted on every change
 npm run dev           # interface with hot reload (Vite), in a second terminal
 ```
 
-| Command | Effect |
-| --- | --- |
-| `npm start` | Builds the interface and opens Lantern in the browser |
-| `npm run desktop` | Builds the interface and launches the desktop application (Electron) |
-| `npm run serve` | Starts the local server without rebuilding the interface |
-| `npm run build` | Builds the interface into `dist/` |
-| `npm run format` | Formats all code with Prettier |
-| `npm run lint` | Checks the code with ESLint |
-| `npm run typecheck` | Checks the interface's TypeScript types |
-| `npm run check` | Formatting (Prettier), ESLint and types: must pass before each push |
-| `npm test` | Runs the tests (`node --test`) |
+| Command             | Effect                                                               |
+| ------------------- | -------------------------------------------------------------------- |
+| `npm start`         | Builds the interface and opens Lantern in the browser                |
+| `npm run desktop`   | Builds the interface and launches the desktop application (Electron) |
+| `npm run serve`     | Starts the local server without rebuilding the interface             |
+| `npm run build`     | Builds the interface into `dist/`                                    |
+| `npm run format`    | Formats all code with Prettier                                       |
+| `npm run lint`      | Checks the code with ESLint                                          |
+| `npm run typecheck` | Checks the interface's TypeScript types                              |
+| `npm run check`     | Formatting (Prettier), ESLint and types: must pass before each push  |
+| `npm test`          | Runs the tests (`node --test`)                                       |
 
 On every push, continuous integration (`.github/workflows/ci.yml`) runs `npm run check` and `npm test`. Prettier leaves the `books/` folder alone: book text is never reformatted.
 
@@ -180,24 +180,24 @@ The version has a single source, `version` in `package.json` (format `X.Y.Z`). T
 
 ## Repository layout
 
-| Folder | Contents |
-| --- | --- |
-| `books/livre/` | The novel (`livre.txt`), its licence (`LICENSE.md`), its bible (`bible/`) and its storyboard (`storyboard.json`) |
-| `src/client/` | The interface (React) |
-| `src/server/` | The local server: reading and writing books, commits and push, updates, settings |
-| `src/desktop/` | The desktop application version (Electron) and its icon |
-| `installer/` | The Windows installer: `install.ps1` (steps), `lantern.iss` (Inno Setup executable), `Installer Lantern.bat` (script launcher) |
-| `test/` | Automated tests (`npm test`) |
-| `.github/workflows/` | Continuous integration (`ci.yml`) and version publishing (`release.yml`) |
-| `CHANGELOG.md`, `CHANGELOG.fr.md` | Version history (English, French) |
-| `Documents\Lantern\` | On each PC (outside the repository and the installation): data folder, copy of the books synced with `main` |
-| `docs/` | Design notes |
+| Folder                            | Contents                                                                                                                       |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `books/livre/`               | The novel (`livre.txt`), its licence (`LICENSE.md`), its bible (`bible/`) and its storyboard (`storyboard.json`)          |
+| `src/client/`                     | The interface (React)                                                                                                          |
+| `src/server/`                     | The local server: reading and writing books, commits and push, updates, settings                                               |
+| `src/desktop/`                    | The desktop application version (Electron) and its icon                                                                        |
+| `installer/`                      | The Windows installer: `install.ps1` (steps), `lantern.iss` (Inno Setup executable), `Installer Lantern.bat` (script launcher) |
+| `test/`                           | Automated tests (`npm test`)                                                                                                   |
+| `.github/workflows/`              | Continuous integration (`ci.yml`) and version publishing (`release.yml`)                                                       |
+| `CHANGELOG.md`, `CHANGELOG.fr.md` | Version history (English, French)                                                                                              |
+| `Documents\Lantern\`              | On each PC (outside the repository and the installation): data folder, copy of the books synced with `main`                    |
+| `docs/`                           | Design notes                                                                                                                   |
 
 Adding a book: **+** button at the top of the application, which creates `books/<name>/` with `book.json` (title, author, book sheet, text file) and the text; the folder name stays the same if the title changes later. The licence is then chosen from the badge next to the title.
 
 ## License
 
-Lantern's code is not open source: private repository, all rights reserved (`"license": "UNLICENSED"` in `package.json`). Each book has its own licence (see "Rules"); *Livre* is under an all rights reserved licence.
+Lantern's code is not open source: private repository, all rights reserved (`"license": "UNLICENSED"` in `package.json`). Each book has its own licence (see "Rules"); _Livre_ is under an all rights reserved licence.
 
 ## Documents
 

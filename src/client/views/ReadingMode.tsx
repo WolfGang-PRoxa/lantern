@@ -75,7 +75,11 @@ const THEMES: { id: Theme; label: string }[] = [
 ];
 
 const FONTS: { id: Font; label: string; family: string }[] = [
-  { id: 'livre', label: 'Palatino', family: "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif" },
+  {
+    id: 'livre',
+    label: 'Palatino',
+    family: "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif",
+  },
   { id: 'georgia', label: 'Georgia', family: "Georgia, Cambria, 'Times New Roman', serif" },
   { id: 'moderne', label: 'Sans', family: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
 ];
@@ -206,7 +210,7 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
   };
   const themeColors = useMemo(() => themeColorsOf(prefs.theme), [prefs.theme]);
   const applied = prefs.bookStyle ? style : {};
-  const ornament = applied.ornament === 'aucun' ? '' : applied.ornament ?? '❦';
+  const ornament = applied.ornament === 'aucun' ? '' : (applied.ornament ?? '❦');
   const { vars: styleVars, attrs: styleAttrs } = bookStyleProps(applied, book.slug);
   // Réglages du style qui changent la hauteur des titres ou des débuts de chapitre : il faut refaire la mise en page.
   const typeKey = `${applied.titleFont ?? ''}|${applied.dropCap ?? ''}`;
@@ -273,7 +277,10 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
   const marksByLine = useMemo(() => {
     const map = new Map<number, Mark[]>();
     for (const m of matches) {
-      const mark: Mark = m === active ? { start: m.start, end: m.end, className: 'hit current' } : { start: m.start, end: m.end, className: 'hit' };
+      const mark: Mark =
+        m === active
+          ? { start: m.start, end: m.end, className: 'hit current' }
+          : { start: m.start, end: m.end, className: 'hit' };
       map.set(m.line, [...(map.get(m.line) ?? []), mark]);
     }
     return map;
@@ -320,7 +327,11 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
       <section key="title" className="rm-title-page" data-line={titleLine || 1}>
         <h1>{book.title}</h1>
         {book.author && <div className="rm-author">{book.author}</div>}
-        {ornament && <div className="rm-ornament" aria-hidden>{ornament}</div>}
+        {ornament && (
+          <div className="rm-ornament" aria-hidden>
+            {ornament}
+          </div>
+        )}
       </section>,
     );
     while (front.length && !book.lines[front[front.length - 1] - 1].trim()) front.pop();
@@ -328,12 +339,13 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
 
     for (const c of chapters) {
       const { label, name } = splitTitle(c.title);
-      if (!c.implicit) out.push(
-        <header key={`h-${c.index}`} className="rm-chapter" data-line={c.headingLine} data-chapter={c.index}>
-          {label && <div className="rm-chapter-label">{label}</div>}
-          <h2>{name}</h2>
-        </header>,
-      );
+      if (!c.implicit)
+        out.push(
+          <header key={`h-${c.index}`} className="rm-chapter" data-line={c.headingLine} data-chapter={c.index}>
+            {label && <div className="rm-chapter-label">{label}</div>}
+            <h2>{name}</h2>
+          </header>,
+        );
       // Les lignes vides en début et fin de chapitre ne servent qu'à séparer les titres.
       let from = c.startLine;
       let to = c.endLine;
@@ -343,7 +355,18 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [book.slug, book.lines, book.title, book.author, chapters, firstHeading, illustrations, prefs.illustrations, marksByLine, ornament]);
+  }, [
+    book.slug,
+    book.lines,
+    book.title,
+    book.author,
+    chapters,
+    firstHeading,
+    illustrations,
+    prefs.illustrations,
+    marksByLine,
+    ornament,
+  ]);
 
   // ----- Géométrie -----
 
@@ -416,7 +439,9 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
     const left = flow.getBoundingClientRect().left;
     const pageOf = (el: Element) => Math.max(0, Math.floor((el.getBoundingClientRect().left - left + 2) / stride));
     const list: { line: number; page: number }[] = [];
-    flow.querySelectorAll<HTMLElement>('[data-line]').forEach((el) => list.push({ line: Number(el.dataset.line), page: pageOf(el) }));
+    flow
+      .querySelectorAll<HTMLElement>('[data-line]')
+      .forEach((el) => list.push({ line: Number(el.dataset.line), page: pageOf(el) }));
     const total = pageOf(end) + 1;
     setPages(total);
     setStarts(list);
@@ -428,7 +453,21 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
     }
     setPage(Math.min(last, p - (p % cols)));
     setInstant(true);
-  }, [scroll, box.w, box.h, stride, textH, cols, prefs.size, prefs.font, prefs.spacing, prefs.justify, content, relayout, typeKey]);
+  }, [
+    scroll,
+    box.w,
+    box.h,
+    stride,
+    textH,
+    cols,
+    prefs.size,
+    prefs.font,
+    prefs.spacing,
+    prefs.justify,
+    content,
+    relayout,
+    typeKey,
+  ]);
 
   useEffect(() => {
     if (!instant) return;
@@ -543,7 +582,9 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
     setCurrent(i < 0 ? 0 : i);
   };
   const moveMatch = (delta: 1 | -1) =>
-    setCurrent((c) => (matches.length ? (Math.min(c, matches.length - 1) + delta + matches.length) % matches.length : 0));
+    setCurrent((c) =>
+      matches.length ? (Math.min(c, matches.length - 1) + delta + matches.length) % matches.length : 0,
+    );
 
   // Aller au résultat courant : la page qui le contient, ou le défilement jusqu'à lui.
   useEffect(() => {
@@ -556,7 +597,10 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
         el.scrollIntoView({ block: 'center' });
         return;
       }
-      const p = Math.max(0, Math.floor((el.getBoundingClientRect().left - flow.getBoundingClientRect().left + 2) / stride));
+      const p = Math.max(
+        0,
+        Math.floor((el.getBoundingClientRect().left - flow.getBoundingClientRect().left + 2) / stride),
+      );
       if (p < page || p >= page + step) go(p, active.line);
     });
     return () => cancelAnimationFrame(id);
@@ -666,7 +710,8 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
   if (scroll) {
     status = `${Math.round(progress * 100)} %`;
   } else {
-    status = double && page + 1 < pages ? `Pages ${page + 1}-${page + 2} sur ${pages}` : `Page ${page + 1} sur ${pages}`;
+    status =
+      double && page + 1 < pages ? `Pages ${page + 1}-${page + 2} sur ${pages}` : `Page ${page + 1} sur ${pages}`;
     const c = chapterAtPage(page + step - 1);
     if (c) {
       const nextStart = headingPages[c.index + 1] ?? pages;
@@ -771,7 +816,11 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
           </div>
         )}
         <div className="rm-tools">
-          <button className={searching ? 'rm-button on' : 'rm-button'} onClick={openSearch} title="Rechercher dans le livre (Ctrl+F)">
+          <button
+            className={searching ? 'rm-button on' : 'rm-button'}
+            onClick={openSearch}
+            title="Rechercher dans le livre (Ctrl+F)"
+          >
             Rechercher
           </button>
           <button
@@ -795,7 +844,11 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
           >
             <span className="rm-aa">Aa</span>
           </button>
-          <button className="rm-button" onClick={toggleFullscreen} title={fullscreen ? 'Quitter le plein écran (F)' : 'Plein écran (F)'}>
+          <button
+            className="rm-button"
+            onClick={toggleFullscreen}
+            title={fullscreen ? 'Quitter le plein écran (F)' : 'Plein écran (F)'}
+          >
             {fullscreen ? 'Fenêtre' : 'Plein écran'}
           </button>
         </div>
@@ -834,7 +887,9 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
             <Row label="Affichage">
               <Choice options={LAYOUTS} value={prefs.layout} onChange={(v) => set('layout', v)} />
             </Row>
-            {prefs.layout === 'double' && box.w < 900 && <p className="rm-note">Fenêtre trop étroite : une seule page est affichée.</p>}
+            {prefs.layout === 'double' && box.w < 900 && (
+              <p className="rm-note">Fenêtre trop étroite : une seule page est affichée.</p>
+            )}
             <Row label="Thème">
               <div className="rm-swatches">
                 {THEMES.map((t) => (
@@ -851,7 +906,12 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
             </Row>
             <Row label="Taille">
               <div className="rm-size">
-                <button className="rm-step" onClick={() => set('size', Math.max(MIN_SIZE, prefs.size - 1))} disabled={prefs.size <= MIN_SIZE} aria-label="Réduire le texte">
+                <button
+                  className="rm-step"
+                  onClick={() => set('size', Math.max(MIN_SIZE, prefs.size - 1))}
+                  disabled={prefs.size <= MIN_SIZE}
+                  aria-label="Réduire le texte"
+                >
                   A−
                 </button>
                 <input
@@ -862,7 +922,12 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
                   onChange={(e) => set('size', Number(e.target.value))}
                   aria-label="Taille du texte"
                 />
-                <button className="rm-step big" onClick={() => set('size', Math.min(MAX_SIZE, prefs.size + 1))} disabled={prefs.size >= MAX_SIZE} aria-label="Agrandir le texte">
+                <button
+                  className="rm-step big"
+                  onClick={() => set('size', Math.min(MAX_SIZE, prefs.size + 1))}
+                  disabled={prefs.size >= MAX_SIZE}
+                  aria-label="Agrandir le texte"
+                >
                   A+
                 </button>
                 <span className="rm-value">{prefs.size} px</span>
@@ -900,24 +965,44 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
               </Row>
             )}
             <label className="rm-check">
-              <input type="checkbox" className="switch" checked={prefs.justify} onChange={(e) => set('justify', e.target.checked)} />
+              <input
+                type="checkbox"
+                className="switch"
+                checked={prefs.justify}
+                onChange={(e) => set('justify', e.target.checked)}
+              />
               Texte justifié
             </label>
             <label className="rm-check">
-              <input type="checkbox" className="switch" checked={prefs.illustrations} onChange={(e) => set('illustrations', e.target.checked)} />
+              <input
+                type="checkbox"
+                className="switch"
+                checked={prefs.illustrations}
+                onChange={(e) => set('illustrations', e.target.checked)}
+              />
               <span>
                 Illustrations du storyboard
                 <span className="rm-note">
-                  {illustrations.size ? 'Images favorites ou gardées, placées au début de leur plan.' : 'Aucune image favorite ou gardée pour le moment.'}
+                  {illustrations.size
+                    ? 'Images favorites ou gardées, placées au début de leur plan.'
+                    : 'Aucune image favorite ou gardée pour le moment.'}
                 </span>
               </span>
             </label>
             <label className="rm-check">
-              <input type="checkbox" className="switch" checked={prefs.animation} onChange={(e) => set('animation', e.target.checked)} />
+              <input
+                type="checkbox"
+                className="switch"
+                checked={prefs.animation}
+                onChange={(e) => set('animation', e.target.checked)}
+              />
               Animation des pages
             </label>
             <div className="rm-settings-foot">
-              <button className="rm-link" onClick={() => setPrefs({ ...DEFAULTS, layout: prefs.layout, bookStyle: prefs.bookStyle })}>
+              <button
+                className="rm-link"
+                onClick={() => setPrefs({ ...DEFAULTS, layout: prefs.layout, bookStyle: prefs.bookStyle })}
+              >
                 Réglages par défaut
               </button>
             </div>
@@ -926,24 +1011,49 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
       </div>
 
       {scroll ? (
-        <div className="rm-scroll" ref={(el) => { scrollRef.current = el; stageRef.current = el; }} onScroll={onScroll} tabIndex={-1} onClick={() => setPanel(null)}>
+        <div
+          className="rm-scroll"
+          ref={(el) => {
+            scrollRef.current = el;
+            stageRef.current = el;
+          }}
+          onScroll={onScroll}
+          tabIndex={-1}
+          onClick={() => setPanel(null)}
+        >
           {bookFlow}
         </div>
       ) : (
-        <div className="rm-stage" ref={stageRef} onWheel={onWheel} onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
+        <div
+          className="rm-stage"
+          ref={stageRef}
+          onWheel={onWheel}
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
+        >
           {box.w > 0 && (
-            <div className={`rm-book${double ? ' double' : ''}${narrow ? ' narrow' : ''}`} style={{ width: cols * stride, height: pageH }}>
+            <div
+              className={`rm-book${double ? ' double' : ''}${narrow ? ' narrow' : ''}`}
+              style={{ width: cols * stride, height: pageH }}
+            >
               {Array.from({ length: cols }, (_, i) => {
                 const p = page + i;
                 const side = double ? (i === 0 ? 'left' : 'right') : 'single';
                 return (
                   <div key={i} className={`rm-sheet ${side}`} style={{ left: i * stride, width: stride }}>
-                    <div className="rm-running" style={{ height: headH }}>{running(p, side)}</div>
-                    <div className="rm-folio" style={{ height: footH }}>{folio(p)}</div>
+                    <div className="rm-running" style={{ height: headH }}>
+                      {running(p, side)}
+                    </div>
+                    <div className="rm-folio" style={{ height: footH }}>
+                      {folio(p)}
+                    </div>
                   </div>
                 );
               })}
-              <div className="rm-window" style={{ left: padX, top: headH, width: cols * textW + (cols - 1) * gap, height: textH }}>
+              <div
+                className="rm-window"
+                style={{ left: padX, top: headH, width: cols * textW + (cols - 1) * gap, height: textH }}
+              >
                 {bookFlow}
               </div>
               {flip && double && (
@@ -1043,9 +1153,13 @@ function PageFace({
   }, [source, page, g.stride]);
   return (
     <div className={`rm-sheet ${side} rm-face ${className}`} style={style}>
-      <div className="rm-running" style={{ height: g.headH }}>{header(page, side)}</div>
+      <div className="rm-running" style={{ height: g.headH }}>
+        {header(page, side)}
+      </div>
       <div className="rm-window" ref={holder} style={{ left: g.padX, top: g.headH, width: g.textW, height: g.textH }} />
-      <div className="rm-folio" style={{ height: g.footH }}>{folio(page)}</div>
+      <div className="rm-folio" style={{ height: g.footH }}>
+        {folio(page)}
+      </div>
       <div className="rm-face-shade" />
     </div>
   );
@@ -1087,8 +1201,16 @@ function PageFlip({
     );
     const [front, back] = Array.from(el.querySelectorAll<HTMLElement>('.rm-face-shade'));
     front?.animate([{ opacity: 0 }, { opacity: 0.45 }], { duration: FLIP_MS / 2, easing: 'ease-in', fill: 'forwards' });
-    back?.animate([{ opacity: 0.45 }, { opacity: 0.45, offset: 0.5 }, { opacity: 0 }], { duration: FLIP_MS, easing: 'ease-out', fill: 'forwards' });
-    reveal.current?.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: FLIP_MS, easing: 'ease-in', fill: 'forwards' });
+    back?.animate([{ opacity: 0.45 }, { opacity: 0.45, offset: 0.5 }, { opacity: 0 }], {
+      duration: FLIP_MS,
+      easing: 'ease-out',
+      fill: 'forwards',
+    });
+    reveal.current?.animate([{ opacity: 0.55 }, { opacity: 0 }], {
+      duration: FLIP_MS,
+      easing: 'ease-in',
+      fill: 'forwards',
+    });
     turn.finished.then(onDone, () => {});
     return () => turn.cancel();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1097,17 +1219,26 @@ function PageFlip({
   const face = { source, geometry: g, header, folio };
   // En avant : la page de gauche reste, la page de droite tourne (recto : ancienne droite, verso : nouvelle gauche).
   // En arrière : la page de droite reste, la page de gauche tourne (recto : ancienne gauche, verso : nouvelle droite).
-  const still = dir > 0 ? { page: from, side: 'left' as Side, left: 0 } : { page: from + 1, side: 'right' as Side, left: g.stride };
+  const still =
+    dir > 0 ? { page: from, side: 'left' as Side, left: 0 } : { page: from + 1, side: 'right' as Side, left: g.stride };
   const front = dir > 0 ? { page: from + 1, side: 'right' as Side } : { page: from, side: 'left' as Side };
   const back = dir > 0 ? { page: from + 2, side: 'left' as Side } : { page: from - 1, side: 'right' as Side };
   return (
     <div className="rm-flip" aria-hidden>
       <PageFace {...face} page={still.page} side={still.side} style={{ left: still.left, width: g.stride }} />
-      <div ref={reveal} className={`rm-flip-reveal ${dir > 0 ? 'right' : 'left'}`} style={{ left: dir > 0 ? g.stride : 0, width: g.stride }} />
+      <div
+        ref={reveal}
+        className={`rm-flip-reveal ${dir > 0 ? 'right' : 'left'}`}
+        style={{ left: dir > 0 ? g.stride : 0, width: g.stride }}
+      />
       <div
         ref={leaf}
         className="rm-leaf"
-        style={{ left: dir > 0 ? g.stride : 0, width: g.stride, transformOrigin: dir > 0 ? 'left center' : 'right center' }}
+        style={{
+          left: dir > 0 ? g.stride : 0,
+          width: g.stride,
+          transformOrigin: dir > 0 ? 'left center' : 'right center',
+        }}
       >
         <PageFace {...face} page={front.page} side={front.side} className="front" style={{ left: 0, width: '100%' }} />
         <PageFace {...face} page={back.page} side={back.side} className="back" style={{ left: 0, width: '100%' }} />

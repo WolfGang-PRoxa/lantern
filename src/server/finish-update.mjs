@@ -51,5 +51,10 @@ if (done.error) {
 
 if (launch && !done.error) {
   const electron = createRequire(path.join(ROOT, 'package.json'))('electron');
-  spawn(electron, [ROOT, '--skip-update', ...(background ? ['--autostart'] : [])], { cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: false }).unref();
+  spawn(electron, [ROOT, '--skip-update', ...(background ? ['--autostart'] : [])], {
+    cwd: ROOT,
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: false,
+  }).unref();
 }

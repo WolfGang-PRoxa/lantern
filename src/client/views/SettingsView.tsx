@@ -8,14 +8,32 @@ type Props = { onError: (msg: string) => void; onSynced?: () => void };
 const formatDate = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : '';
 
-function Switch({ checked, disabled, onChange, label, hint }: { checked: boolean; disabled?: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
+function Switch({
+  checked,
+  disabled,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  hint?: string;
+}) {
   return (
     <label className={disabled ? 'setting disabled' : 'setting'}>
       <span className="setting-text">
         <span>{label}</span>
         {hint && <span className="meta">{hint}</span>}
       </span>
-      <input type="checkbox" className="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input
+        type="checkbox"
+        className="switch"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
     </label>
   );
 }
@@ -47,7 +65,11 @@ const SYNC_MODES: { id: SyncMode; label: string; hint: string }[] = [
     label: 'Avec un dossier Google Drive',
     hint: "Les livres sont rangés dans un dossier de Google Drive sur ce PC ; Google Drive pour ordinateur les fait passer sur les autres PC, sans Git. Attention : si le même livre est modifié sur deux PC avant que Drive ait fait passer les changements, c'est Google Drive qui tranche, sans rien demander (en général, le dernier enregistrement l'emporte).",
   },
-  { id: 'off', label: 'Aucune', hint: "Rien n'arrive tout seul : les livres des autres PC arrivent seulement lors d'un « Commit et push »." },
+  {
+    id: 'off',
+    label: 'Aucune',
+    hint: "Rien n'arrive tout seul : les livres des autres PC arrivent seulement lors d'un « Commit et push ».",
+  },
 ];
 
 export default function SettingsView({ onError, onSynced }: Props) {
@@ -69,11 +91,14 @@ export default function SettingsView({ onError, onSynced }: Props) {
   const [movingData, setMovingData] = useState(false);
 
   useEffect(() => {
-    api.settings().then((s) => {
-      setSettings(s);
-      setFolder(s.driveFolder || s.driveSuggestions[0] || '');
-      setDataInput(s.dataFolder.folder || '');
-    }, (e) => onError(e.message));
+    api.settings().then(
+      (s) => {
+        setSettings(s);
+        setFolder(s.driveFolder || s.driveSuggestions[0] || '');
+        setDataInput(s.dataFolder.folder || '');
+      },
+      (e) => onError(e.message),
+    );
     testAccess();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -232,7 +257,13 @@ export default function SettingsView({ onError, onSynced }: Props) {
           <span className="setting-text">
             <span>
               Version installée : {version.app}
-              {version.commit && <span className="meta"> · {version.commit}{version.date && ` du ${formatDate(version.date)}`}</span>}
+              {version.commit && (
+                <span className="meta">
+                  {' '}
+                  · {version.commit}
+                  {version.date && ` du ${formatDate(version.date)}`}
+                </span>
+              )}
             </span>
             {settings.lastCheck && (
               <span className="meta">
@@ -245,7 +276,11 @@ export default function SettingsView({ onError, onSynced }: Props) {
           </button>
         </div>
         {update && (
-          <div className={update.status === 'updated' || update.status === 'up-to-date' ? 'update-result' : 'update-result warn-box'}>
+          <div
+            className={
+              update.status === 'updated' || update.status === 'up-to-date' ? 'update-result' : 'update-result warn-box'
+            }
+          >
             <p>{update.message}</p>
             {update.commits.length > 0 && (
               <ul>
@@ -297,7 +332,12 @@ export default function SettingsView({ onError, onSynced }: Props) {
             <label className="field">
               Dossier Google Drive où ranger les livres (le même sur chaque PC)
               <span className="drive-input">
-                <input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="G:\Mon Drive\Lantern" spellCheck={false} />
+                <input
+                  value={folder}
+                  onChange={(e) => setFolder(e.target.value)}
+                  placeholder="G:\Mon Drive\Lantern"
+                  spellCheck={false}
+                />
                 {settings.canPickFolder && (
                   <button className="ghost" onClick={pickFolder} disabled={saving === 'syncMode'}>
                     Parcourir…
@@ -316,19 +356,25 @@ export default function SettingsView({ onError, onSynced }: Props) {
               </p>
             )}
             <p className="meta">
-              Google Drive pour ordinateur doit être installé et connecté sur chaque PC. Les livres de ce PC qui ne sont pas encore dans le dossier y sont
-              copiés ; ceux qui y sont déjà (venus d'un autre PC) sont gardés tels quels. « Commit et push » n'est plus utilisé pour les livres dans ce mode.
+              Google Drive pour ordinateur doit être installé et connecté sur chaque PC. Les livres de ce PC qui ne sont
+              pas encore dans le dossier y sont copiés ; ceux qui y sont déjà (venus d'un autre PC) sont gardés tels
+              quels. « Commit et push » n'est plus utilisé pour les livres dans ce mode.
             </p>
             <p className="drive-warning">
-              Conflits : avec Google Drive, Lantern ne peut pas fusionner deux versions d'un même fichier. Si un livre est modifié sur deux PC avant que Drive
-              ait fait passer les changements, c'est Drive qui tranche (en général, le dernier enregistrement l'emporte et l'autre version est perdue ou gardée
-              à part par Drive). Avec GitHub, Lantern fusionne et demande quelle version garder pour un même passage.
+              Conflits : avec Google Drive, Lantern ne peut pas fusionner deux versions d'un même fichier. Si un livre
+              est modifié sur deux PC avant que Drive ait fait passer les changements, c'est Drive qui tranche (en
+              général, le dernier enregistrement l'emporte et l'autre version est perdue ou gardée à part par Drive).
+              Avec GitHub, Lantern fusionne et demande quelle version garder pour un même passage.
             </p>
             <div className="button-group">
               <button
                 className="primary"
                 onClick={() => chooseMode('drive', folder)}
-                disabled={saving === 'syncMode' || !folder.trim() || (settings.syncMode === 'drive' && folder.trim() === settings.driveFolder)}
+                disabled={
+                  saving === 'syncMode' ||
+                  !folder.trim() ||
+                  (settings.syncMode === 'drive' && folder.trim() === settings.driveFolder)
+                }
               >
                 {settings.syncMode === 'drive' ? 'Changer de dossier' : 'Utiliser ce dossier'}
               </button>
@@ -346,7 +392,9 @@ export default function SettingsView({ onError, onSynced }: Props) {
               <span className={SYNC_OK.has(settings.sync.status) ? '' : 'status-bad'}>
                 {syncing ? 'Synchronisation…' : settings.sync.message || 'Pas encore synchronisé depuis le lancement.'}
               </span>
-              {settings.sync.at && <span className="meta">Dernière synchronisation le {formatDate(settings.sync.at)}</span>}
+              {settings.sync.at && (
+                <span className="meta">Dernière synchronisation le {formatDate(settings.sync.at)}</span>
+              )}
             </span>
             {settings.syncMode === 'git' && (
               <button className="ghost" onClick={syncNow} disabled={syncing}>
@@ -358,8 +406,9 @@ export default function SettingsView({ onError, onSynced }: Props) {
         {settings.sync.conflicts.length > 0 && (
           <div className="update-result warn-box">
             <p>
-              Lors de la mise en place, ces fichiers avaient changé à la fois sur ce PC et sur GitHub, de façon incompatible. La version de GitHub a été gardée ;
-              celle de ce PC est mise de côté dans le dossier <code>conflits</code> du dossier des livres :
+              Lors de la mise en place, ces fichiers avaient changé à la fois sur ce PC et sur GitHub, de façon
+              incompatible. La version de GitHub a été gardée ; celle de ce PC est mise de côté dans le dossier{' '}
+              <code>conflits</code> du dossier des livres :
             </p>
             <ul>
               {settings.sync.conflicts.map((f) => (
@@ -376,12 +425,15 @@ export default function SettingsView({ onError, onSynced }: Props) {
           <span className="setting-text">
             <span>
               <code>{settings.dataFolder.active || settings.dataFolder.folder}</code>
-              {settings.dataFolder.active && settings.dataFolder.active === settings.dataFolder.defaultFolder && <span className="meta"> · par défaut</span>}
+              {settings.dataFolder.active && settings.dataFolder.active === settings.dataFolder.defaultFolder && (
+                <span className="meta"> · par défaut</span>
+              )}
             </span>
             <span className="meta">
-              Les livres de ce PC (textes, storyboard, images, bible…) et leurs commits pas encore envoyés vivent ici, hors du dossier d'installation de
-              Lantern : désinstaller ou réinstaller Lantern ne les efface pas.
-              {settings.syncMode === 'drive' && ' En mode Google Drive, les livres utilisés sont ceux du dossier Google Drive ; ce dossier garde la copie GitHub.'}
+              Les livres de ce PC (textes, storyboard, images, bible…) et leurs commits pas encore envoyés vivent ici,
+              hors du dossier d'installation de Lantern : désinstaller ou réinstaller Lantern ne les efface pas.
+              {settings.syncMode === 'drive' &&
+                ' En mode Google Drive, les livres utilisés sont ceux du dossier Google Drive ; ce dossier garde la copie GitHub.'}
             </span>
           </span>
           {!dataOpen && (
@@ -396,7 +448,12 @@ export default function SettingsView({ onError, onSynced }: Props) {
             <label className="field">
               Nouveau dossier pour les livres (vide ou pas encore créé)
               <span className="drive-input">
-                <input value={dataInput} onChange={(e) => setDataInput(e.target.value)} placeholder="D:\Lantern" spellCheck={false} />
+                <input
+                  value={dataInput}
+                  onChange={(e) => setDataInput(e.target.value)}
+                  placeholder="D:\Lantern"
+                  spellCheck={false}
+                />
                 {settings.canPickFolder && (
                   <button className="ghost" onClick={pickDataFolder} disabled={movingData}>
                     Parcourir…
@@ -413,7 +470,8 @@ export default function SettingsView({ onError, onSynced }: Props) {
               </p>
             )}
             <p className="meta">
-              Les livres y sont déplacés : copiés, vérifiés (même liste de fichiers, mêmes tailles), puis supprimés de l'ancien dossier. Rien ne reste en double.
+              Les livres y sont déplacés : copiés, vérifiés (même liste de fichiers, mêmes tailles), puis supprimés de
+              l'ancien dossier. Rien ne reste en double.
             </p>
             <div className="button-group">
               <button
@@ -435,7 +493,11 @@ export default function SettingsView({ onError, onSynced }: Props) {
         <h2>Démarrage</h2>
         <Switch
           label="Lancer Lantern au démarrage de Windows"
-          hint={autostart.available ? "Lantern démarre en arrière-plan à l'ouverture de la session. Fermer sa fenêtre la laisse aussi ouverte en arrière-plan : son icône dans la zone de notification la rouvre." : autostart.reason}
+          hint={
+            autostart.available
+              ? "Lantern démarre en arrière-plan à l'ouverture de la session. Fermer sa fenêtre la laisse aussi ouverte en arrière-plan : son icône dans la zone de notification la rouvre."
+              : autostart.reason
+          }
           checked={autostart.enabled}
           disabled={!autostart.available || saving === 'autostart'}
           onChange={(v) => save('autostart', v)}
@@ -447,7 +509,13 @@ export default function SettingsView({ onError, onSynced }: Props) {
         <div className="setting-row">
           <span className="setting-text">
             <span className={access ? (access.ok ? 'status-ok' : 'status-bad') : 'meta'}>
-              {signingIn ? 'Connexion en cours : terminer dans le navigateur…' : testing ? 'Vérification…' : access ? `● ${access.message}` : ''}
+              {signingIn
+                ? 'Connexion en cours : terminer dans le navigateur…'
+                : testing
+                  ? 'Vérification…'
+                  : access
+                    ? `● ${access.message}`
+                    : ''}
             </span>
             {access?.remote && <span className="meta">Dépôt : {access.remote}</span>}
           </span>
@@ -462,7 +530,11 @@ export default function SettingsView({ onError, onSynced }: Props) {
                 </button>
               </>
             ) : (
-              <button className="primary" onClick={signIn} disabled={signingIn || testing || (access !== null && !access.canSignIn)}>
+              <button
+                className="primary"
+                onClick={signIn}
+                disabled={signingIn || testing || (access !== null && !access.canSignIn)}
+              >
                 Se connecter avec GitHub
               </button>
             )}
@@ -470,9 +542,13 @@ export default function SettingsView({ onError, onSynced }: Props) {
         </div>
         {signError && <p className="git-error">{signError}</p>}
         <p className="meta">
-          La connexion sert aux mises à jour et au bouton « Commit et push ». Elle s'ouvre dans le navigateur, sur la session GitHub déjà ouverte : il suffit
-          d'autoriser l'accès. Windows la garde ensuite dans son Gestionnaire d'identifiants, jamais dans le dépôt.
-          {access && !access.canSignIn && access.reason !== 'no-repo' && ' Git Credential Manager (fourni avec Git pour Windows) est nécessaire pour se connecter.'}
+          La connexion sert aux mises à jour et au bouton « Commit et push ». Elle s'ouvre dans le navigateur, sur la
+          session GitHub déjà ouverte : il suffit d'autoriser l'accès. Windows la garde ensuite dans son Gestionnaire
+          d'identifiants, jamais dans le dépôt.
+          {access &&
+            !access.canSignIn &&
+            access.reason !== 'no-repo' &&
+            ' Git Credential Manager (fourni avec Git pour Windows) est nécessaire pour se connecter.'}
         </p>
       </section>
     </div>

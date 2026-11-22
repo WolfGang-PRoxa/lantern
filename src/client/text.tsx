@@ -11,7 +11,11 @@ export function Inline({ text }: { text: string }) {
   return (
     <>
       {parts.map((p, i) =>
-        p.length > 2 && p.startsWith('*') && p.endsWith('*') ? <em key={i}>{p.slice(1, -1)}</em> : <Fragment key={i}>{p}</Fragment>,
+        p.length > 2 && p.startsWith('*') && p.endsWith('*') ? (
+          <em key={i}>{p.slice(1, -1)}</em>
+        ) : (
+          <Fragment key={i}>{p}</Fragment>
+        ),
       )}
     </>
   );
@@ -49,7 +53,12 @@ export function Marked({ text, marks }: { text: string; marks?: Mark[] }) {
     let j = i + 1;
     while (j < text.length && !hidden[j] && italic[j] === it && markAt[j] === mk) j++;
     let node: ReactNode = text.slice(i, j);
-    if (mk) node = <mark className={mk.className} id={mk.start === i || markAt[i - 1] !== mk ? mk.id : undefined}>{node}</mark>;
+    if (mk)
+      node = (
+        <mark className={mk.className} id={mk.start === i || markAt[i - 1] !== mk ? mk.id : undefined}>
+          {node}
+        </mark>
+      );
     if (it) node = <em>{node}</em>;
     parts.push(<Fragment key={i}>{node}</Fragment>);
     i = j;
@@ -70,7 +79,8 @@ export function lineKind(line: string): LineKind {
 export const chapterOfLine = (chapters: Chapter[], line: number) =>
   chapters.find((c) => line >= c.headingLine && line <= c.endLine) ?? chapters[0];
 
-export const scenesIn = (scenes: Scene[], c: Chapter) => scenes.filter((s) => s.lines[0] <= c.endLine && s.lines[1] >= c.headingLine);
+export const scenesIn = (scenes: Scene[], c: Chapter) =>
+  scenes.filter((s) => s.lines[0] <= c.endLine && s.lines[1] >= c.headingLine);
 
 // « Chapitre 1 : Mission d’Amiral » → { label: « Chapitre 1 », name: « Mission d’Amiral » }.
 export function splitTitle(title: string): { label: string; name: string } {

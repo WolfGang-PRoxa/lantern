@@ -21,8 +21,16 @@ async function atHead(rel) {
   }
 }
 
-const existsAtHead = (rel) => git(['cat-file', '-e', `HEAD:${rel}`]).then(() => true, () => false);
-const exists = (rel) => fs.stat(path.join(dataRoot(), rel)).then((st) => st.isFile(), () => false);
+const existsAtHead = (rel) =>
+  git(['cat-file', '-e', `HEAD:${rel}`]).then(
+    () => true,
+    () => false,
+  );
+const exists = (rel) =>
+  fs.stat(path.join(dataRoot(), rel)).then(
+    (st) => st.isFile(),
+    () => false,
+  );
 
 async function current(rel) {
   return fs.readFile(path.join(dataRoot(), rel), 'utf-8').catch(() => null);
@@ -40,7 +48,8 @@ async function bookMeta(slug) {
   return parse(await fs.readFile(path.join(bookDir(slug), 'book.json'), 'utf-8').catch(() => null)) || {};
 }
 
-const chaptersOf = (lines) => splitChapters(lines).map((c) => ({ title: c.title, lines: lines.slice(c.startLine - 1, c.endLine) }));
+const chaptersOf = (lines) =>
+  splitChapters(lines).map((c) => ({ title: c.title, lines: lines.slice(c.startLine - 1, c.endLine) }));
 
 /** Texte de chaque chapitre au dernier commit : { available, chapters: [{ title, lines }] }. */
 export async function committedChapters(slug) {
@@ -61,7 +70,8 @@ export async function committedChapters(slug) {
 const plural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 
 function list(items, max = 3) {
-  if (items.length <= max) return items.length > 1 ? `${items.slice(0, -1).join(', ')} et ${items.at(-1)}` : items[0] || '';
+  if (items.length <= max)
+    return items.length > 1 ? `${items.slice(0, -1).join(', ')} et ${items.at(-1)}` : items[0] || '';
   return `${items.slice(0, max).join(', ')} et ${items.length - max} autre${items.length - max > 1 ? 's' : ''}`;
 }
 
@@ -102,11 +112,18 @@ function describeText(before, after) {
     if (edited) parts.push(`${plural(edited, 'paragraphe retouché', 'paragraphes retouchés')}`);
     const noun = (n, verb) => `${plural(n, `paragraphe ${verb}`, `paragraphes ${verb}s`)}`;
     if (added > edited) parts.push(edited ? `${plural(added - edited, 'ajouté')}` : noun(added, 'ajouté'));
-    if (removed > edited) parts.push(edited || added > edited ? `${plural(removed - edited, 'retiré')}` : noun(removed, 'retiré'));
-    changed.push({ title: c.title === o.title ? c.title : `${o.title} → ${c.title}`, detail: parts.join(', ') || 'mise en forme' });
+    if (removed > edited)
+      parts.push(edited || added > edited ? `${plural(removed - edited, 'retiré')}` : noun(removed, 'retiré'));
+    changed.push({
+      title: c.title === o.title ? c.title : `${o.title} → ${c.title}`,
+      detail: parts.join(', ') || 'mise en forme',
+    });
   });
   old.forEach((o, j) => !used.has(j) && changed.push({ title: o.title, detail: 'chapitre retiré' }));
-  if (!changed.length) return before.join('\n') === after.join('\n') ? null : { short: 'texte (mise en forme)', lines: ['Texte : mise en forme hors chapitres.'] };
+  if (!changed.length)
+    return before.join('\n') === after.join('\n')
+      ? null
+      : { short: 'texte (mise en forme)', lines: ['Texte : mise en forme hors chapitres.'] };
   // Dans le sujet, « Chapitre 3 : Le titre » devient « chapitre 3 ».
   const labels = changed.map((c) => c.title.split(/\s*(?::|→)\s*/)[0]);
   const numbers = labels.map((l) => l.match(/^chap(?:itre)?\.?\s*(\d+)$/i)?.[1]);
@@ -128,9 +145,18 @@ function describeStoryboard(before, after) {
   const oldScenes = new Map((b.scenes || []).map((s) => [s.id, s]));
   const newIds = new Set((a.scenes || []).map((s) => s.id));
   const r = {
-    scenesAdded: [], scenesRemoved: [], sceneNotes: [], sceneEdits: [],
-    shotsAdded: [], shotsRemoved: [], shotNotes: [], prompts: [], shotEdits: [],
-    imagesAdded: 0, imagesRemoved: 0, sorted: {},
+    scenesAdded: [],
+    scenesRemoved: [],
+    sceneNotes: [],
+    sceneEdits: [],
+    shotsAdded: [],
+    shotsRemoved: [],
+    shotNotes: [],
+    prompts: [],
+    shotEdits: [],
+    imagesAdded: 0,
+    imagesRemoved: 0,
+    sorted: {},
   };
   for (const s of a.scenes || []) {
     const o = oldScenes.get(s.id);
@@ -150,7 +176,8 @@ function describeStoryboard(before, after) {
       }
       if (!same(q.note, p.note)) r.shotNotes.push(p.id);
       if (!same(q.prompt, p.prompt)) r.prompts.push(p.id);
-      if (['number', 'framing', 'description', 'textLines', 'characters'].some((k) => !same(q[k], p[k]))) r.shotEdits.push(p.id);
+      if (['number', 'framing', 'description', 'textLines', 'characters'].some((k) => !same(q[k], p[k])))
+        r.shotEdits.push(p.id);
       const oldImages = new Map((q.images || []).map((im) => [im.file, im]));
       const files = new Set((p.images || []).map((im) => im.file));
       for (const im of p.images || []) {
@@ -171,9 +198,17 @@ function describeStoryboard(before, after) {
 
   const lines = [];
   const short = [];
-  if (r.scenesAdded.length || r.scenesRemoved.length || r.sceneEdits.length || r.shotsAdded.length || r.shotsRemoved.length || r.shotEdits.length) {
+  if (
+    r.scenesAdded.length ||
+    r.scenesRemoved.length ||
+    r.sceneEdits.length ||
+    r.shotsAdded.length ||
+    r.shotsRemoved.length ||
+    r.shotEdits.length
+  ) {
     short.push('découpage');
-    const ids = (arr, one, many, verb) => `${arr.length > 1 ? many : one} ${list(arr, 6)} ${verb}${arr.length > 1 ? 's' : ''}`;
+    const ids = (arr, one, many, verb) =>
+      `${arr.length > 1 ? many : one} ${list(arr, 6)} ${verb}${arr.length > 1 ? 's' : ''}`;
     if (r.scenesAdded.length) lines.push(ids(r.scenesAdded, 'scène', 'scènes', 'ajoutée'));
     if (r.scenesRemoved.length) lines.push(ids(r.scenesRemoved, 'scène', 'scènes', 'retirée'));
     if (r.sceneEdits.length) lines.push(ids(r.sceneEdits, 'scène', 'scènes', 'modifiée'));
@@ -193,7 +228,9 @@ function describeStoryboard(before, after) {
   const sortedCount = Object.values(r.sorted).reduce((x, y) => x + y, 0);
   if (sortedCount) {
     short.push('tri des images');
-    const detail = Object.entries(r.sorted).map(([s, n]) => `${n} ${STATUS[s] || s}${n > 1 && !/s$/.test(STATUS[s] || s) ? 's' : ''}`);
+    const detail = Object.entries(r.sorted).map(
+      ([s, n]) => `${n} ${STATUS[s] || s}${n > 1 && !/s$/.test(STATUS[s] || s) ? 's' : ''}`,
+    );
     lines.push(`tri de ${plural(sortedCount, 'image')} (${detail.join(', ')})`);
   }
   if (r.imagesAdded || r.imagesRemoved) {
@@ -303,7 +340,11 @@ export async function summarizeChanges(paths) {
     const fiches = [...bible.added, ...bible.changed, ...bible.removed];
     if (fiches.length) {
       short.push(fiches.length > 2 ? `bible (${fiches.length} fiches)` : `bible (${list(fiches)})`);
-      const fiche = (arr, verb) => `Bible : ${arr.length > 1 ? 'fiches' : 'fiche'} ${list(arr.map((n) => `« ${n} »`), 8)} ${verb}${arr.length > 1 ? 's' : ''}`;
+      const fiche = (arr, verb) =>
+        `Bible : ${arr.length > 1 ? 'fiches' : 'fiche'} ${list(
+          arr.map((n) => `« ${n} »`),
+          8,
+        )} ${verb}${arr.length > 1 ? 's' : ''}`;
       if (bible.added.length) body.push(fiche(bible.added, 'ajoutée'));
       if (bible.changed.length) body.push(fiche(bible.changed, 'modifiée'));
       if (bible.removed.length) body.push(fiche(bible.removed, 'retirée'));
@@ -320,5 +361,9 @@ export async function summarizeChanges(paths) {
       subject = join();
     }
   }
-  return { subject, body: body.length > 1 || (body.length === 1 && !subject.includes(body[0])) ? body.map((l) => `- ${l}`).join('\n') : '' };
+  return {
+    subject,
+    body:
+      body.length > 1 || (body.length === 1 && !subject.includes(body[0])) ? body.map((l) => `- ${l}`).join('\n') : '',
+  };
 }

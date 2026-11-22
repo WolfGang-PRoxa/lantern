@@ -16,7 +16,8 @@ const DEFAULTS = { autoUpdate: true, syncBooks: true, syncMode: null, driveFolde
 
 export function settingsDir() {
   if (process.env.LANTERN_SETTINGS_DIR) return process.env.LANTERN_SETTINGS_DIR;
-  if (process.platform === 'win32') return path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Lantern');
+  if (process.platform === 'win32')
+    return path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Lantern');
   return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'lantern');
 }
 
@@ -65,7 +66,9 @@ const RUN_NAME = 'Lantern';
 
 function reg(args) {
   return new Promise((resolve, reject) =>
-    execFile('reg', args, { windowsHide: true, timeout: 15_000 }, (err, stdout) => (err ? reject(err) : resolve(stdout))),
+    execFile('reg', args, { windowsHide: true, timeout: 15_000 }, (err, stdout) =>
+      err ? reject(err) : resolve(stdout),
+    ),
   );
 }
 
@@ -73,8 +76,14 @@ export const electronExe = (root = ROOT) => path.join(root, 'node_modules', 'ele
 export const autostartCommand = (root = ROOT) => `"${electronExe(root)}" "${root}" --autostart`;
 
 export async function getAutostart() {
-  if (process.platform !== 'win32') return { available: false, enabled: false, reason: 'Disponible seulement sous Windows.' };
-  if (!existsSync(electronExe())) return { available: false, enabled: false, reason: "L'application de bureau n'est pas installée (lancer « Installer Lantern »)." };
+  if (process.platform !== 'win32')
+    return { available: false, enabled: false, reason: 'Disponible seulement sous Windows.' };
+  if (!existsSync(electronExe()))
+    return {
+      available: false,
+      enabled: false,
+      reason: "L'application de bureau n'est pas installée (lancer « Installer Lantern »).",
+    };
   try {
     const out = await reg(['query', RUN_KEY, '/v', RUN_NAME]);
     return { available: true, enabled: true, current: out.includes(electronExe()) };
@@ -108,12 +117,19 @@ function parseCredential(out) {
 }
 
 const credentialInput = (username) => `protocol=https\nhost=github.com\n${username ? `username=${username}\n` : ''}\n`;
-const configuredUsername = (root) => gitIn(root, ['config', '--get', USERNAME_KEY]).then((o) => o.trim(), () => '');
+const configuredUsername = (root) =>
+  gitIn(root, ['config', '--get', USERNAME_KEY]).then(
+    (o) => o.trim(),
+    () => '',
+  );
 
 // Identifiants GitHub déjà enregistrés pour Git (sans jamais ouvrir de fenêtre).
 async function storedCredential(root) {
   try {
-    const out = await gitIn(root, ['credential', 'fill'], { input: credentialInput(await configuredUsername(root)), timeout: 15_000 });
+    const out = await gitIn(root, ['credential', 'fill'], {
+      input: credentialInput(await configuredUsername(root)),
+      timeout: 15_000,
+    });
     const cred = parseCredential(out);
     return cred.password ? cred : null;
   } catch {
@@ -125,7 +141,11 @@ async function storedCredential(root) {
 async function accountOf(cred) {
   try {
     const res = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${cred.password}`, Accept: 'application/vnd.github+json', 'User-Agent': 'Lantern' },
+      headers: {
+        Authorization: `Bearer ${cred.password}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'Lantern',
+      },
     });
     if (res.status === 401) return { valid: false };
     if (!res.ok) return { valid: true, login: cred.username || null };
@@ -150,7 +170,13 @@ export async function githubAccess(root = ROOT) {
   try {
     remote = (await gitIn(root, ['remote', 'get-url', 'origin'])).trim();
   } catch {
-    return { ok: false, connected: false, canSignIn: false, reason: 'no-repo', message: "Ce dossier n'est pas relié à GitHub (installation sans Git)." };
+    return {
+      ok: false,
+      connected: false,
+      canSignIn: false,
+      reason: 'no-repo',
+      message: "Ce dossier n'est pas relié à GitHub (installation sans Git).",
+    };
   }
   const [cred, canSignIn] = await Promise.all([storedCredential(root), credentialManagerAvailable(root)]);
   const account = cred ? await accountOf(cred) : { valid: false };
@@ -171,7 +197,10 @@ export async function githubAccess(root = ROOT) {
       ...base,
       ok: false,
       reason,
-      message: reason === 'auth' ? `Le compte ${account.login || 'connecté'} n'a pas accès au dépôt de Lantern : se connecter avec un autre compte.` : message,
+      message:
+        reason === 'auth'
+          ? `Le compte ${account.login || 'connecté'} n'a pas accès au dépôt de Lantern : se connecter avec un autre compte.`
+          : message,
     };
   }
 }
@@ -198,11 +227,20 @@ export function githubSignIn(root = ROOT) {
   if (signingIn) return signingIn;
   signingIn = (async () => {
     if (!(await credentialManagerAvailable(root)))
-      throw Object.assign(new Error("Git Credential Manager est introuvable : réinstaller Git pour Windows (options par défaut), puis réessayer."), { status: 409 });
+      throw Object.assign(
+        new Error(
+          'Git Credential Manager est introuvable : réinstaller Git pour Windows (options par défaut), puis réessayer.',
+        ),
+        { status: 409 },
+      );
     const helpers = (await gitIn(root, ['config', '--get-all', 'credential.helper']).catch(() => '')).trim();
     if (!/manager/.test(helpers)) await gitIn(root, ['config', '--add', 'credential.helper', 'manager']);
     const dir = dataDir();
-    if (dir && dir !== ROOT && !/manager/.test(await gitIn(dir, ['config', '--get-all', 'credential.helper']).catch(() => '')))
+    if (
+      dir &&
+      dir !== ROOT &&
+      !/manager/.test(await gitIn(dir, ['config', '--get-all', 'credential.helper']).catch(() => ''))
+    )
       await alsoInDataCopy(['config', '--add', 'credential.helper', 'manager']);
 
     await forgetCredential(root);
@@ -213,7 +251,11 @@ export function githubSignIn(root = ROOT) {
       });
     } catch (err) {
       const { reason, message } = explainNetworkError(err);
-      if (reason === 'auth') throw Object.assign(new Error("La connexion à GitHub n'a pas abouti (fenêtre fermée, ou compte sans accès au dépôt)."), { status: 400 });
+      if (reason === 'auth')
+        throw Object.assign(
+          new Error("La connexion à GitHub n'a pas abouti (fenêtre fermée, ou compte sans accès au dépôt)."),
+          { status: 400 },
+        );
       throw Object.assign(new Error(message), { status: 502 });
     }
     const cred = await storedCredential(root);

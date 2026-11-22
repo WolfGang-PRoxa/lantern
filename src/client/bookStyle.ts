@@ -46,22 +46,70 @@ export const PRESETS: { id: string; label: string; style: BookStyle }[] = [
   {
     id: 'lune',
     label: 'Nuit de lune',
-    style: { background: '#0a0f17', page: '#121a26', text: '#cfd6e0', titles: '#e9edf3', accent: '#9fb7d9', marks: '#6b7a90', decor: 'brume', frame: 'filet', titleFont: 'capitales', ornament: '☾', dropCap: true },
+    style: {
+      background: '#0a0f17',
+      page: '#121a26',
+      text: '#cfd6e0',
+      titles: '#e9edf3',
+      accent: '#9fb7d9',
+      marks: '#6b7a90',
+      decor: 'brume',
+      frame: 'filet',
+      titleFont: 'capitales',
+      ornament: '☾',
+      dropCap: true,
+    },
   },
   {
     id: 'parchemin',
     label: 'Parchemin',
-    style: { background: '#3b2a1a', page: '#efe2c4', text: '#3a2a18', titles: '#5a3410', accent: '#8a4b12', marks: '#8a7354', decor: 'vignette', frame: 'double', titleFont: 'classique', ornament: '❦', dropCap: true },
+    style: {
+      background: '#3b2a1a',
+      page: '#efe2c4',
+      text: '#3a2a18',
+      titles: '#5a3410',
+      accent: '#8a4b12',
+      marks: '#8a7354',
+      decor: 'vignette',
+      frame: 'double',
+      titleFont: 'classique',
+      ornament: '❦',
+      dropCap: true,
+    },
   },
   {
     id: 'foret',
     label: 'Forêt',
-    style: { background: '#0f1a14', page: '#f1efe6', text: '#23251f', titles: '#2f4a36', accent: '#5d7f3e', marks: '#7b806f', decor: 'grain', frame: 'coins', titleFont: 'texte', ornament: '❧', dropCap: true },
+    style: {
+      background: '#0f1a14',
+      page: '#f1efe6',
+      text: '#23251f',
+      titles: '#2f4a36',
+      accent: '#5d7f3e',
+      marks: '#7b806f',
+      decor: 'grain',
+      frame: 'coins',
+      titleFont: 'texte',
+      ornament: '❧',
+      dropCap: true,
+    },
   },
   {
     id: 'braises',
     label: 'Braises',
-    style: { background: '#140b08', page: '#1b1411', text: '#e5d6c8', titles: '#f2c48d', accent: '#e07a3a', marks: '#8c7462', decor: 'brume', frame: 'aucun', titleFont: 'capitales', ornament: '✦', dropCap: true },
+    style: {
+      background: '#140b08',
+      page: '#1b1411',
+      text: '#e5d6c8',
+      titles: '#f2c48d',
+      accent: '#e07a3a',
+      marks: '#8c7462',
+      decor: 'brume',
+      frame: 'aucun',
+      titleFont: 'capitales',
+      ornament: '✦',
+      dropCap: true,
+    },
   },
 ];
 
@@ -77,7 +125,10 @@ function luminance(hex: string) {
 }
 
 // Variables CSS et attributs à poser sur la racine du mode lecture.
-export function bookStyleProps(style: BookStyle, slug: string): { vars: CSSProperties; attrs: Record<string, string | undefined> } {
+export function bookStyleProps(
+  style: BookStyle,
+  slug: string,
+): { vars: CSSProperties; attrs: Record<string, string | undefined> } {
   const vars: Record<string, string> = {};
   for (const f of COLOR_FIELDS) {
     const value = style[f.key];
@@ -104,7 +155,8 @@ export function bookStyleProps(style: BookStyle, slug: string): { vars: CSSPrope
   return {
     vars: vars as CSSProperties,
     attrs: {
-      'data-decor': style.decor && style.decor !== 'aucun' && (style.decor !== 'image' || style.image) ? style.decor : undefined,
+      'data-decor':
+        style.decor && style.decor !== 'aucun' && (style.decor !== 'image' || style.image) ? style.decor : undefined,
       'data-frame': style.frame && style.frame !== 'aucun' ? style.frame : undefined,
       'data-titles': style.titleFont === 'capitales' ? 'capitales' : undefined,
       'data-dropcap': style.dropCap === false ? 'off' : undefined,

@@ -20,7 +20,16 @@ type Props = {
   onUpload: (file: File) => void;
 };
 
-export default function BookStylePanel({ title, style, enabled, themeColors, saveState, onEnabled, onChange, onUpload }: Props) {
+export default function BookStylePanel({
+  title,
+  style,
+  enabled,
+  themeColors,
+  saveState,
+  onEnabled,
+  onChange,
+  onUpload,
+}: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const set = <K extends keyof BookStyle>(key: K, value: BookStyle[K] | undefined) => {
     const next = { ...style };
@@ -35,7 +44,8 @@ export default function BookStylePanel({ title, style, enabled, themeColors, sav
       <div>
         <h3>Style du livre</h3>
         <p className="rm-note">
-          Décor et couleurs autour du texte de « {title} ». Enregistré avec le livre : il suit le livre sur tous les PC après un Commit et push. Le texte du roman n'est jamais modifié.
+          Décor et couleurs autour du texte de « {title} ». Enregistré avec le livre : il suit le livre sur tous les PC
+          après un Commit et push. Le texte du roman n'est jamais modifié.
         </p>
       </div>
 
@@ -55,9 +65,19 @@ export default function BookStylePanel({ title, style, enabled, themeColors, sav
                 key={p.id}
                 className={preset?.id === p.id ? 'rm-preset on' : 'rm-preset'}
                 style={{ background: p.style.page, color: p.style.titles }}
-                onClick={() => onChange({ ...p.style, ...(style.image ? { image: style.image, imageDim: style.imageDim, imageBlur: style.imageBlur } : {}) })}
+                onClick={() =>
+                  onChange({
+                    ...p.style,
+                    ...(style.image
+                      ? { image: style.image, imageDim: style.imageDim, imageBlur: style.imageBlur }
+                      : {}),
+                  })
+                }
               >
-                <span className="rm-preset-page" style={{ background: p.style.background, borderColor: p.style.accent }} />
+                <span
+                  className="rm-preset-page"
+                  style={{ background: p.style.background, borderColor: p.style.accent }}
+                />
                 {p.label}
               </button>
             ))}
@@ -71,14 +91,23 @@ export default function BookStylePanel({ title, style, enabled, themeColors, sav
               return (
                 <div key={f.key} className={value ? 'rm-color set' : 'rm-color'}>
                   <label title={value ? f.hint : `${f.hint} · suit le thème de lecture`}>
-                    <input type="color" value={value ?? themeColors[f.key]} onChange={(e) => set(f.key, e.target.value)} />
+                    <input
+                      type="color"
+                      value={value ?? themeColors[f.key]}
+                      onChange={(e) => set(f.key, e.target.value)}
+                    />
                     <span>
                       {f.label}
                       <span className="rm-note">{value ? f.hint : 'Thème de lecture'}</span>
                     </span>
                   </label>
                   {value && (
-                    <button className="rm-reset" onClick={() => set(f.key, undefined)} title="Revenir à la couleur du thème de lecture" aria-label={`${f.label} : revenir au thème`}>
+                    <button
+                      className="rm-reset"
+                      onClick={() => set(f.key, undefined)}
+                      title="Revenir à la couleur du thème de lecture"
+                      aria-label={`${f.label} : revenir au thème`}
+                    >
                       ×
                     </button>
                   )}
@@ -118,11 +147,24 @@ export default function BookStylePanel({ title, style, enabled, themeColors, sav
               <>
                 <div className="rm-size">
                   <span className="rm-inline-label">Assombrir</span>
-                  <input type="range" min={0} max={85} step={5} value={style.imageDim ?? 35} onChange={(e) => set('imageDim', Number(e.target.value))} aria-label="Assombrir l'image" />
+                  <input
+                    type="range"
+                    min={0}
+                    max={85}
+                    step={5}
+                    value={style.imageDim ?? 35}
+                    onChange={(e) => set('imageDim', Number(e.target.value))}
+                    aria-label="Assombrir l'image"
+                  />
                   <span className="rm-value">{style.imageDim ?? 35} %</span>
                 </div>
                 <label className="rm-check">
-                  <input type="checkbox" className="switch" checked={!!style.imageBlur} onChange={(e) => set('imageBlur', e.target.checked)} />
+                  <input
+                    type="checkbox"
+                    className="switch"
+                    checked={!!style.imageBlur}
+                    onChange={(e) => set('imageBlur', e.target.checked)}
+                  />
                   Flouter l'image
                 </label>
               </>
@@ -137,13 +179,24 @@ export default function BookStylePanel({ title, style, enabled, themeColors, sav
         </Row>
 
         <Row label="Titres">
-          <Choice options={TITLE_FONTS} value={style.titleFont ?? 'texte'} onChange={(v) => set('titleFont', v)} fontPreview />
+          <Choice
+            options={TITLE_FONTS}
+            value={style.titleFont ?? 'texte'}
+            onChange={(v) => set('titleFont', v)}
+            fontPreview
+          />
         </Row>
 
         <Row label="Ornement">
           <div className="rm-choice rm-ornaments" role="radiogroup">
             {ORNAMENTS.map((o) => (
-              <button key={o} role="radio" aria-checked={(style.ornament ?? '❦') === o} className={(style.ornament ?? '❦') === o ? 'on' : ''} onClick={() => set('ornament', o)}>
+              <button
+                key={o}
+                role="radio"
+                aria-checked={(style.ornament ?? '❦') === o}
+                className={(style.ornament ?? '❦') === o ? 'on' : ''}
+                onClick={() => set('ornament', o)}
+              >
                 {o === 'aucun' ? 'Aucun' : o}
               </button>
             ))}
@@ -151,14 +204,25 @@ export default function BookStylePanel({ title, style, enabled, themeColors, sav
         </Row>
 
         <label className="rm-check">
-          <input type="checkbox" className="switch" checked={style.dropCap !== false} onChange={(e) => set('dropCap', e.target.checked)} />
+          <input
+            type="checkbox"
+            className="switch"
+            checked={style.dropCap !== false}
+            onChange={(e) => set('dropCap', e.target.checked)}
+          />
           Lettrine au début des chapitres
         </label>
       </fieldset>
 
       <div className="rm-settings-foot spread">
         <span className="rm-note" aria-live="polite">
-          {saveState === 'saving' ? 'Enregistrement…' : saveState === 'saved' ? 'Enregistré dans le livre' : saveState === 'error' ? "Échec de l'enregistrement" : ''}
+          {saveState === 'saving'
+            ? 'Enregistrement…'
+            : saveState === 'saved'
+              ? 'Enregistré dans le livre'
+              : saveState === 'error'
+                ? "Échec de l'enregistrement"
+                : ''}
         </span>
         <button className="rm-link" onClick={() => onChange({})} disabled={!enabled || isEmptyStyle(style)}>
           Effacer le style du livre
