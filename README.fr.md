@@ -187,6 +187,7 @@ La version a une seule source, `version` dans `package.json` (format `X.Y.Z`). P
 | `src/server/`                     | Le serveur local : lecture et écriture des livres, commits et push, mises à jour, paramètres                                        |
 | `src/desktop/`                    | La version application de bureau (Electron) et son icône                                                                            |
 | `installer/`                      | L'installeur Windows : `install.ps1` (étapes), `lantern.iss` (exécutable Inno Setup), `Installer Lantern.bat` (lancement du script) |
+| `scripts/`                        | Scripts de maintenance (`release-notes.mjs` : notes de release tirées de `CHANGELOG.md`)                                            |
 | `test/`                           | Tests automatiques (`npm test`)                                                                                                     |
 | `.github/workflows/`              | Intégration continue (`ci.yml`) et publication des versions (`release.yml`)                                                         |
 | `CHANGELOG.md`, `CHANGELOG.fr.md` | Historique des versions (anglais, français)                                                                                         |

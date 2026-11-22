@@ -187,6 +187,7 @@ The version has a single source, `version` in `package.json` (format `X.Y.Z`). T
 | `src/server/`                     | The local server: reading and writing books, commits and push, updates, settings                                               |
 | `src/desktop/`                    | The desktop application version (Electron) and its icon                                                                        |
 | `installer/`                      | The Windows installer: `install.ps1` (steps), `lantern.iss` (Inno Setup executable), `Installer Lantern.bat` (script launcher) |
+| `scripts/`                        | Maintenance scripts (`release-notes.mjs`: release notes taken from `CHANGELOG.md`)                                             |
 | `test/`                           | Automated tests (`npm test`)                                                                                                   |
 | `.github/workflows/`              | Continuous integration (`ci.yml`) and version publishing (`release.yml`)                                                       |
 | `CHANGELOG.md`, `CHANGELOG.fr.md` | Version history (English, French)                                                                                              |

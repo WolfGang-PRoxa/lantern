@@ -1,0 +1,29 @@
+# Vérifications à chaque push et pull request : mise en forme, ESLint, types et tests.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Dépendances
+        run: npm ci --ignore-scripts
+
+      - name: Mise en forme, ESLint et types
+        run: npm run check
+
+      - name: Tests
+        run: npm test
