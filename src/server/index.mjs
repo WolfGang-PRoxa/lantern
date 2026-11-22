@@ -120,12 +120,10 @@ export function createApp(hooks = {}) {
     await dataIdle().catch(() => {});
     const seen = Number(req.headers['x-lantern-data']);
     if (seen && seen !== dataGeneration())
-      return res
-        .status(409)
-        .json({
-          error: "Des modifications venues d'un autre PC viennent d'arriver : les livres sont rechargés.",
-          code: 'DATA_CHANGED',
-        });
+      return res.status(409).json({
+        error: "Des modifications venues d'un autre PC viennent d'arriver : les livres sont rechargés.",
+        code: 'DATA_CHANGED',
+      });
     const done = beginOwnWrite();
     res.on('close', done);
     next();
@@ -425,17 +423,16 @@ export function createApp(hooks = {}) {
     app.get('/', (req, res) => res.type('text').send("L'interface n'est pas construite. Lance « npm start »."));
   }
 
-  // eslint-disable-next-line no-unused-vars
+  // Express reconnaît un gestionnaire d'erreurs à ses quatre paramètres : `next` doit rester.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   app.use((err, req, res, next) => {
     const status = err.status || (err.code === 'ENOENT' ? 404 : 500);
     if (status === 500) console.error(err);
-    res
-      .status(status)
-      .json({
-        error: err.message || 'Erreur inconnue',
-        code: typeof err.code === 'string' ? err.code : undefined,
-        committed: err.committed,
-      });
+    res.status(status).json({
+      error: err.message || 'Erreur inconnue',
+      code: typeof err.code === 'string' ? err.code : undefined,
+      committed: err.committed,
+    });
   });
 
   return app;

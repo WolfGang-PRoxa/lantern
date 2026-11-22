@@ -14,7 +14,7 @@ function decodeText(buffer) {
   if (buffer[0] === 0xff && buffer[1] === 0xfe) return new TextDecoder('utf-16le').decode(buffer.subarray(2));
   if (buffer[0] === 0xfe && buffer[1] === 0xff) return new TextDecoder('utf-16be').decode(buffer.subarray(2));
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(buffer).replace(/^﻿/, '');
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer).replace(/^\uFEFF/, '');
   } catch {
     return new TextDecoder('windows-1252').decode(buffer);
   }
@@ -151,8 +151,9 @@ function readOdt(buffer) {
       else if (tok.startsWith('<text:span')) {
         const style = tok.match(/text:style-name="([^"]+)"/)?.[1];
         if (!tok.endsWith('/>')) stack.push(style && italicStyles.has(style) ? true : italic);
-      } else if (tok === '</text:span>') stack.length > 1 && stack.pop();
-      else if (tok.startsWith('<text:s'))
+      } else if (tok === '</text:span>') {
+        if (stack.length > 1) stack.pop();
+      } else if (tok.startsWith('<text:s'))
         runs.push({ text: ' '.repeat(Number(tok.match(/text:c="(\d+)"/)?.[1] || 1)), italic });
       else if (tok.startsWith('<text:tab')) runs.push({ text: '\t', italic });
       else if (tok.startsWith('<text:line-break')) runs.push({ text: '\n', italic });

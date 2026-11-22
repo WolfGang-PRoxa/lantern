@@ -267,7 +267,6 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
       if (l.trim() && !heads.has(i + 1) && !(i + 1 < firstHeading && l.trim() === book.title.trim())) set.add(i + 1);
     });
     return set;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book.lines, book.title, chapters, firstHeading]);
   const matches = useMemo(
     () => (searching && query.trim() ? findAll(folded, query).filter((m) => shown.has(m.line)) : []),
@@ -354,7 +353,6 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
       for (let n = from; n <= to; n++) paragraph(n, n === from);
     }
     return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     book.slug,
     book.lines,
@@ -705,7 +703,7 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
     return found == null ? null : chapters[found];
   };
 
-  let status = '';
+  let status: string;
   let chapterStatus = '';
   if (scroll) {
     status = `${Math.round(progress * 100)} %`;

@@ -259,7 +259,6 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
         set.add(c.index);
     }
     return set;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book, chapter?.index, dirty]);
 
   // ----- Aller à une ligne (et surligner un passage) demandée depuis une autre vue -----
@@ -447,6 +446,8 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     setFlash({ line, key: Date.now() });
   };
 
+  // Ajout de chapitre en cours (déclaré avant le retour anticipé : React veut les mêmes hooks à chaque rendu).
+  const [adding, setAdding] = useState(false);
   if (!chapter) return <div className="loading">Aucun chapitre reconnu dans ce texte.</div>;
 
   // ----- Rendu -----
@@ -528,7 +529,6 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
   const where = active ? book.chapters[active.chapter]?.title : undefined;
 
   // Nouveau chapitre vide à la fin du livre (le texte en cours d'écriture est enregistré avant).
-  const [adding, setAdding] = useState(false);
   const addChapter = async () => {
     setAdding(true);
     try {

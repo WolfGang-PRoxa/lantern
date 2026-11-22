@@ -278,7 +278,7 @@ function extractPromptBlock(body) {
 
 async function walkMarkdown(dir) {
   const out = [];
-  let entries = [];
+  let entries;
   try {
     entries = await fs.readdir(dir, { withFileTypes: true });
   } catch {
