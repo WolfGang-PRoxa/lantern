@@ -2,6 +2,7 @@
 # Deux façons : pousser un tag « vX.Y.Z », ou lancer ce workflow à la main (onglet Actions, « Run workflow »)
 # en indiquant la version ; le tag est alors créé sur le dernier commit de main.
 # « replace » remplace une release existante de même version (release et tag recréés sur ce commit).
+# Notes de la release : section « ## [X.Y.Z] » de CHANGELOG.md (scripts/release-notes.mjs).
 name: Release
 
 on:
@@ -60,7 +61,9 @@ jobs:
             git push origin --delete "refs/tags/$tag" 2>$null
             $global:LASTEXITCODE = 0
           }
-          $notes = "docs/releases/$env:VERSION.md"
-          $extra = if (Test-Path $notes) { @('--notes-file', $notes) } else { @('--generate-notes') }
+          $notes = Join-Path $env:RUNNER_TEMP 'notes.md'
+          node scripts/release-notes.mjs $env:VERSION $notes
+          $extra = if ($LASTEXITCODE -eq 0) { @('--notes-file', $notes) } else { @('--generate-notes') }
+          $global:LASTEXITCODE = 0
           gh release create $tag "out/Lantern-Setup-$env:VERSION.exe" --target $env:GITHUB_SHA --title "Lantern $env:VERSION" @extra
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
