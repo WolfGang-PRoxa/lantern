@@ -4,3 +4,8 @@ dist/
 .lantern-livres/
 .lantern-livres-*/
 .lantern-conflits/
+
+# Fichiers locaux
+.env
+*.log
+release/
