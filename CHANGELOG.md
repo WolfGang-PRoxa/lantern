@@ -1,0 +1,338 @@
+[Français](CHANGELOG.fr.md)
+
+# Changelog
+
+All notable changes to Lantern are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Continuous integration (`.github/workflows/ci.yml`): `npm run check` and `npm test` on every push and pull request.
+- Formatting with Prettier and linting with ESLint (`npm run format`, `npm run lint`), combined with type checking in `npm run check`.
+- First automated tests (`npm test`, with `node --test`).
+- `CHANGELOG.md` (English) and `CHANGELOG.fr.md` (French) gather the notes of every version.
+
+### Changed
+
+- `README.md` in English, translated into French in `README.fr.md`, with Development and License sections.
+- A release's notes come from its version's section in `CHANGELOG.md`.
+- `package.json` declares the licence (`UNLICENSED`, private repository) and the display name (`productName`).
+
+### Removed
+
+- `docs/releases/` folder (one note per version), replaced by the changelog.
+
+## [0.8.0] - 2026-11-21
+
+Books leave the installation folder: they are stored in `Documents\Lantern`, and uninstalling or reinstalling no longer erases them.
+
+### Added
+
+- **Settings › Books folder**: shows the folder in use; "Change folder" moves the books there (copied, verified, then deleted from the old folder, with no duplicate). The path is saved in `%APPDATA%\Lantern\settings.json`.
+
+### Changed
+
+- **Books folder**: this PC's books (texts, storyboard, images, bible, commits not yet pushed) now live in `Documents\Lantern`, outside `%LOCALAPPDATA%\Programs\Lantern`. This folder contains `books\` (the books), `conflits\` (versions set aside during a disagreement) and a hidden Git copy (`.git`).
+- **Automatic move on first launch**: the old copy (`.lantern-livres`, in the installation folder) is recreated in `Documents\Lantern` with its commits not yet pushed and its files not yet committed. The copy is verified (same file list, same sizes, same last commit) before the old location is deleted. If it fails, nothing is deleted: Lantern carries on with the old location and shows a message, also in Settings.
+- **Uninstalling**: only the application files are deleted. The books folder and the settings are kept, and a reinstall finds the books again. The uninstaller warns if books are still in the old location.
+- Google Drive mode is unchanged: it still uses the chosen Google Drive folder.
+
+## [0.7.1] - 2026-11-20
+
+Once launched, Lantern stays open in the background.
+
+### Added
+
+- **Settings**: warning about conflicts decided by Google Drive, shown when choosing the sync tool.
+
+### Changed
+
+- **Lantern stays open in the background**: whatever the launch mode, closing the window only hides it. The Lantern icon stays in the notification area: a click reopens the window, the menu (right click) offers "Ouvrir Lantern" and "Quitter Lantern". The application only stops through "Quitter Lantern" or the Task Manager.
+- Started with Windows, Lantern still opens directly in the background, with no window.
+- A relaunch after an update stays in the background if the window was hidden.
+
+## [0.7.0] - 2026-11-20
+
+Books can also travel from one PC to another through a Google Drive folder, instead of GitHub.
+
+### Added
+
+- **Sync through Google Drive**: Settings › Book sync now offers three choices: "With GitHub" (as in 0.6.0, default), "With a Google Drive folder" and "None".
+- **Google Drive folder**: chosen with "Browse…" or by typing its path; the "My Drive" folders found on the PC are suggested (for example `G:\Mon Drive\Lantern`). Choose the same folder on each PC, with Google Drive for desktop installed and signed in.
+- On activation, this PC's books missing from the folder are copied there; those already there (from another PC) are kept as they are. Nothing is deleted from the GitHub copy.
+- When Google Drive brings changes from another PC, Lantern reloads the books (checked every ten seconds).
+
+### Changed
+
+- In Google Drive mode, the "Commit et push" button is hidden. When switching back to GitHub, the Drive folder's books are copied back into the Git copy: their changes appear in "Commit et push".
+
+## [0.6.0] - 2026-11-20
+
+Books travel from one PC to another without waiting for a new version.
+
+### Added
+
+- **Book sync between PCs** (Settings › Book sync, on by default): what is pushed with "Commit et push" on one PC (text, storyboard, images, bible, style…) reaches the others when Lantern launches, then every five minutes, without a release. The interface reloads the books when changes arrive. Lantern's code still only changes with releases.
+- **Sync now**: button in Settings, with the status of the last sync.
+- **Same passage modified on two PCs**: when pushing, the notification asks which version to keep for that passage ("Garder celle de ce PC" or "Garder celle de l'autre PC"). Everything else on both sides is kept, and the discarded version stays in the Git history.
+
+### Changed
+
+- **Nothing is overwritten**: a file modified on this PC and not yet pushed stays as it is; if another PC changed that same file, sync waits until it is pushed with "Commit et push".
+- **Setup on first launch**: books move to a separate copy (`.lantern-livres`, in the Lantern folder) that follows GitHub. Book changes made on the PC and not yet pushed are carried over to it and merged with GitHub's; they then appear in "Commit et push". If there is a disagreement on the same passage, GitHub's version is kept and the PC's is set aside in `.lantern-conflits/` (Settings reports it).
+- Setting turned off: books from the other PCs only arrive during a "Commit et push".
+
+## [0.5.0] - 2026-11-20
+
+Shot images travel from one PC to another, and an image can be deleted for good.
+
+### Added
+
+- **Permanent image deletion**: 🗑 button on each image, with confirmation. The image leaves the storyboard and its file is erased (it can still be found in the Git history). Rejecting an image (✕) only keeps and hides it, as before.
+- **Delete rejected images**: button in the storyboard bar, with confirmation, to erase all rejected images at once.
+- **Undoing a sort**: a second click on the active status (★, ✓ or ✕) puts the image back to "À trier" (to sort). A rejected image can thus come back.
+
+### Changed
+
+- **Images synced between PCs**: images dropped on storyboard shots (`books/<book>/images/`) are now part of the book's data. They appear in "Commit et push" like the text or the storyboard, and go to GitHub with them. After the update, on the PC where the images were dropped, open "Commit et push", keep the `images/…` files ticked and push: that is what makes them visible on the other PCs.
+- **Images from another PC shown right away**: an image pushed from another PC but not yet arrived on this one (it arrives with the next version) is read directly from GitHub, without changing anything in the Lantern folder.
+- The suggested commit message counts the image files added or deleted.
+
+### Fixed
+
+- Images stayed on the PC where they had been dropped: another PC saw where the images were without being able to display them.
+
+## [0.4.1] - 2026-11-20
+
+Launched when Windows starts, Lantern now opens in the background.
+
+### Added
+
+- **Notification area icon**: a click opens the window; the menu (right click) offers "Ouvrir Lantern" and "Quitter Lantern". Launching Lantern again from its shortcut also opens the window.
+
+### Changed
+
+- **Background start with Windows**: when the "Launch Lantern when Windows starts" setting is on, no window shows when the session opens. The update check and startup happen silently, and a Lantern icon appears in the notification area.
+- In this mode, closing the window puts it back in the background; "Quitter Lantern" closes the application. A normal launch (shortcut) behaves as before.
+- A relaunch after an update stays in the background as long as the window has not been opened.
+
+## [0.4.0] - 2026-11-13
+
+Move to Electron 45, a maintained version of the desktop application's engine.
+
+### Changed
+
+- **Electron 33 → 45**: Electron 33 was no longer maintained; version 45 brings more than two years of Chromium and Electron security fixes. `npm audit` no longer reports any vulnerability.
+- On first launch, Lantern closes, downloads the new Electron version (one to two minutes), then reopens on its own.
+
+## [0.3.1] - 2026-11-13
+
+Preparing the move to a recent Electron version.
+
+### Changed
+
+- Electron's download accepts the new format of its download tool (`@electron/get` 5).
+
+### Fixed
+
+- **Updates**: when a new version changes the Electron version, installing the components always waits for the window to close, then Lantern relaunches on its own. Previously, the desktop application could try to replace Electron while it was running.
+
+## [0.3.0] - 2026-11-13
+
+Security fixes from the 13 November 2026 audit.
+
+### Fixed
+
+- **Bible and licence**: Markdown is sanitized before display. A sheet or licence holder containing HTML or a `javascript:` link can no longer run code in Lantern. Links in a sheet open in the usual browser.
+- **Desktop application**: only `https:`, `http:` and `mailto:` links open externally; the window no longer leaves Lantern's interface; camera, microphone, location and notifications are denied (clipboard and full screen remain allowed).
+- **Local server**: requests that do not arrive under the name `localhost` or `127.0.0.1` are refused, as are writes coming from another site (protection against "DNS rebinding"). A content security policy (CSP) forbids any external or inline script.
+- **Updates**: only a version whose tag is on the main branch can be installed, by the application as well as by the installer. Components are installed without running npm package scripts.
+- **Commit et push**: a code file moved into `books/` is now caught by the safeguard.
+- Robustness: capped decompression of Word and LibreOffice documents, commit summary paths limited to book folders, shape checks on the licence and the storyboard.
+
+## [0.2.8] - 2026-11-04
+
+Adding books from the application: import a file or start a new book, with a book sheet to fill in freely.
+
+### Added
+
+- **Add a book**: **+** button next to the title, at the top. Two choices:
+  - **Import a file**: Word (`.docx`), LibreOffice (`.odt`), text (`.txt`) or Markdown (`.md`), dropped or picked. The text is kept word for word, italics become `*text*`, and lines such as "Prologue", "Chapitre 1"… become chapters. The document's title and author are suggested when present.
+  - **Start a new book**: a blank page with a first empty chapter, opened right away in Édition.
+- **Book sheet**: title, author, genre, target audience, one-sentence idea, synopsis, world, main characters, themes, tone and notes. No field is mandatory. The sheet is filled in at creation or later (button next to the title) and saves itself.
+- **Add a chapter** in Édition: adds an empty chapter at the end of the book. A text with no chapter title forms a single "Texte" block.
+- The new book is pushed to GitHub with **Commit et push** (suggested message: "nouveau livre"). Its licence is chosen from the badge next to the title.
+
+## [0.2.7] - 2026-11-04
+
+Livre's storyboard broken down to the end of chapter 4, and new characters in the bible.
+
+### Added
+
+- **Storyboard**: 33 new scenes and 163 shots for chapters 2, 3, 4 and the first line of chapter 5.
+- **Bible**: 14 new character sheets, each with what the book says, appearance proposals to validate and the block to paste into prompts.
+
+### Fixed
+
+- Chapter 1 storyboard line numbers are realigned with the current text.
+
+## [0.2.6] - 2026-11-03
+
+Change markers in Édition, more telling commit messages, pushes that no longer need redoing after an update.
+
+### Added
+
+- **Édition**: as in VS Code, lines added (green), modified (blue) or removed (red triangle) since the last commit are marked in the gutter and on a strip on the right; a click on the strip goes to the change. Chapters modified since the last commit have a blue line in the list.
+- **Commit et push**: Ctrl+Enter starts the push.
+
+### Changed
+
+- **Commit et push**: the suggested message says what changed (for example "Livre : texte (chapitres 1 et 2) · storyboard (notes)", with per-chapter details below).
+- **Édition**: the tools are in a full-width bar.
+
+### Fixed
+
+- **Commit et push after an update**: pushes already done no longer reappear as "to push". The update now also fetches the branch state on GitHub (without changing the PC's files), and a release's commits are no longer counted as the PC's commits.
+- **Édition**: the text width slider no longer moves while adjusting it.
+
+## [0.2.5] - 2026-11-03
+
+Reading mode display fixes, adjustable text width in Édition.
+
+### Added
+
+- **Édition**: a slider sets the text width, hence the side margins; the setting is kept on the PC (double-click: default width).
+
+### Fixed
+
+- **Reading mode**: all paragraphs have the same width, font and size. Some of them used to take a style from the Édition tab (fixed width, font and size), in page as well as scroll display.
+- **Reading mode**: the title at the top of the screen is centred.
+
+## [0.2.4] - 2026-11-03
+
+Fix for the desktop application install (electron.exe not found).
+
+### Fixed
+
+- **electron.exe not found**: with recent Node versions, Electron's download stopped after the archive's first file without reporting an error. Lantern now unpacks Electron itself (with the `tar` tool shipped with Windows), then checks that `electron.exe` is present. Running the installer again repairs an existing installation without touching the books.
+
+## [0.2.3] - 2026-11-03
+
+Background push to GitHub, more reliable links to the text.
+
+### Changed
+
+- **Commit et push in the background**: the window closes on click, the push continues while Lantern stays usable. The button shows "Envoi en cours…" (pushing), then a notification at the bottom right gives the result (or the error, with "Réessayer", retry).
+- **Links of points raised**: a passage moved far from its original line, even into another chapter, is found; a passage that no longer exists in the text (probably already corrected) appears dotted grey in the list, and a click opens the given line and says so clearly.
+
+### Fixed
+
+- **Links of points raised**: arriving in Édition from a link, the page now scrolls to the passage (it sometimes stayed at the top of the chapter).
+- **Édition**: the page no longer jumps up suddenly while typing.
+
+## [0.2.2] - 2026-11-03
+
+Automatic saving of the text in Édition.
+
+### Changed
+
+- **Édition**: the text saves itself to the book's file, less than a second after the last keystroke, and also when switching tabs or opening Commit et push. All that remains is to push with Commit et push. An indicator shows "Enregistrement…" (saving), "Enregistré" (saved) or any failure.
+- **Commit et push**: after a push, the window has a single "Fermer" (close) button.
+
+### Removed
+
+- **Édition**: "Enregistrer" (save) and "Annuler" (cancel) buttons, no longer needed.
+
+## [0.2.1] - 2026-11-03
+
+Display settings are kept from one launch to the next.
+
+### Changed
+
+- Closing Lantern directly from reading mode resumes reading at the same place on the next launch.
+
+### Fixed
+
+- **Settings kept on the PC**: reading mode settings (display, theme, size, font…), reading position, the open tab and chapter, and unsaved changes in the Édition tab are saved in `affichage.json` in the settings folder (`%APPDATA%\Lantern`). The desktop application used to lose them at each launch.
+
+## [0.2.0] - 2026-11-03
+
+A visual style for each book, an always-editable Édition tab, reworked scrollbars.
+
+### Added
+
+- **Book style** (button in reading mode): for each book, the appearance of what surrounds the text, without ever touching the novel's text.
+  - Ready-made moods: Moonlit night, Parchment, Forest, Embers.
+  - Colours of the background, page, text, titles, accent and markers (running heads, page numbers).
+  - Decor around the pages: vignette, mist, grain, stripes or image (darkened, blurred as desired).
+  - Page frame, title font, ornament, drop cap.
+  - Saved with the book (`book.json`, image in `decor/`), pushed with Commit et push; a switch shows only the reading theme.
+
+### Changed
+
+- **Édition**: the open chapter is always editable.
+  - Line numbers, start and extent of scenes shown next to the text.
+  - Ctrl+S saves the chapter; "Annuler" (cancel) goes back to the saved text.
+  - Unsaved changes are kept on the PC when switching chapters or tabs (orange dot in the chapter list).
+  - Search (Ctrl+F) still covers the whole book, unsaved changes included.
+- **Commit et push**: the button glows softly while changes are waiting to be pushed, and jumps at each new change.
+- **Scrollbars** thin and rounded throughout the application, in the theme's colours in reading mode.
+
+### Removed
+
+- **Édition**: "Modifier le texte" (edit text) button.
+
+## [0.1.0] - 2026-11-03
+
+Reading mode, search in the text, and updates limited to published versions.
+
+### Added
+
+- **Reading mode** (button at the top, or the L key): the book alone, full screen if desired, with pages to turn.
+  - Single page, double page (the sheet turns around the spine) or continuous scroll display.
+  - Paper, Sepia, Night and Lantern themes; size, font, line spacing, justification.
+  - Adjustable text width in single page and scroll: 60% of the screen by default, or Auto for the full width.
+  - Storyboard illustrations (each shot's favourite image) placed in the text.
+  - Table of contents, progress bar, resuming at the last reading position.
+- **Search** (Ctrl+F) in Édition, in the chapter editor and in reading mode, ignoring case, accents and apostrophe variants.
+- **Points raised in the text**: each quoted passage is a link that opens Édition at the line and highlights the passage.
+
+### Changed
+
+- The "Lecture" tab is now called **Édition**.
+- **Updates**: Lantern now only installs from published versions (releases). Code pushed to `main` without a release no longer reaches the PC.
+- **Commit et push**: if GitHub has moved on, the commit is merged with the branch without fetching code onto the PC (Git 2.38 or later).
+
+## [0.0.3] - 2026-11-02
+
+New Lantern icon.
+
+### Changed
+
+- Application icon (lantern with rounded corners): window, shortcuts, installer, browser tab, top bar and splash screen.
+
+## [0.0.2] - 2026-11-02
+
+GitHub sign-in through the browser: no more token to create.
+
+### Added
+
+- Sign-in to the GitHub account through the browser (Git Credential Manager), in the installer and in Settings: sign in, switch account, sign out. A 0.0.1 installation updates itself on the next launch.
+
+### Removed
+
+- The GitHub token is no longer requested.
+
+## [0.0.1] - 2026-11-02
+
+First installable version of Lantern.
+
+### Added
+
+- Windows installer (`Lantern-Setup-0.0.1.exe`): installs Git and Node.js if missing, copies Lantern to `%LOCALAPPDATA%\Programs\Lantern`, creates shortcuts on the Desktop and in the Start menu, and offers to launch it when Windows starts. Lantern then appears in Windows' installed apps, from which it can be uninstalled.
+- Novel reading, storyboard (shots, prompts, sorting generated images) and character bible.
+- Licence per book.
+- "Commit et push" button to push book data to GitHub.
+- Automatic update at each launch, from the `main` branch.
+- Settings: automatic update, launch with Windows, GitHub token.
