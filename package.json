@@ -1,7 +1,9 @@
 {
   "name": "lantern",
+  "productName": "Lantern",
   "version": "0.8.0",
   "description": "Lantern : du roman au storyboard, puis au film.",
+  "license": "UNLICENSED",
   "private": true,
   "type": "module",
   "main": "src/desktop/main.cjs",
