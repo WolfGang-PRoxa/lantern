@@ -1,169 +1,205 @@
+[Français](README.fr.md)
+
 # Lantern
 
-Lantern transforme un roman en pré-production de film : lecture du texte, découpage en scènes et en plans, bible des personnages, puis tri des images générées pour chaque plan. À terme, les plans pourront être exportés vers un modèle de génération vidéo.
+Lantern turns a novel into film pre-production: reading the text, breaking it down into scenes and shots, a character bible, then sorting the images generated for each shot. Eventually, shots will be exportable to a video generation model.
 
-Le premier livre travaillé est *Livre*.
+The first book worked on is *Livre*.
 
 ## Installation (Windows)
 
-L'installeur copie l'application dans `%LOCALAPPDATA%\Programs\Lantern`, crée les raccourcis « Lantern » sur le Bureau et dans le menu Démarrer, et propose le lancement au démarrage de Windows. Lantern apparaît ensuite dans les applications installées de Windows, d'où il se désinstalle.
+The installer copies the application to `%LOCALAPPDATA%\Programs\Lantern`, creates "Lantern" shortcuts on the Desktop and in the Start menu, and offers to launch it when Windows starts. Lantern then appears in Windows' installed apps, from which it can be uninstalled.
 
-1. Télécharger `Lantern-Setup-<version>.exe` depuis la page [Releases](https://github.com/WolfGang-PRoxa/lantern/releases) du dépôt (le dépôt est privé : être connecté à GitHub dans le navigateur), puis le lancer. L'exécutable n'est pas signé : si Windows affiche « Windows a protégé votre ordinateur », cliquer sur « Informations complémentaires », puis « Exécuter quand même ».
-2. Pendant l'installation, une fenêtre de commande s'ouvre et installe Git et Node.js s'ils manquent (avec winget).
-3. Une page GitHub s'ouvre ensuite dans le navigateur : se connecter si besoin, puis cliquer sur **Authorize** pour autoriser Git Credential Manager. L'installation continue toute seule.
+1. Download `Lantern-Setup-<version>.exe` from the repository's [Releases](https://github.com/WolfGang-PRoxa/lantern/releases) page (the repository is private: be signed in to GitHub in the browser), then run it. The executable is not signed: if Windows shows "Windows protected your PC", click "More info", then "Run anyway".
+2. During installation, a command window opens and installs Git and Node.js if they are missing (with winget).
+3. A GitHub page then opens in the browser: sign in if needed, then click **Authorize** to authorize Git Credential Manager. Installation continues on its own.
 
-Relancer l'installeur plus tard répare ou met à jour l'installation existante, sans toucher aux livres.
+Running the installer again later repairs or updates the existing installation, without touching the books.
 
-### Dossier des livres
+### Books folder
 
-Les livres de ce PC (textes, bible, storyboard, images déposées sur les plans, commits pas encore envoyés) ne sont pas rangés avec l'application mais dans le **dossier des données**, `Documents\Lantern` par défaut :
+This PC's books (texts, bible, storyboard, images dropped on shots, commits not yet pushed) are not stored with the application but in the **data folder**, `Documents\Lantern` by default:
 
-| Emplacement | Contenu |
+| Location | Contents |
 | --- | --- |
-| `Documents\Lantern\books\<livre>\` | Les livres |
-| `Documents\Lantern\conflits\` | Versions mises de côté lors d'un désaccord avec GitHub (voir « Synchronisation des livres ») |
-| `Documents\Lantern\.git\` | Copie Git des livres (dossier caché) : historique, commits pas encore envoyés |
+| `Documents\Lantern\books\<book>\` | The books |
+| `Documents\Lantern\conflits\` | Versions set aside during a disagreement with GitHub (see "Book sync") |
+| `Documents\Lantern\.git\` | Git copy of the books (hidden folder): history, commits not yet pushed |
 
-Une désinstallation ou une réinstallation de Lantern ne touche donc pas aux livres. Le dossier se change dans **Paramètres › Dossier des livres** : les livres y sont déplacés (copiés, vérifiés, puis supprimés de l'ancien dossier ; rien ne reste en double). Le nouveau dossier doit être vide ou ne pas encore exister. Le chemin choisi est enregistré dans `%APPDATA%\Lantern\settings.json` (clé `dataFolder`).
+Uninstalling or reinstalling Lantern therefore does not touch the books. The folder is changed in **Settings › Books folder**: the books are moved there (copied, verified, then deleted from the old folder; nothing is left duplicated). The new folder must be empty or not exist yet. The chosen path is saved in `%APPDATA%\Lantern\settings.json` (key `dataFolder`).
 
-Jusqu'à la version 0.7, les livres étaient dans le dossier de l'installation (`.lantern-livres`). Au premier lancement de la version 0.8, Lantern les déplace dans le dossier des données avec tout ce qui n'a pas encore été envoyé sur GitHub (commits et fichiers modifiés), vérifie la copie (même liste de fichiers, mêmes tailles, même dernier commit), puis seulement supprime l'ancien emplacement. Si le déplacement échoue (dossier `Documents\Lantern` déjà occupé par autre chose, par exemple), rien n'est supprimé : Lantern continue avec l'ancien emplacement et affiche le problème, aussi dans Paramètres, où un autre dossier peut être choisi.
+Up to version 0.7, books were in the installation folder (`.lantern-livres`). On the first launch of version 0.8, Lantern moves them to the data folder along with everything not yet pushed to GitHub (commits and modified files), verifies the copy (same file list, same sizes, same last commit), and only then deletes the old location. If the move fails (`Documents\Lantern` folder already used by something else, for example), nothing is deleted: Lantern carries on with the old location and shows the problem, also in Settings, where another folder can be chosen.
 
-Sans l'exécutable, le dossier `installer/` du dépôt contient le même installeur en script : double-clic sur `Installer Lantern.bat`. Lancé depuis une ancienne copie de Lantern, ce script reprend aussi les images déposées sur les plans et signale les textes modifiés mais pas encore envoyés sur GitHub.
+Without the executable, the repository's `installer/` folder contains the same installer as a script: double-click `Installer Lantern.bat`. Run from an old copy of Lantern, this script also carries over the images dropped on shots and reports texts modified but not yet pushed to GitHub.
 
-### Connexion à GitHub
+### GitHub sign-in
 
-Lantern utilise le compte GitHub connecté dans le navigateur, sans jeton à créer : Git Credential Manager (fourni avec Git pour Windows) ouvre la page d'autorisation de GitHub, puis Windows garde l'accès dans son Gestionnaire d'identifiants, jamais dans le dépôt. Cette connexion sert aux mises à jour et au bouton « Commit et push ». Elle se refait ou se change depuis Lantern, Paramètres › Compte GitHub.
+Lantern uses the GitHub account signed in to the browser, with no token to create: Git Credential Manager (shipped with Git for Windows) opens GitHub's authorization page, then Windows keeps the access in its Credential Manager, never in the repository. This sign-in is used for updates and for the "Commit et push" button. It can be redone or changed from Lantern, Settings › GitHub account.
 
-### Mises à jour
+### Updates
 
-À chaque lancement, Lantern passe à la dernière version publiée sur GitHub (page Releases, tag `vX.Y.Z`), réinstalle ses composants si besoin, puis s'ouvre. Le code poussé sur `main` sans release n'est jamais installé : une version n'arrive sur le PC qu'une fois publiée. Les livres, eux, suivent `main` sans attendre de release (voir « Synchronisation des livres »). Hors connexion, la version installée s'ouvre directement. Les modifications de livres faites sur le PC sont conservées, et celles déjà envoyées ne sont pas proposées de nouveau à l'envoi ; si une mise à jour touche un fichier modifié sur le PC et pas encore enregistré, elle attend que ce fichier soit envoyé avec « Commit et push ».
+At each launch, Lantern moves to the latest version published on GitHub (Releases page, tag `vX.Y.Z`), reinstalls its components if needed, then opens. Code pushed to `main` without a release is never installed: a version only reaches the PC once published. Books, on the other hand, follow `main` without waiting for a release (see "Book sync"). Offline, the installed version opens directly. Book changes made on the PC are kept, and those already pushed are not offered for pushing again; if an update touches a file modified on the PC and not yet saved, it waits until that file is pushed with "Commit et push".
 
-### Paramètres
+### Settings
 
-Le bouton ⚙ en haut à droite ouvre les paramètres propres au PC :
+The ⚙ button at the top right opens the PC's own settings:
 
-| Réglage | Effet |
+| Setting | Effect |
 | --- | --- |
-| Mettre à jour Lantern à chaque lancement | Active ou coupe la mise à jour automatique ; le bouton « Rechercher une mise à jour » la fait à la demande |
-| Lancer Lantern au démarrage de Windows | Ouvre Lantern à l'ouverture de la session |
-| Synchronisation des livres | Avec GitHub (par défaut), avec un dossier Google Drive, ou aucune |
-| Dossier des livres | Dossier des données de ce PC (`Documents\Lantern` par défaut) ; « Changer de dossier » y déplace les livres |
-| Compte GitHub | Connexion par le navigateur, changement de compte, déconnexion |
+| Update Lantern at each launch | Turns automatic updates on or off; the "Check for updates" button runs one on demand |
+| Launch Lantern when Windows starts | Opens Lantern when the session opens |
+| Book sync | With GitHub (default), with a Google Drive folder, or none |
+| Books folder | This PC's data folder (`Documents\Lantern` by default); "Change folder" moves the books there |
+| GitHub account | Browser sign-in, account switch, sign-out |
 
-Les réglages sont enregistrés dans `%APPDATA%\Lantern\settings.json`.
+Settings are saved in `%APPDATA%\Lantern\settings.json`.
 
-### Désinstallation
+### Uninstalling
 
-Depuis les applications installées de Windows (Paramètres › Applications), entrée « Lantern ». La désinstallation supprime les fichiers de l'application (`%LOCALAPPDATA%\Programs\Lantern`), les raccourcis et le démarrage avec Windows. Le dossier des livres (`Documents\Lantern` par défaut) et les réglages (`%APPDATA%\Lantern`) sont conservés : après une réinstallation, Lantern retrouve les livres tels qu'ils étaient, y compris ce qui n'avait pas encore été envoyé sur GitHub. Pour tout effacer, supprimer ensuite ces deux dossiers à la main.
+From Windows' installed apps (Settings › Apps), entry "Lantern". Uninstalling removes the application files (`%LOCALAPPDATA%\Programs\Lantern`), the shortcuts and the launch with Windows. The books folder (`Documents\Lantern` by default) and the settings (`%APPDATA%\Lantern`) are kept: after a reinstall, Lantern finds the books as they were, including what had not yet been pushed to GitHub. To erase everything, delete these two folders by hand afterwards.
 
-Si des livres sont encore à l'ancien emplacement, dans le dossier de l'application (Lantern 0.7 ou avant, ou déplacement qui n'a pas abouti), le désinstalleur prévient avant de les supprimer.
+If books are still in the old location, in the application folder (Lantern 0.7 or earlier, or a move that did not complete), the uninstaller warns before deleting them.
 
-## Lancement sans installation
+## Running without installing
 
-Prérequis : [Node.js](https://nodejs.org), version LTS.
+Requirement: [Node.js](https://nodejs.org), LTS version.
 
-- **Navigateur** : double-clic sur `Lantern.bat`. Lantern s'ouvre sur http://localhost:4317. La fenêtre de commande doit rester ouverte pendant l'utilisation.
-- **Application** : double-clic sur `Lantern (application).bat`. Lantern s'ouvre dans sa propre fenêtre.
+- **Browser**: double-click `Lantern.bat`. Lantern opens at http://localhost:4317. The command window must stay open while in use.
+- **Application**: double-click `Lantern (application).bat`. Lantern opens in its own window.
 
-Le premier lancement installe les dépendances (une à deux minutes).
+The first launch installs the dependencies (one to two minutes).
 
-En ligne de commande, ou sous macOS et Linux : `npm install` une fois, puis `npm start` (navigateur) ou `npm run desktop` (application).
+From the command line, or on macOS and Linux: `npm install` once, then `npm start` (browser) or `npm run desktop` (application).
 
-## Fonctionnalités (version 0.2.8)
+## Features
 
-| Vue | Fonctionnalités |
+| View | Features |
 | --- | --- |
-| Livres | Bouton **+** à côté du titre : importer un fichier (Word `.docx`, LibreOffice `.odt`, texte `.txt`, Markdown `.md`) ou commencer un nouveau livre. Le texte importé est repris mot pour mot (l'italique devient `*texte*`) et les lignes « Prologue », « Chapitre 1 »… deviennent les chapitres. Une fiche (titre, auteur, genre, public, idée en une phrase, synopsis, univers, personnages, thèmes, ton, notes) se remplit à la création ou plus tard avec le bouton à côté du titre ; aucun champ n'est obligatoire et elle s'enregistre toute seule (`details` dans `book.json`). Le menu en haut passe d'un livre à l'autre |
-| Édition | Texte du roman chapitre par chapitre, toujours modifiable et enregistré automatiquement dans le fichier du livre peu après la dernière frappe (il ne reste qu'à l'envoyer avec « Commit et push »), avec les numéros de ligne, le début et l'étendue des scènes, et les plans affichés à côté ; recherche (Ctrl+F) dans tout le livre ; « + Ajouter un chapitre » ajoute un chapitre vide à la fin (un texte sans titre de chapitre forme un seul bloc « Texte », qui devient alors le chapitre 1). Si un enregistrement échoue, le brouillon du chapitre reste gardé sur le PC (point orange dans la liste des chapitres). Un curseur en haut règle la largeur du texte, donc des marges sur les côtés (double-clic : largeur par défaut). Comme dans VS Code, les lignes ajoutées (vert), modifiées (bleu) ou retirées (triangle rouge) depuis le dernier commit sont marquées dans la marge et sur un bandeau à droite (un clic y mène) ; un trait bleu signale dans la liste les chapitres modifiés depuis le dernier commit |
-| Mode lecture | Bouton « Mode lecture » en haut (ou touche L) : le livre seul, en plein écran si voulu, avec des pages à tourner (voir ci-dessous) |
-| Storyboard | Liste des plans, copie du prompt complet, dépôt des images générées, classement en favorite, gardée ou rejetée, notes de réalisation |
-| Bible | Fiches des personnages, des créatures et du style visuel, copie des prompts des planches de référence |
-| Paramètres | Mises à jour, synchronisation des livres, démarrage avec Windows, compte GitHub |
-| Commit et push | Bouton en haut à droite : liste des fichiers de données modifiés (livres uniquement), choix des fichiers, message de commit proposé d'après ce qui a changé (chapitres retouchés et nombre de paragraphes, notes, prompts, tri des images, points relevés, fiches de la bible, style…), puis envoi sur GitHub. Le bouton luit doucement tant que des changements attendent d'être envoyés, et sursaute à chaque nouveau changement |
+| Books | **+** button next to the title: import a file (Word `.docx`, LibreOffice `.odt`, text `.txt`, Markdown `.md`) or start a new book. Imported text is kept word for word (italics become `*text*`) and lines such as "Prologue", "Chapitre 1"… become chapters. A book sheet (title, author, genre, audience, one-sentence idea, synopsis, world, characters, themes, tone, notes) is filled in at creation or later with the button next to the title; no field is mandatory and it saves itself (`details` in `book.json`). The menu at the top switches between books |
+| Édition (editing) | The novel's text chapter by chapter, always editable and saved automatically to the book's file shortly after the last keystroke (all that remains is to push it with "Commit et push"), with line numbers, the start and extent of scenes, and shots shown alongside; search (Ctrl+F) across the whole book; "+ Ajouter un chapitre" adds an empty chapter at the end (a text with no chapter title forms a single "Texte" block, which then becomes chapter 1). If a save fails, the chapter draft stays kept on the PC (orange dot in the chapter list). A slider at the top sets the text width, hence the side margins (double-click: default width). As in VS Code, lines added (green), modified (blue) or removed (red triangle) since the last commit are marked in the gutter and on a strip on the right (a click goes there); a blue line flags chapters modified since the last commit in the list |
+| Reading mode | "Mode lecture" button at the top (or the L key): the book alone, full screen if desired, with pages to turn (see below) |
+| Storyboard | List of shots, copy of the full prompt, dropping generated images, sorting as favourite, kept or rejected, directing notes |
+| Bible | Sheets for characters, creatures and the visual style, copy of the reference sheet prompts |
+| Settings | Updates, book sync, launch with Windows, GitHub account |
+| Commit et push | Button at the top right: list of modified data files (books only), choice of files, commit message suggested from what changed (chapters edited and number of paragraphs, notes, prompts, image sorting, points raised, bible sheets, style…), then push to GitHub. The button glows softly while changes are waiting to be pushed, and jumps at each new change |
 
-La génération d'images depuis Lantern n'est pas encore disponible. En attendant, le prompt d'un plan se copie, l'image se génère dans un service externe, puis se dépose sur le plan.
+Generating images from Lantern is not available yet. Meanwhile, a shot's prompt is copied, the image is generated in an external service, then dropped on the shot.
 
-### Mode lecture
+### Reading mode
 
-Le mode lecture masque tout sauf le livre et reprend là où la lecture s'était arrêtée (ou au début du chapitre ouvert dans Édition). Le bouton **Aa** règle l'affichage. Les réglages, la position de lecture, l'onglet et le chapitre ouverts ainsi que les modifications non enregistrées sont gardés sur le PC, dans `affichage.json` du dossier des paramètres (`%APPDATA%\Lantern` sous Windows), et retrouvés à chaque lancement.
+Reading mode hides everything but the book and resumes where reading stopped (or at the start of the chapter open in Édition). The **Aa** button adjusts the display. Settings, reading position, the open tab and chapter, and unsaved changes are kept on the PC, in `affichage.json` in the settings folder (`%APPDATA%\Lantern` on Windows), and restored at each launch.
 
-| Réglage | Choix |
+| Setting | Choices |
 | --- | --- |
-| Affichage | Page (une page à la fois), Double page (livre ouvert, à partir d'une fenêtre assez large), Défilement (tout le livre en continu) |
-| Thème | Papier, Sépia, Nuit, Lantern |
-| Texte | Taille, police (Palatino, Georgia, sans empattement), interligne, justification |
-| Largeur du texte | En Page et Défilement : part de la largeur de l'écran occupée par le texte (60 % par défaut), ou Auto pour toute la largeur |
-| Illustrations du storyboard | Affiche l'image favorite (ou gardée) de chaque plan au début de son passage |
-| Animation des pages | En double page, la feuille tourne autour de la reliure ; en page simple, la page glisse |
+| Display | Page (one page at a time), Double page (open book, from a wide enough window), Scroll (the whole book continuously) |
+| Theme | Paper, Sepia, Night, Lantern |
+| Text | Size, font (Palatino, Georgia, sans-serif), line spacing, justification |
+| Text width | In Page and Scroll: share of the screen width taken by the text (60% by default), or Auto for the full width |
+| Storyboard illustrations | Shows each shot's favourite (or kept) image at the start of its passage |
+| Page animation | In double page, the sheet turns around the spine; in single page, the page slides |
 
-### Style du livre
+### Book style
 
-Le bouton **Style du livre** du mode lecture règle, pour chaque livre, l'apparence de ce qui entoure le texte. Le texte du roman lui-même n'est jamais modifié. Le style est enregistré avec le livre (`style` dans `book.json`, image de décor dans `decor/`) et s'envoie avec « Commit et push » ; chaque réglage laissé vide suit le thème de lecture choisi sur le PC, et un interrupteur permet de n'afficher que le thème de lecture.
+The **Style du livre** button in reading mode sets, for each book, the appearance of what surrounds the text. The novel's text itself is never modified. The style is saved with the book (`style` in `book.json`, decor image in `decor/`) and is pushed with "Commit et push"; each setting left empty follows the reading theme chosen on the PC, and a switch shows only the reading theme.
 
-| Réglage | Choix |
+| Setting | Choices |
 | --- | --- |
-| Ambiance | Nuit de lune, Parchemin, Forêt, Braises : point de départ, chaque réglage reste modifiable |
-| Couleurs | Fond autour des pages, page, texte, titres, accent (lettrines, ornements), repères (titres courants, numéros de page) |
-| Décor autour des pages | Uni, vignette, brume, grain, rayures, ou une image (assombrie et floutée au choix) |
-| Cadre des pages | Aucun, filet, double filet, coins |
-| Titres | Police du texte, classique, capitales, moderne |
-| Ornement | Signe de la page de titre et de la fin du livre (❦, ❧, ✦, ⁂, ◆, ☾ ou aucun) |
-| Lettrine | Grande initiale au début de chaque chapitre, ou non |
+| Mood | Moonlit night, Parchment, Forest, Embers: a starting point, each setting stays editable |
+| Colours | Background around the pages, page, text, titles, accent (drop caps, ornaments), markers (running heads, page numbers) |
+| Decor around the pages | Plain, vignette, mist, grain, stripes, or an image (darkened and blurred as desired) |
+| Page frame | None, rule, double rule, corners |
+| Titles | Text font, classic, capitals, modern |
+| Ornament | Sign on the title page and at the end of the book (❦, ❧, ✦, ⁂, ◆, ☾ or none) |
+| Drop cap | Large initial at the start of each chapter, or not |
 
-Tourner les pages : flèches du clavier, Espace, Page précédente / suivante, molette, clic sur le bord gauche ou droit de la page, ou glissement du doigt sur écran tactile. Un clic au centre affiche ou masque les barres, qui s'effacent aussi seules pendant la lecture. **Sommaire** mène à un chapitre, la barre du bas à n'importe quelle page, **Rechercher** (Ctrl+F) à chaque occurrence d'un mot dans le livre. F passe en plein écran, Échap quitte le mode lecture.
+Turning pages: keyboard arrows, Space, Page Up / Page Down, mouse wheel, click on the left or right edge of the page, or a finger swipe on a touch screen. A click in the centre shows or hides the bars, which also fade on their own while reading. **Sommaire** goes to a chapter, the bottom bar to any page, **Rechercher** (Ctrl+F) to each occurrence of a word in the book. F toggles full screen, Escape leaves reading mode.
 
-### Recherche
+### Search
 
-Ctrl+F ouvre la recherche dans Édition et dans le mode lecture, sur tout le livre (dans Édition, les modifications non enregistrées comprises). Elle ne tient compte ni des majuscules, ni des accents, ni des variantes d'apostrophe. Entrée passe au résultat suivant, Maj+Entrée au précédent, Échap ferme la barre.
+Ctrl+F opens search in Édition and in reading mode, across the whole book (in Édition, unsaved changes included). It ignores case, accents and apostrophe variants. Enter goes to the next result, Shift+Enter to the previous one, Escape closes the bar.
 
-### Points relevés dans le texte
+### Points raised in the text
 
-Les remarques du storyboard (`remarks` dans `storyboard.json`) peuvent pointer vers le texte : `[texte affiché](L15)` ouvre Édition à la ligne 15 et surligne « texte affiché » ; `[texte affiché](L20 "passage")` surligne « passage ». Si des lignes ont été ajoutées ou retirées depuis, le passage est cherché dans les lignes voisines, puis dans tout le livre. Un passage qui n'existe plus (sans doute déjà corrigé) apparaît en pointillés gris dans la liste ; un clic ouvre alors la ligne indiquée et le signale.
+Storyboard remarks (`remarks` in `storyboard.json`) can point to the text: `[displayed text](L15)` opens Édition at line 15 and highlights "displayed text"; `[displayed text](L20 "passage")` highlights "passage". If lines have been added or removed since, the passage is searched for in neighbouring lines, then in the whole book. A passage that no longer exists (probably already corrected) appears dotted grey in the list; a click then opens the given line and says so.
 
-## Envoi des modifications sur GitHub
+## Pushing changes to GitHub
 
-Le bouton **Commit et push** sert aux données des livres (texte, bible, storyboard, images, licence, style, dans `books/`) : le code de Lantern n'est jamais envoyé par ce bouton. Il enregistre les fichiers modifiés dans un commit, récupère d'abord les livres envoyés depuis les autres PC, puis envoie le tout sur `main`. Le nombre affiché sur le bouton indique les fichiers modifiés depuis le dernier commit. Une fois « Commit et push » lancé, la fenêtre se ferme : l'envoi se fait en arrière-plan (le bouton affiche « Envoi en cours… ») et Lantern reste utilisable ; une notification en bas à droite donne le résultat.
+The **Commit et push** button is for book data (text, bible, storyboard, images, licence, style, in `books/`): Lantern's code is never pushed by this button. It records the modified files in a commit, first fetches the books pushed from the other PCs, then pushes everything to `main`. The number shown on the button is the number of files modified since the last commit. Once "Commit et push" is started, the window closes: the push runs in the background (the button shows "Envoi en cours…") and Lantern stays usable; a notification at the bottom right gives the result.
 
-Prérequis :
+Requirements:
 
-- [Git](https://git-scm.com/download/win) installé, et le dossier Lantern obtenu par `git clone` (une copie téléchargée en ZIP ne peut pas être envoyée) : c'est de lui que Lantern crée la copie Git des livres, dans le dossier des données ;
-- un accès à GitHub déjà configuré pour Git sur le PC (le gestionnaire d'identifiants de Git pour Windows ouvre une fenêtre de connexion au premier envoi) ;
-- un nom et un e-mail Git ; s'ils manquent, Lantern les demande et les enregistre dans la copie des livres.
+- [Git](https://git-scm.com/download/win) installed, and the Lantern folder obtained with `git clone` (a copy downloaded as a ZIP cannot be pushed): Lantern creates the books' Git copy, in the data folder, from it;
+- GitHub access already configured for Git on the PC (Git for Windows' credential manager opens a sign-in window on the first push);
+- a Git name and e-mail; if they are missing, Lantern asks for them and saves them in the books' copy.
 
-Si le même passage a été modifié sur ce PC et sur un autre, la notification demande quelle version garder pour ce passage (« Garder celle de ce PC » ou « Garder celle de l'autre PC ») ; tout le reste des deux côtés est conservé, et la version écartée reste dans l'historique Git.
+If the same passage was modified on this PC and on another one, the notification asks which version to keep for that passage ("Garder celle de ce PC" or "Garder celle de l'autre PC"); everything else on both sides is kept, and the discarded version stays in the Git history.
 
-## Synchronisation des livres
+## Book sync
 
-Réglage **Paramètres › Synchronisation des livres**, activé par défaut. Les livres d'un PC ne vivent pas dans le dossier du code mais dans une copie Git à part, dans le dossier des données (`Documents\Lantern` par défaut, voir « Dossier des livres »), qui suit la branche `main` de GitHub. Cette copie ne contient que les livres (`books/`), avec son propre historique. Ce qui est envoyé avec « Commit et push » depuis un PC arrive sur les autres au lancement de Lantern, puis toutes les cinq minutes (ou avec « Synchroniser maintenant »), sans release ; l'interface recharge alors les livres. Le code de Lantern, lui, ne change qu'avec les releases.
+Setting **Settings › Book sync**, on by default. A PC's books do not live in the code folder but in a separate Git copy, in the data folder (`Documents\Lantern` by default, see "Books folder"), which follows GitHub's `main` branch. This copy contains only the books (`books/`), with its own history. What is pushed with "Commit et push" from one PC reaches the others when Lantern launches, then every five minutes (or with "Synchroniser maintenant"), without a release; the interface then reloads the books. Lantern's code, on the other hand, only changes with releases.
 
-- Un fichier modifié sur ce PC et pas encore envoyé n'est jamais écrasé : si un autre PC a changé ce même fichier, la synchronisation attend qu'il soit envoyé avec « Commit et push ».
-- Mise en place (au premier lancement, s'il n'y a pas encore de copie) : la copie est créée à partir du dépôt de l'installation, puis les modifications de livres faites sur ce PC et pas encore envoyées y sont reportées, fusionnées avec celles de GitHub. En cas de désaccord sur un même passage, la version de GitHub est gardée et celle du PC est mise de côté dans le dossier `conflits` du dossier des données. Le dossier `books/` de l'installation revient ensuite à l'état de la release (ses modifications restent dans un `git stash` de l'installation).
-- Réglage « Aucune » : rien n'arrive tout seul ; les livres des autres PC arrivent seulement lors d'un « Commit et push ». Les livres restent dans le dossier des données.
-- **Avec un dossier Google Drive** (alternative à GitHub, inchangé par le dossier des données) : les livres sont lus et écrits directement dans un dossier de Google Drive choisi dans Paramètres (par exemple `G:\Mon Drive\Lantern`, le même sur chaque PC) ; Google Drive pour ordinateur, installé sur chaque PC, les fait passer de l'un à l'autre. Les livres de ce PC absents du dossier y sont copiés, ceux qui y sont déjà sont gardés tels quels. Lantern recharge les livres quand Drive apporte des modifications (vérification toutes les dix secondes). Attention : Lantern ne fusionne rien dans ce mode ; si un même livre est modifié sur deux PC avant que Drive ait fait passer les changements, c'est Google Drive qui tranche (en général, le dernier enregistrement l'emporte), ce que Paramètres signale au moment du choix. « Commit et push » n'est pas utilisé dans ce mode ; en revenant à GitHub, les livres du dossier sont recopiés dans la copie Git et leurs changements apparaissent dans « Commit et push ».
-- Sans la copie (Git absent, ou dossier des données impossible à créer), Lantern utilise en dernier recours les livres du dossier de l'installation et le signale ; l'envoi fusionne alors le commit avec GitHub sans modifier les fichiers du PC (Git 2.38 ou plus récent). Dans ce cas, envoyer les livres sur GitHub avant toute désinstallation.
+- A file modified on this PC and not yet pushed is never overwritten: if another PC changed that same file, sync waits until it is pushed with "Commit et push".
+- Setup (on first launch, if there is no copy yet): the copy is created from the installation's repository, then the book changes made on this PC and not yet pushed are carried over to it, merged with GitHub's. If there is a disagreement on the same passage, GitHub's version is kept and the PC's version is set aside in the data folder's `conflits` folder. The installation's `books/` folder then returns to the release state (its changes stay in a `git stash` of the installation).
+- "None" setting: nothing arrives on its own; books from the other PCs only arrive during a "Commit et push". Books stay in the data folder.
+- **With a Google Drive folder** (alternative to GitHub, unchanged by the data folder): books are read and written directly in a Google Drive folder chosen in Settings (for example `G:\Mon Drive\Lantern`, the same on each PC); Google Drive for desktop, installed on each PC, carries them from one to the other. This PC's books missing from the folder are copied there, those already there are kept as they are. Lantern reloads the books when Drive brings changes (checked every ten seconds). Warning: Lantern merges nothing in this mode; if the same book is modified on two PCs before Drive has carried the changes, Google Drive decides (usually, the last save wins), which Settings points out when choosing. "Commit et push" is not used in this mode; when switching back to GitHub, the folder's books are copied back into the Git copy and their changes appear in "Commit et push".
+- Without the copy (Git missing, or data folder impossible to create), Lantern falls back on the books in the installation folder and says so; pushing then merges the commit with GitHub without modifying the PC's files (Git 2.38 or later). In that case, push the books to GitHub before any uninstall.
 
-## Règles
+## Rules
 
-- **Chaque livre a sa licence**, choisie depuis le badge à côté du titre dans l'application. Elle est enregistrée dans `book.json` et rédigée dans le fichier `LICENSE.md` du livre. *Livre* est sous licence **tous droits réservés** ([books/livre/LICENSE.md](books/livre/LICENSE.md)).
-- **Le texte du roman n'est modifié que par son auteur**, depuis la vue Édition. Lantern ne réécrit jamais le roman de lui-même.
-- Les images déposées sur les plans (`books/<livre>/images/`) font partie des données du livre : elles partent sur GitHub avec « Commit et push » et apparaissent ainsi sur les autres PC. Une image peut être rejetée (masquée, mais gardée) ou supprimée définitivement (elle reste dans l'historique Git).
+- **Each book has its own licence**, chosen from the badge next to the title in the application. It is saved in `book.json` and written out in the book's `LICENSE.md` file. *Livre* is under an **all rights reserved** licence ([books/livre/LICENSE.md](books/livre/LICENSE.md)).
+- **The novel's text is only modified by its author**, from the Édition view. Lantern never rewrites the novel by itself.
+- Images dropped on shots (`books/<book>/images/`) are part of the book's data: they go to GitHub with "Commit et push" and so appear on the other PCs. An image can be rejected (hidden, but kept) or permanently deleted (it stays in the Git history).
 
-## Organisation du dépôt
+## Development
 
-| Dossier | Contenu |
+Requirements: [Node.js](https://nodejs.org) 22 (the version used by continuous integration) and Git.
+
+```sh
+npm ci                # installs dependencies
+npm run dev:server    # local server (port 4317), restarted on every change
+npm run dev           # interface with hot reload (Vite), in a second terminal
+```
+
+| Command | Effect |
 | --- | --- |
-| `books/livre/` | Le roman (`livre.txt`), sa licence (`LICENSE.md`), sa bible (`bible/`) et son storyboard (`storyboard.json`) |
-| `src/client/` | L'interface (React) |
-| `src/server/` | Le serveur local : lecture et écriture des livres, commits et push, mises à jour, paramètres |
-| `src/desktop/` | La version application de bureau (Electron) et son icône |
-| `installer/` | L'installeur Windows : `install.ps1` (étapes), `lantern.iss` (exécutable Inno Setup), `Installer Lantern.bat` (lancement du script) |
-| `docs/releases/` | Notes de version |
-| `Documents\Lantern\` | Sur chaque PC (hors dépôt et hors installation) : dossier des données, copie des livres synchronisée avec `main` |
-| `docs/` | Notes de conception |
+| `npm start` | Builds the interface and opens Lantern in the browser |
+| `npm run desktop` | Builds the interface and launches the desktop application (Electron) |
+| `npm run serve` | Starts the local server without rebuilding the interface |
+| `npm run build` | Builds the interface into `dist/` |
+| `npm run format` | Formats all code with Prettier |
+| `npm run lint` | Checks the code with ESLint |
+| `npm run typecheck` | Checks the interface's TypeScript types |
+| `npm run check` | Formatting (Prettier), ESLint and types: must pass before each push |
+| `npm test` | Runs the tests (`node --test`) |
 
-Ajout d'un livre : bouton **+** en haut de l'application, qui crée `books/<nom>/` avec `book.json` (titre, auteur, fiche, fichier texte) et le texte ; le nom du dossier reste le même si le titre change ensuite. La licence se choisit ensuite depuis le badge à côté du titre.
+On every push, continuous integration (`.github/workflows/ci.yml`) runs `npm run check` and `npm test`. Prettier leaves the `books/` folder alone: book text is never reformatted.
+
+### Publishing a version
+
+The version has a single source, `version` in `package.json` (format `X.Y.Z`). To publish: update this version, move the entries under `## [Unreleased]` to a `## [X.Y.Z] - YYYY-MM-DD` section in `CHANGELOG.md` and `CHANGELOG.fr.md`, push to `main`, then run the "Release" workflow (Actions tab, version `X.Y.Z`) or push the tag `vX.Y.Z`. The workflow builds `Lantern-Setup-X.Y.Z.exe` and creates the `vX.Y.Z` release, with this version's section of `CHANGELOG.md` as its notes.
+
+## Repository layout
+
+| Folder | Contents |
+| --- | --- |
+| `books/livre/` | The novel (`livre.txt`), its licence (`LICENSE.md`), its bible (`bible/`) and its storyboard (`storyboard.json`) |
+| `src/client/` | The interface (React) |
+| `src/server/` | The local server: reading and writing books, commits and push, updates, settings |
+| `src/desktop/` | The desktop application version (Electron) and its icon |
+| `installer/` | The Windows installer: `install.ps1` (steps), `lantern.iss` (Inno Setup executable), `Installer Lantern.bat` (script launcher) |
+| `test/` | Automated tests (`npm test`) |
+| `.github/workflows/` | Continuous integration (`ci.yml`) and version publishing (`release.yml`) |
+| `CHANGELOG.md`, `CHANGELOG.fr.md` | Version history (English, French) |
+| `Documents\Lantern\` | On each PC (outside the repository and the installation): data folder, copy of the books synced with `main` |
+| `docs/` | Design notes |
+
+Adding a book: **+** button at the top of the application, which creates `books/<name>/` with `book.json` (title, author, book sheet, text file) and the text; the folder name stays the same if the title changes later. The licence is then chosen from the badge next to the title.
+
+## License
+
+Lantern's code is not open source: private repository, all rights reserved (`"license": "UNLICENSED"` in `package.json`). Each book has its own licence (see "Rules"); *Livre* is under an all rights reserved licence.
 
 ## Documents
 
-- [Document de cadrage](https://claude.ai/artifact/G8AU52nRAeS1BYExwsi77h)
-- [Phase 0 : test de cohérence des personnages](docs/phase-0.md)
+- [Framing document](https://claude.ai/artifact/G8AU52nRAeS1BYExwsi77h)
+- [Phase 0: character consistency test](docs/phase-0.md)
