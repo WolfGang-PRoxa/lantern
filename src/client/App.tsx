@@ -529,6 +529,7 @@ export default function App() {
             setBook(b);
             refreshGit();
           }}
+          onBoardChange={saveBoard}
           onError={setError}
           head={git?.available ? git.head : null}
         />

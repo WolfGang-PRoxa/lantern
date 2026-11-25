@@ -40,8 +40,8 @@ const FIELDS: { key: DetailKey; label: string; placeholder: string; rows?: numbe
 
 const ACCEPT = '.txt,.md,.markdown,.docx,.odt';
 
-// Mêmes titres de chapitre que ceux reconnus par Lantern (src/server/library.mjs).
-const HEADING = /^\s*(Exposition|Prologue|[ÉE]pilogue|Chap(?:itre)?\.?\s*\d+)\b/i;
+// Mêmes titres de chapitre que ceux reconnus par Lantern (src/server/library.mjs), « # Titre libre » compris.
+const HEADING = /^\s*(Exposition|Prologue|[ÉE]pilogue|Chap(?:itre)?\.?\s*\d+)\b|^#[ \t]+\S/i;
 
 type Form = { title: string; author: string; genre: string; public: string; details: BookDetails };
 
@@ -303,7 +303,7 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
             )}
             <p className="hint">
               Le texte est repris tel quel, mot pour mot ; l'italique devient *texte entre astérisques*. Les lignes «
-              Prologue », « Chapitre 1 »… deviennent les chapitres du livre.
+              Prologue », « Chapitre 1 »… ou « # Un titre » deviennent les chapitres du livre.
             </p>
             <div className="dialog-actions">
               <button className="ghost" onClick={() => setStep('choice')}>

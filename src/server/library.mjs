@@ -56,13 +56,28 @@ export async function listBooks() {
 // Titre affiché : un livre commencé sans titre s'appelle « Sans titre » en attendant.
 const titleOf = (meta) => (meta.title?.trim() ? { title: meta.title } : { title: 'Sans titre', untitled: true });
 
-// Titres reconnus comme débuts de chapitre.
+// Titres reconnus comme débuts de chapitre : « Prologue », « Chapitre 3 : … »… ou n'importe quel titre écrit sur une
+// ligne qui commence par « # » (un titre choisi librement en renommant un chapitre, par exemple « # Le départ »).
 const HEADING = /^\s*(Exposition|Prologue|[ÉE]pilogue|Chap(?:itre)?\.?\s*\d+)\b/i;
+const FREE_HEADING = /^#[ \t]+(\S.*)$/;
+
+const cleanHeading = (title) => title.trim().replace(/\s*:\s*$/, '');
+
+/** Titre du chapitre que commence cette ligne, ou null si ce n'est pas un titre de chapitre. */
+export function headingTitle(line) {
+  const free = line.match(FREE_HEADING);
+  if (free) return cleanHeading(free[1]) || null;
+  return HEADING.test(line) ? cleanHeading(line) : null;
+}
+
+/** Ligne de titre écrite pour un titre de chapitre : telle quelle si Lantern la reconnaît déjà, sinon après « # ». */
+export const headingFor = (title) => (HEADING.test(title) && headingTitle(title) === title ? title : `# ${title}`);
 
 export function splitChapters(lines) {
   const chapters = [];
   lines.forEach((line, i) => {
-    if (HEADING.test(line)) chapters.push({ title: line.trim().replace(/\s*:\s*$/, ''), headingLine: i + 1 });
+    const title = headingTitle(line);
+    if (title) chapters.push({ title, headingLine: i + 1 });
   });
   // Texte sans titre de chapitre (livre importé ou tout juste commencé) : tout le texte forme un seul bloc modifiable.
   if (!chapters.length)
@@ -201,7 +216,11 @@ export async function addChapter(slug) {
   const chapters = splitChapters(t.lines);
   const lines = [...t.lines];
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-  let n = chapters.filter((c) => /^chap/i.test(c.title)).length + 1;
+  // Numéro suivant : après le plus grand « Chapitre N », et après le nombre de chapitres hors prologue et
+  // épilogue (des chapitres renommés librement n'ont plus de numéro).
+  const numbers = chapters.map((c) => Number(c.title.match(/^chap(?:itre)?\.?\s*(\d+)/i)?.[1] || 0));
+  const counted = chapters.filter((c) => !c.implicit && !/^(Exposition|Prologue|[ÉE]pilogue)\b/i.test(c.title)).length;
+  let n = Math.max(0, counted, ...numbers) + 1;
   if (chapters[0].implicit) {
     if (lines.length) {
       lines.unshift('Chapitre 1', '');
@@ -231,6 +250,32 @@ export async function saveLicense(slug, { id, holder, year }) {
   await fs.writeFile(path.join(dir, 'LICENSE.md'), text, 'utf-8');
   meta.license = { id, holder: String(holder).trim(), year: y, file: 'LICENSE.md' };
   await writeJson(metaFile, meta);
+  return getBook(slug);
+}
+
+// Renomme un chapitre : seule sa ligne de titre change, le corps du chapitre et le nombre de lignes restent les mêmes
+// (les numéros de ligne du storyboard ne bougent donc pas). `original` doit être le titre actuel.
+export async function renameChapter(slug, index, { original, title } = {}) {
+  const t = await readText(slug);
+  const chapter = splitChapters(t.lines)[index];
+  const fail = (status, message) => Object.assign(new Error(message), { status });
+  if (!chapter) throw fail(404, 'Chapitre introuvable');
+  if (chapter.implicit) throw fail(400, "Ce texte n'a pas encore de chapitre : ajoute-en un avant de le renommer.");
+  if (typeof title !== 'string') throw fail(400, 'Titre manquant');
+  if (chapter.title !== original)
+    throw fail(409, 'Le titre de ce chapitre a changé depuis son ouverture. Recharge la page avant de le renommer.');
+  const wanted = cleanHeading(
+    title
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/^\s*#+\s*/, '')
+      .replace(/\s{2,}/g, ' '),
+  );
+  if (!wanted) throw fail(400, 'Le titre du chapitre ne peut pas être vide.');
+  if (wanted.length > 200) throw fail(400, 'Titre trop long (200 caractères au plus).');
+  if (wanted === chapter.title) return getBook(slug);
+  const lines = [...t.lines];
+  lines[chapter.headingLine - 1] = headingFor(wanted);
+  await fs.writeFile(t.file, lines.join(t.eol) + (t.endsWithEol ? t.eol : ''), 'utf-8');
   return getBook(slug);
 }
 

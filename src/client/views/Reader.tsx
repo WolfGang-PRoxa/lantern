@@ -7,6 +7,7 @@ import type { Mark } from '../text';
 import { findAll, foldWithMap, locate } from '../search';
 import type { Folded, Match } from '../search';
 import SearchBar from './SearchBar';
+import SceneDialog from './SceneDialog';
 import { store } from '../store';
 import { registerFlush } from '../autosave';
 import { diffLines } from '../linediff';
@@ -25,6 +26,8 @@ type Props = {
   focus: Focus | null;
   onFocused: () => void;
   onBookChange: (b: Book) => void;
+  // Découpage modifié dans Édition (scène ajoutée, modifiée ou supprimée) : enregistré dans storyboard.json.
+  onBoardChange: (b: Storyboard) => void;
   onError: (msg: string) => void;
   // Dernier commit du dépôt : les lignes modifiées depuis sont marquées (bandeau à droite et marge).
   head?: string | null;
@@ -53,13 +56,21 @@ function storedDraft(slug: string, index: number, original: string): string | nu
   }
 }
 
-// Chapitre correspondant au dernier commit : même titre de préférence, sinon même position.
-function committedChapter(committed: Committed, chapters: Chapter[], c: Chapter): string[] {
+// Chapitre correspondant au dernier commit : même titre de préférence, sinon même position (chapitre renommé).
+function committedMatch(committed: Committed, chapters: Chapter[], c: Chapter) {
   const byTitle = committed.chapters.filter((o) => o.title === c.title);
-  if (byTitle.length === 1) return byTitle[0].lines;
+  if (byTitle.length === 1) return byTitle[0];
   const same = committed.chapters[c.index];
-  if (same && (same.title === c.title || !chapters.some((x) => x.title === same.title))) return same.lines;
-  return byTitle[0]?.lines ?? [];
+  if (same && (same.title === c.title || !chapters.some((x) => x.title === same.title))) return same;
+  return byTitle[0] ?? null;
+}
+const committedChapter = (committed: Committed, chapters: Chapter[], c: Chapter): string[] =>
+  committedMatch(committed, chapters, c)?.lines ?? [];
+
+// Numéro de la prochaine scène : après le plus grand « S<n> » du découpage (S01, S02… S41).
+function nextSceneId(scenes: Scene[]) {
+  const max = Math.max(0, ...scenes.map((s) => Number(/^S(\d+)$/.exec(s.id)?.[1] ?? 0)));
+  return `S${String(max + 1).padStart(2, '0')}`;
 }
 
 const CHANGE_LABEL = { added: 'ajoutée', modified: 'modifiée', deleted: 'retirée' } as const;
@@ -72,7 +83,7 @@ function forgetDraft(slug: string, index: number) {
   }
 }
 
-export default function Reader({ book, board, focus, onFocused, onBookChange, onError, head }: Props) {
+export default function Reader({ book, board, focus, onFocused, onBookChange, onBoardChange, onError, head }: Props) {
   const [chapterIndex, setChapterIndex] = useState(() => Number(store.getItem(`lantern.${book.slug}.chapter`)) || 0);
   const [activeScene, setActiveScene] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ index: number; original: string; text: string } | null>(null);
@@ -163,7 +174,8 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     const set = new Set<number>();
     if (!committed) return set;
     for (const c of book.chapters) {
-      if (committedChapter(committed, book.chapters, c).join('\n') !== bodyOf(book, c)) set.add(c.index);
+      const was = committedMatch(committed, book.chapters, c);
+      if (!was || was.title !== c.title || was.lines.join('\n') !== bodyOf(book, c)) set.add(c.index);
     }
     return set;
   }, [committed, book]);
@@ -448,6 +460,11 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
 
   // Ajout de chapitre en cours (déclaré avant le retour anticipé : React veut les mêmes hooks à chaque rendu).
   const [adding, setAdding] = useState(false);
+  // Titre en cours de modification (renommer le chapitre), et envoi en cours.
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameBusy, setRenameBusy] = useState(false);
+  // Scène ajoutée (scene null, sur les lignes range) ou modifiée.
+  const [sceneForm, setSceneForm] = useState<{ scene: Scene | null; range: [number, number] } | null>(null);
   if (!chapter) return <div className="loading">Aucun chapitre reconnu dans ce texte.</div>;
 
   // ----- Rendu -----
@@ -542,6 +559,66 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     } finally {
       setAdding(false);
     }
+  };
+
+  // ----- Renommer le chapitre -----
+  // Seule la ligne de titre change : « Chapitre 1 : … » peut devenir n'importe quel titre.
+
+  const startRename = () => {
+    if (chapter.implicit) return;
+    setRenaming(chapter.title);
+  };
+
+  const rename = async () => {
+    if (renaming == null) return;
+    const title = renaming.trim();
+    if (!title || title === chapter.title) return setRenaming(null);
+    setRenameBusy(true);
+    try {
+      // Le texte en attente part d'abord : les deux enregistrements réécrivent le même fichier.
+      await saveNow();
+      onBookChange(await api.renameChapter(book.slug, chapter.index, chapter.title, title));
+      setRenaming(null);
+    } catch (e) {
+      onError(`Impossible de renommer le chapitre : ${(e as Error).message}`);
+    } finally {
+      setRenameBusy(false);
+    }
+  };
+
+  // ----- Ajouter, modifier ou supprimer une scène -----
+
+  // Lignes de la nouvelle scène : le passage sélectionné dans le texte, sinon tout le chapitre.
+  const openNewScene = () => {
+    const el = editorRef.current;
+    let range: [number, number] = [chapter.headingLine || chapter.startLine, chapter.endLine];
+    if (el && el.selectionStart !== el.selectionEnd) {
+      const lineAt = (offset: number) => chapter.startLine + draft.slice(0, offset).split('\n').length - 1;
+      // Une sélection qui finit juste après un retour à la ligne s'arrête à la ligne d'avant.
+      const endOffset = draft[el.selectionEnd - 1] === '\n' ? el.selectionEnd - 1 : el.selectionEnd;
+      range = [lineAt(el.selectionStart), Math.max(lineAt(el.selectionStart), lineAt(endOffset))];
+    }
+    setSceneForm({ scene: null, range });
+  };
+
+  const saveScene = (scene: Scene) => {
+    const exists = board.scenes.some((s) => s.id === scene.id);
+    let scenes: Scene[];
+    if (exists) scenes = board.scenes.map((s) => (s.id === scene.id ? scene : s));
+    else {
+      // Rangée dans l'ordre du texte : avant la première scène qui commence plus loin.
+      const at = board.scenes.findIndex((s) => s.lines[0] > scene.lines[0]);
+      scenes = at < 0 ? [...board.scenes, scene] : [...board.scenes.slice(0, at), scene, ...board.scenes.slice(at)];
+    }
+    onBoardChange({ ...board, scenes });
+    setSceneForm(null);
+    setActiveScene(scene.id);
+  };
+
+  const deleteScene = (id: string) => {
+    onBoardChange({ ...board, scenes: board.scenes.filter((s) => s.id !== id) });
+    setSceneForm(null);
+    setActiveScene(null);
   };
 
   return (
@@ -648,7 +725,50 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
             </div>
           </div>
           <div className="text-header">
-            <h1>{chapter.implicit ? 'Texte' : chapter.title}</h1>
+            {renaming != null ? (
+              <form
+                className="rename-chapter"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void rename();
+                }}
+              >
+                <input
+                  autoFocus
+                  value={renaming}
+                  onChange={(e) => setRenaming(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)}
+                  onFocus={(e) => e.target.select()}
+                  disabled={renameBusy}
+                  aria-label="Nouveau titre du chapitre"
+                  maxLength={200}
+                />
+                <button className="primary" disabled={renameBusy || !renaming.trim()}>
+                  {renameBusy ? 'Enregistrement…' : 'Renommer'}
+                </button>
+                <button type="button" className="ghost" disabled={renameBusy} onClick={() => setRenaming(null)}>
+                  Annuler
+                </button>
+              </form>
+            ) : (
+              <>
+                <h1
+                  onDoubleClick={startRename}
+                  title={chapter.implicit ? undefined : 'Double-clic pour renommer le chapitre'}
+                >
+                  {chapter.implicit ? 'Texte' : chapter.title}
+                </h1>
+                {!chapter.implicit && (
+                  <button
+                    className="ghost small"
+                    onClick={startRename}
+                    title="Changer le titre du chapitre, « Chapitre 1 » compris"
+                  >
+                    Renommer
+                  </button>
+                )}
+              </>
+            )}
           </div>
 
           {searching && (
@@ -680,8 +800,8 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
 
           {chapter.implicit && (
             <p className="hint">
-              Pas encore de chapitres : une ligne « Chapitre 1 » ou « Prologue » commence un chapitre, ou « + Ajouter un
-              chapitre » à gauche.
+              Pas encore de chapitres : une ligne « Chapitre 1 », « Prologue » ou « # Titre au choix » commence un
+              chapitre, ou « + Ajouter un chapitre » à gauche.
             </p>
           )}
           <p className="hint">
@@ -728,9 +848,20 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
             <button className="scene-head" onClick={() => showScene(s)}>
               <span className="scene-id">{s.id}</span> {s.title}
               <span className="meta">
-                {s.place} · {s.moment}
+                {[s.place, s.moment].filter(Boolean).join(' · ') || `l. ${s.lines[0]}-${s.lines[1]}`}
               </span>
             </button>
+            {s.id === activeScene && (
+              <div className="scene-actions">
+                <span className="meta">
+                  l. {s.lines[0]}-{s.lines[1]} ·{' '}
+                  {s.shots.length ? `${s.shots.length} plan${s.shots.length > 1 ? 's' : ''}` : 'aucun plan'}
+                </span>
+                <button className="link" onClick={() => setSceneForm({ scene: s, range: s.lines })}>
+                  Modifier
+                </button>
+              </div>
+            )}
             {s.id === activeScene && (
               <ol className="shot-list">
                 {s.shots.map((p) => {
@@ -754,7 +885,26 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
             )}
           </section>
         ))}
+        <button
+          className="ghost add-chapter"
+          onClick={openNewScene}
+          title="Ajoute une scène au découpage de ce chapitre (sélectionner un passage du texte avant choisit ses lignes)"
+        >
+          + Ajouter une scène
+        </button>
       </aside>
+      {sceneForm && (
+        <SceneDialog
+          scene={sceneForm.scene}
+          newId={nextSceneId(board.scenes)}
+          range={sceneForm.range}
+          chapter={chapter}
+          lines={book.lines}
+          onSave={saveScene}
+          onDelete={() => sceneForm.scene && deleteScene(sceneForm.scene.id)}
+          onClose={() => setSceneForm(null)}
+        />
+      )}
     </div>
   );
 }

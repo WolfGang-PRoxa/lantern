@@ -21,6 +21,7 @@ import {
   createBook,
   saveDetails,
   addChapter,
+  renameChapter,
 } from './library.mjs';
 import { readImport } from './importers.mjs';
 import { gitStatus, setIdentity, commitAndPush, remoteImage } from './git.mjs';
@@ -315,6 +316,11 @@ export function createApp(hooks = {}) {
     '/api/books/:slug/chapters',
     jsonOnly,
     wrap((req) => addChapter(req.params.slug)),
+  );
+  app.put(
+    '/api/books/:slug/chapters/:index/title',
+    jsonOnly,
+    wrap((req) => renameChapter(req.params.slug, Number(req.params.index), req.body || {})),
   );
   app.put(
     '/api/books/:slug/chapters/:index',

@@ -64,6 +64,8 @@ export const api = {
   licenses: () => request<LicenseOption[]>('/api/licenses'),
   saveLicense: (slug: string, license: { id: string; holder: string; year: string }) =>
     request<Book>(`/api/books/${slug}/license`, json('PUT', license)),
+  renameChapter: (slug: string, index: number, original: string, title: string) =>
+    request<Book>(`/api/books/${slug}/chapters/${index}/title`, json('PUT', { original, title })),
   saveChapter: (slug: string, index: number, original: string, text: string) =>
     request<Book>(`/api/books/${slug}/chapters/${index}`, json('PUT', { original, text })),
   saveStyle: (slug: string, style: BookStyle) =>

@@ -353,10 +353,13 @@ export default function StoryboardView({
           <h2>
             <span className="scene-id">{scene.id}</span> {scene.title}
             <span className="meta">
-              {scene.place} · {scene.moment} · l. {scene.lines[0]}-{scene.lines[1]}
+              {[scene.place, scene.moment, `l. ${scene.lines[0]}-${scene.lines[1]}`].filter(Boolean).join(' · ')}
             </span>
           </h2>
           {scene.note && <p className="hint">{scene.note}</p>}
+          {scene.shots.length === 0 && (
+            <p className="hint">Pas encore de plan dans cette scène (ajoutée depuis Édition).</p>
+          )}
           <div className="shots-grid">
             {scene.shots.map((shot) => (
               <ShotCard

@@ -91,45 +91,87 @@ function paragraphChanges(before, after) {
   return { added, removed };
 }
 
-function describeText(before, after) {
+// Nom court d'un chapitre : « chapitre 3 », « Prologue », ou son titre libre entre guillemets.
+function chapterLabel(title) {
+  const n = title.match(/^chap(?:itre)?\.?\s*(\d+)\b/i)?.[1];
+  if (n) return { label: `chapitre ${n}`, number: n };
+  const part = title.match(/^(Exposition|Prologue|[ÉE]pilogue)\b/i)?.[1];
+  return { label: part || `« ${clip(title)} »`, number: null };
+}
+
+const clip = (text, max = 50) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
+// Associe chaque chapitre actuel à sa version du dernier commit : même titre, sinon même texte (chapitre renommé),
+// sinon même position (chapitre renommé et modifié) ; -1 pour un nouveau chapitre.
+function matchChapters(old, now) {
+  const used = new Set();
+  const match = now.map(() => -1);
+  const take = (i, j) => {
+    match[i] = j;
+    used.add(j);
+  };
+  const gone = (o) => !now.some((n) => n.title === o.title);
+  now.forEach((c, i) => {
+    const j = old.findIndex((o, k) => !used.has(k) && o.title === c.title);
+    if (j >= 0) take(i, j);
+  });
+  now.forEach((c, i) => {
+    if (match[i] >= 0) return;
+    const body = c.lines.join('\n');
+    const j = old.findIndex((o, k) => !used.has(k) && gone(o) && o.lines.join('\n') === body);
+    if (j >= 0) take(i, j);
+  });
+  now.forEach((c, i) => {
+    if (match[i] < 0 && old[i] && !used.has(i) && gone(old[i])) take(i, i);
+  });
+  return { match, used };
+}
+
+export function describeText(before, after) {
   const old = chaptersOf(before);
   const now = chaptersOf(after);
-  const used = new Set();
+  const { match, used } = matchChapters(old, now);
   const changed = [];
   now.forEach((c, i) => {
-    let match = old.findIndex((o, j) => !used.has(j) && o.title === c.title);
-    if (match < 0 && old[i] && !used.has(i) && !now.some((n) => n.title === old[i].title)) match = i;
-    if (match < 0) {
-      changed.push({ title: c.title, detail: 'nouveau chapitre' });
+    if (match[i] < 0) {
+      changed.push({ title: c.title, ...chapterLabel(c.title), detail: 'nouveau chapitre' });
       return;
     }
-    used.add(match);
-    const o = old[match];
-    if (o.lines.join('\n') === c.lines.join('\n')) return;
-    const { added, removed } = paragraphChanges(o.lines, c.lines);
-    const edited = Math.min(added, removed);
-    const parts = [];
-    if (edited) parts.push(`${plural(edited, 'paragraphe retouché', 'paragraphes retouchés')}`);
-    const noun = (n, verb) => `${plural(n, `paragraphe ${verb}`, `paragraphes ${verb}s`)}`;
-    if (added > edited) parts.push(edited ? `${plural(added - edited, 'ajouté')}` : noun(added, 'ajouté'));
-    if (removed > edited)
-      parts.push(edited || added > edited ? `${plural(removed - edited, 'retiré')}` : noun(removed, 'retiré'));
+    const o = old[match[i]];
+    const renamed = o.title !== c.title;
+    const parts = renamed ? [`renommé en « ${c.title} »`] : [];
+    if (o.lines.join('\n') !== c.lines.join('\n')) {
+      const { added, removed } = paragraphChanges(o.lines, c.lines);
+      const edited = Math.min(added, removed);
+      const start = parts.length;
+      if (edited) parts.push(`${plural(edited, 'paragraphe retouché', 'paragraphes retouchés')}`);
+      const noun = (n, verb) => `${plural(n, `paragraphe ${verb}`, `paragraphes ${verb}s`)}`;
+      if (added > edited) parts.push(edited ? `${plural(added - edited, 'ajouté')}` : noun(added, 'ajouté'));
+      if (removed > edited)
+        parts.push(edited || added > edited ? `${plural(removed - edited, 'retiré')}` : noun(removed, 'retiré'));
+      if (parts.length === start) parts.push('mise en forme');
+    }
+    if (!parts.length) return;
+    // Un chapitre renommé est désigné par son ancien nom (« chapitre 3 renommé »).
+    const name = chapterLabel(renamed ? o.title : c.title);
     changed.push({
-      title: c.title === o.title ? c.title : `${o.title} → ${c.title}`,
-      detail: parts.join(', ') || 'mise en forme',
+      title: renamed ? o.title : c.title,
+      label: renamed ? `${name.label} renommé` : name.label,
+      number: renamed ? null : name.number,
+      detail: parts.join(', '),
     });
   });
-  old.forEach((o, j) => !used.has(j) && changed.push({ title: o.title, detail: 'chapitre retiré' }));
+  old.forEach(
+    (o, j) => !used.has(j) && changed.push({ title: o.title, ...chapterLabel(o.title), detail: 'chapitre retiré' }),
+  );
   if (!changed.length)
     return before.join('\n') === after.join('\n')
       ? null
       : { short: 'texte (mise en forme)', lines: ['Texte : mise en forme hors chapitres.'] };
   // Dans le sujet, « Chapitre 3 : Le titre » devient « chapitre 3 ».
-  const labels = changed.map((c) => c.title.split(/\s*(?::|→)\s*/)[0]);
-  const numbers = labels.map((l) => l.match(/^chap(?:itre)?\.?\s*(\d+)$/i)?.[1]);
-  const named = numbers.every(Boolean)
-    ? `${numbers.length > 1 ? 'chapitres' : 'chapitre'} ${list(numbers)}`
-    : list(labels.map((l, i) => (numbers[i] ? `chapitre ${numbers[i]}` : l)));
+  const named = changed.every((c) => c.number)
+    ? `${changed.length > 1 ? 'chapitres' : 'chapitre'} ${list(changed.map((c) => c.number))}`
+    : list(changed.map((c) => c.label));
   return {
     short: changed.length > 3 ? `texte (${changed.length} chapitres)` : `texte (${named})`,
     lines: changed.map((c) => `${c.title} (${c.detail})`),
@@ -139,7 +181,10 @@ function describeText(before, after) {
 const STATUS = { 'a-trier': 'à trier', gardee: 'gardée', favorite: 'favorite', rejetee: 'rejetée' };
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-function describeStoryboard(before, after) {
+const SCENE_FIELDS = { title: 'titre', place: 'lieu', moment: 'moment', lines: 'lignes' };
+
+// `where(ligne)` : nom court du chapitre où se trouve une ligne du texte actuel (ou '' s'il est inconnu).
+export function describeStoryboard(before, after, where = () => '') {
   const b = before || { scenes: [], remarks: [] };
   const a = after || { scenes: [], remarks: [] };
   const oldScenes = new Map((b.scenes || []).map((s) => [s.id, s]));
@@ -161,11 +206,12 @@ function describeStoryboard(before, after) {
   for (const s of a.scenes || []) {
     const o = oldScenes.get(s.id);
     if (!o) {
-      r.scenesAdded.push(s.id);
+      r.scenesAdded.push(s);
       continue;
     }
     if (!same(o.note, s.note)) r.sceneNotes.push(s.id);
-    if (['title', 'place', 'moment', 'lines'].some((k) => !same(o[k], s[k]))) r.sceneEdits.push(s.id);
+    const fields = Object.keys(SCENE_FIELDS).filter((k) => !same(o[k], s[k]));
+    if (fields.length) r.sceneEdits.push({ scene: s, fields });
     const oldShots = new Map((o.shots || []).map((p) => [p.id, p]));
     const newShots = new Set((s.shots || []).map((p) => p.id));
     for (const p of s.shots || []) {
@@ -189,7 +235,7 @@ function describeStoryboard(before, after) {
     }
     for (const id of oldShots.keys()) if (!newShots.has(id)) r.shotsRemoved.push(id);
   }
-  for (const id of oldScenes.keys()) if (!newIds.has(id)) r.scenesRemoved.push(id);
+  for (const [id, s] of oldScenes) if (!newIds.has(id)) r.scenesRemoved.push(s);
 
   const oldRemarks = new Set(b.remarks || []);
   const newRemarks = new Set(a.remarks || []);
@@ -198,20 +244,37 @@ function describeStoryboard(before, after) {
 
   const lines = [];
   const short = [];
-  if (
-    r.scenesAdded.length ||
-    r.scenesRemoved.length ||
-    r.sceneEdits.length ||
-    r.shotsAdded.length ||
-    r.shotsRemoved.length ||
-    r.shotEdits.length
-  ) {
+  // Scènes ajoutées, retirées ou modifiées : nommées par leur numéro et leur titre (et le chapitre où elles sont).
+  const sceneName = (s) => `${s.id}${s.title ? ` « ${clip(String(s.title))} »` : ''}`;
+  const inChapter = (s) => {
+    const c = Array.isArray(s.lines) ? where(s.lines[0]) : '';
+    return c ? ` (${c.startsWith('«') ? `chapitre ${c}` : c})` : '';
+  };
+  const scenes = (arr, verb, item) =>
+    `${arr.length > 1 ? 'scènes' : 'scène'} ${list(arr.map(item), 6)} ${verb}${arr.length > 1 ? 's' : ''}`;
+  const count = (arr, verb, id) => (arr.length > 1 ? `${arr.length} scènes ${verb}s` : `scène ${id(arr[0])} ${verb}`);
+  if (r.scenesAdded.length) {
+    short.push(count(r.scenesAdded, 'ajoutée', (s) => s.id));
+    lines.push(scenes(r.scenesAdded, 'ajoutée', (s) => `${sceneName(s)}${inChapter(s)}`));
+  }
+  if (r.scenesRemoved.length) {
+    short.push(count(r.scenesRemoved, 'retirée', (s) => s.id));
+    lines.push(scenes(r.scenesRemoved, 'retirée', sceneName));
+  }
+  if (r.sceneEdits.length) {
+    short.push(count(r.sceneEdits, 'modifiée', (e) => e.scene.id));
+    lines.push(
+      scenes(
+        r.sceneEdits,
+        'modifiée',
+        (e) => `${sceneName(e.scene)} (${e.fields.map((k) => SCENE_FIELDS[k]).join(', ')})`,
+      ),
+    );
+  }
+  if (r.shotsAdded.length || r.shotsRemoved.length || r.shotEdits.length) {
     short.push('découpage');
     const ids = (arr, one, many, verb) =>
       `${arr.length > 1 ? many : one} ${list(arr, 6)} ${verb}${arr.length > 1 ? 's' : ''}`;
-    if (r.scenesAdded.length) lines.push(ids(r.scenesAdded, 'scène', 'scènes', 'ajoutée'));
-    if (r.scenesRemoved.length) lines.push(ids(r.scenesRemoved, 'scène', 'scènes', 'retirée'));
-    if (r.sceneEdits.length) lines.push(ids(r.sceneEdits, 'scène', 'scènes', 'modifiée'));
     if (r.shotsAdded.length) lines.push(ids(r.shotsAdded, 'plan', 'plans', 'ajouté'));
     if (r.shotsRemoved.length) lines.push(ids(r.shotsRemoved, 'plan', 'plans', 'retiré'));
     if (r.shotEdits.length) lines.push(ids(r.shotEdits, 'plan', 'plans', 'modifié'));
@@ -270,6 +333,17 @@ function describeBookJson(before, after) {
   return out;
 }
 
+// Nom court du chapitre où se trouve une ligne, d'après le texte actuel du livre.
+async function chapterFinder(slug, textFile) {
+  const raw = textFile ? await current(`books/${slug}/${textFile}`) : null;
+  if (raw == null) return () => '';
+  const chapters = splitChapters(toLines(raw));
+  return (line) => {
+    const c = chapters.find((x) => line >= x.headingLine && line <= x.endLine);
+    return c && !c.implicit ? chapterLabel(c.title).label : '';
+  };
+}
+
 /** Message de commit proposé pour les fichiers choisis : { subject, body }. */
 export async function summarizeChanges(paths) {
   const books = new Map();
@@ -308,7 +382,7 @@ export async function summarizeChanges(paths) {
           body.push(...d.lines);
         }
       } else if (file === 'storyboard.json') {
-        const d = describeStoryboard(parse(before), parse(after));
+        const d = describeStoryboard(parse(before), parse(after), await chapterFinder(slug, textFile));
         if (d) {
           short.push(d.short);
           body.push(...d.lines);
