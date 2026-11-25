@@ -6,15 +6,26 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-25
+
+Chapters can be renamed freely, and scenes can be added to a chapter's breakdown from Édition.
+
 ### Added
 
+- **Rename a chapter** (Édition): the "Renommer" button next to the chapter title, or a double-click on it, gives the chapter any title, "Chapitre 1" included. Only the title line changes: the chapter's text and the line numbers of the storyboard stay the same. A title that is not a usual chapter heading ("Prologue", "Chapitre 3"…) is written on a line starting with `# `.
+- **Chapters with a free title**: any line starting with `# ` begins a chapter (`# The departure`), in Édition, in reading mode and in imported files.
+- **Add a scene** (Édition › Scènes du chapitre): "+ Ajouter une scène" opens a form (title, place, moment, first and last lines, note). A passage selected in the text fills in the lines; the scene gets the next number (S41, S42…) and takes its place in reading order in the storyboard. Its shots are then added in the storyboard.
+- **Edit or delete a scene**: "Modifier" on the open scene changes its title, place, moment, lines or note, or deletes it. A scene whose shots have images cannot be deleted.
 - Continuous integration (`.github/workflows/ci.yml`): `npm run check` and `npm test` on every push and pull request.
 - Formatting with Prettier and linting with ESLint (`npm run format`, `npm run lint`), combined with type checking in `npm run check`.
-- First automated tests (`npm test`, with `node --test`).
+- First automated tests (`npm test`, with `node --test`), including chapter renaming and commit message summaries.
 - `CHANGELOG.md` (English) and `CHANGELOG.fr.md` (French) gather the notes of every version.
 
 ### Changed
 
+- **Commit message suggested by "Commit et push"**: a renamed chapter is named under its former name ("texte (chapitre 1 renommé)", with "renommé en « … »" in the body), even when its text also changed. Added, modified or removed scenes are named with their number and title, the chapter they are in, and the fields that changed ("storyboard (scène S41 ajoutée)").
+- A new chapter is numbered after the highest "Chapitre N", even when other chapters were renamed.
+- Scenes with no place or moment show their lines instead; a scene with no shot says so in the storyboard.
 - `README.md` in English, translated into French in `README.fr.md`, with Development and License sections.
 - A release's notes come from its version's section in `CHANGELOG.md`.
 - `package.json` declares the licence (`UNLICENSED`, private repository) and the display name (`productName`).

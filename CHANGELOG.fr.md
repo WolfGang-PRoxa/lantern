@@ -6,15 +6,26 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-25
+
+Les chapitres se renomment librement, et des scènes s'ajoutent au découpage d'un chapitre depuis Édition.
+
 ### Ajouts
 
+- **Renommer un chapitre** (Édition) : le bouton « Renommer » à côté du titre du chapitre, ou un double-clic sur ce titre, donne au chapitre le titre de son choix, « Chapitre 1 » compris. Seule la ligne de titre change : le texte du chapitre et les numéros de ligne du storyboard restent les mêmes. Un titre qui n'est pas un titre de chapitre habituel (« Prologue », « Chapitre 3 »…) est écrit sur une ligne qui commence par `# `.
+- **Chapitres au titre libre** : toute ligne qui commence par `# ` commence un chapitre (`# Le départ`), dans Édition, dans le mode lecture et dans les fichiers importés.
+- **Ajouter une scène** (Édition › Scènes du chapitre) : « + Ajouter une scène » ouvre un formulaire (titre, lieu, moment, première et dernière lignes, note). Un passage sélectionné dans le texte remplit les lignes ; la scène prend le numéro suivant (S41, S42…) et se range dans l'ordre du texte dans le storyboard. Ses plans s'ajoutent ensuite dans le storyboard.
+- **Modifier ou supprimer une scène** : « Modifier » sur la scène ouverte change son titre, son lieu, son moment, ses lignes ou sa note, ou la supprime. Une scène dont les plans ont des images ne se supprime pas.
 - Intégration continue (`.github/workflows/ci.yml`) : à chaque push et pull request, `npm run check` et `npm test`.
 - Mise en forme avec Prettier et vérification avec ESLint (`npm run format`, `npm run lint`), réunies avec la vérification des types dans `npm run check`.
-- Premiers tests automatiques (`npm test`, avec `node --test`).
+- Premiers tests automatiques (`npm test`, avec `node --test`), dont le renommage des chapitres et les résumés des messages de commit.
 - `CHANGELOG.md` (anglais) et `CHANGELOG.fr.md` (français) regroupent les notes de toutes les versions.
 
 ### Améliorations
 
+- **Message de commit proposé par « Commit et push »** : un chapitre renommé est désigné par son ancien nom (« texte (chapitre 1 renommé) », avec « renommé en « … » » dans le détail), même si son texte a aussi changé. Les scènes ajoutées, modifiées ou retirées sont nommées par leur numéro et leur titre, avec le chapitre où elles se trouvent et ce qui a changé (« storyboard (scène S41 ajoutée) »).
+- Un nouveau chapitre est numéroté après le plus grand « Chapitre N », même si d'autres chapitres ont été renommés.
+- Une scène sans lieu ni moment affiche ses lignes à la place ; une scène sans plan le signale dans le storyboard.
 - `README.md` en anglais, traduit en français dans `README.fr.md`, avec des sections Développement et Licence.
 - Les notes d'une release viennent de la section de sa version dans `CHANGELOG.md`.
 - `package.json` déclare la licence (`UNLICENSED`, dépôt privé) et le nom affiché (`productName`).
