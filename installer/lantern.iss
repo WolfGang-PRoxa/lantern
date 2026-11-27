@@ -53,7 +53,7 @@ Name: "{userdesktop}\Lantern"; Filename: "{app}\node_modules\electron\dist\elect
 Filename: "{app}\node_modules\electron\dist\electron.exe"; Parameters: """{app}"" --skip-update"; WorkingDir: "{app}"; Description: "Ouvrir Lantern"; Flags: postinstall nowait skipifsilent skipifdoesntexist
 
 [UninstallDelete]
-; Les fichiers de l'application seulement. Les livres vivent dans le dossier des données (Documents\Lantern par défaut,
+; Les fichiers de l'application seulement. Les livres vivent dans le dossier des données (%LOCALAPPDATA%\Lantern\donnees par défaut,
 ; choisi dans Paramètres), en dehors de {app} : il est conservé, comme les réglages (%APPDATA%\Lantern\settings.json).
 Type: filesandordirs; Name: "{app}"
 
@@ -94,7 +94,7 @@ var
   Msg: String;
 begin
   Msg := 'Désinstaller Lantern supprime l''application de ce PC.' + #13#10 +
-    'Les livres (textes, storyboard, images…) sont conservés : ils sont rangés à part, dans le dossier des données de Lantern (Documents\Lantern par défaut, voir Paramètres). Une réinstallation les retrouve.';
+    'Les livres (textes, storyboard, images…) sont conservés : ils sont rangés à part, dans le dossier des données de Lantern (%LOCALAPPDATA%\Lantern\donnees par défaut, voir Paramètres). Une réinstallation les retrouve.';
   // Ancien emplacement (Lantern 0.7 ou avant, ou déplacement qui n'a pas abouti) : ces livres-là sont dans le dossier de l'application.
   if DirExists(ExpandConstant('{app}\.lantern-livres')) then
     Msg := Msg + #13#10#13#10 + 'Attention : des livres sont encore dans le dossier de l''application (' + ExpandConstant('{app}\.lantern-livres') +

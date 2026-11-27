@@ -6,6 +6,20 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-27
+
+Les livres quittent le dossier Documents : le dossier des données est maintenant `%LOCALAPPDATA%\Lantern\donnees`.
+
+### Améliorations
+
+- **Nouveau dossier des données par défaut** : `%LOCALAPPDATA%\Lantern\donnees` (`~/.local/share/lantern/donnees` hors de Windows) au lieu de `Documents\Lantern`. Il contient la copie Git des livres (`books\`, `conflits\`, `.git`). Les réglages restent dans `%APPDATA%\Lantern` et l'application dans `%LOCALAPPDATA%\Programs\Lantern` ; la désinstallation conserve toujours les livres.
+- **Déplacement automatique au premier lancement** : si aucun dossier n'a été choisi à la main dans Paramètres et que `Documents\Lantern` est la copie des livres de Lantern, elle est déplacée dans le nouveau dossier avec tout ce qui n'a pas encore été envoyé (commits, fichiers modifiés, `conflits\`), avec la même méthode qu'en 0.8 : renommée si possible, sinon copiée, vérifiée (même liste de fichiers, mêmes tailles), puis seulement supprimée. Si le déplacement échoue, rien n'est supprimé et Lantern continue avec `Documents\Lantern`, avec un message repris dans Paramètres. Un dossier choisi à la main n'est jamais déplacé.
+
+### Ajouts
+
+- **Ouvrir le dossier** (Paramètres › Dossier des livres) : ouvre le dossier des données dans l'Explorateur.
+- Tests du déplacement hors de Documents (`test/datafolder.test.mjs`).
+
 ## [0.9.0] - 2026-11-25
 
 Les chapitres se renomment librement, et des scènes s'ajoutent au découpage d'un chapitre depuis Édition.

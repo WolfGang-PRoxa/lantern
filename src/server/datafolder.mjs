@@ -1,24 +1,30 @@
 // Dossier des données de Lantern : là où vivent les livres de ce PC, hors du dossier de l'installation.
 //
-// Par défaut : Documents\Lantern (modifiable dans Paramètres, chemin enregistré dans settings.json, clé dataFolder).
+// Par défaut : %LOCALAPPDATA%\Lantern\donnees (~/.local/share/lantern/donnees ailleurs que sous Windows), modifiable
+// dans Paramètres (chemin enregistré dans settings.json, clé dataFolder). Les réglages, eux, restent dans
+// %APPDATA%\Lantern et l'installation dans %LOCALAPPDATA%\Programs\Lantern.
 // Ce dossier est une copie Git autonome du dépôt, réduite aux livres (books/…, « sparse checkout ») :
-//   Documents\Lantern\books\<livre>\…   les livres (texte, bible, storyboard, images…)
-//   Documents\Lantern\conflits\…        versions mises de côté lors d'un désaccord (hors Git)
-//   Documents\Lantern\.git              historique, commits pas encore envoyés (dossier caché)
+//   <dossier>\books\<livre>\…   les livres (texte, bible, storyboard, images…)
+//   <dossier>\conflits\…        versions mises de côté lors d'un désaccord (hors Git)
+//   <dossier>\.git              historique, commits pas encore envoyés (dossier caché)
 // Elle a son propre historique : désinstaller ou réinstaller Lantern ne lui fait rien perdre.
 //
-// Migration (premier lancement d'une version 0.8 ou plus récente) :
-// - si l'ancienne copie synchronisée existe (« .lantern-livres » dans le dossier de l'installation), elle est recréée
-//   dans le dossier des données avec ses commits (y compris ceux pas encore envoyés) et ses fichiers pas encore
+// Migrations au lancement :
+// - 0.10 : si aucun dossier n'a été choisi dans Paramètres et que Documents\Lantern (dossier par défaut des versions
+//   0.8 et 0.9) est la copie des livres de Lantern, elle est déplacée dans le nouveau dossier par défaut avec moveDir
+//   (renommage, ou copie vérifiée puis suppression de l'original) : commits pas encore envoyés, fichiers pas encore
+//   enregistrés et conflits compris. Un dossier choisi à la main n'est jamais déplacé.
+// - 0.8 : si l'ancienne copie synchronisée existe (« .lantern-livres » dans le dossier de l'installation), elle est
+//   recréée dans le dossier des données avec ses commits (y compris ceux pas encore envoyés) et ses fichiers pas encore
 //   enregistrés, puis vérifiée (même liste de fichiers, mêmes tailles, même dernier commit) avant que l'ancienne soit
-//   supprimée ;
-// - sinon, la copie est créée depuis le dépôt de l'installation et les livres modifiés sur ce PC y sont reportés.
+//   supprimée ; sinon, la copie est créée depuis le dépôt de l'installation et les livres modifiés sur ce PC y sont
+//   reportés.
 // En cas d'échec, rien n'est supprimé : Lantern continue avec l'ancien emplacement et l'indique.
 import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import {
   ROOT,
   LEGACY_DATA_DIR,
@@ -60,7 +66,24 @@ async function documentsDir() {
   return path.join(os.homedir(), 'Documents');
 }
 
-export const defaultDataFolder = async () => path.join(await documentsDir(), 'Lantern');
+// Dossier local de l'utilisateur pour les données lourdes (%LOCALAPPDATA% sous Windows, ~/.local/share ailleurs).
+function localDataDir() {
+  if (process.platform === 'win32')
+    return path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Lantern');
+  return path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'lantern');
+}
+
+export const defaultDataFolder = async () => path.join(localDataDir(), 'donnees');
+
+// Dossier par défaut des versions 0.8 et 0.9, déplacé vers le nouveau dossier par défaut au lancement de la 0.10.
+export const oldDefaultDataFolder = async () => path.join(await documentsDir(), 'Lantern');
+
+// Aucun dossier choisi à la main pour ce PC (ni dans Paramètres, ni pour les essais) : le dossier par défaut s'applique.
+async function usesDefaultFolder() {
+  if (process.env.LANTERN_DATA_DIR) return false;
+  const settings = await readSettings().catch(() => ({}));
+  return !(typeof settings.dataFolder === 'string' && path.isAbsolute(settings.dataFolder));
+}
 
 // Dossier des données choisi pour ce PC (LANTERN_DATA_DIR : pour les essais).
 export async function configuredDataFolder() {
@@ -480,6 +503,43 @@ async function dropStaleLegacy(target) {
     : null;
 }
 
+// ----- Migration depuis Documents (0.10) -----
+
+/**
+ * Déplace la copie des livres de Documents\Lantern vers `target` (nouveau dossier par défaut), seulement si aucun
+ * dossier n'a été choisi à la main et que Documents\Lantern est bien la copie de Lantern. Renvoie :
+ * - {} : rien à faire ;
+ * - { notice } : déplacement fait (avec, si besoin, l'ancien dossier qui n'a pas pu être entièrement supprimé) ;
+ * - { from, error } : déplacement impossible, rien n'a été supprimé et la copie de Documents reste utilisée.
+ */
+async function moveFromDocuments(target) {
+  if (!(await usesDefaultFolder())) return {};
+  const from = await oldDefaultDataFolder();
+  if (samePath(from, target) || (await inspect(from).catch(() => 'absent')) !== 'ours') return {};
+  try {
+    const state = await inspect(target);
+    if (state === 'ours') {
+      return {
+        notice: `L'ancien dossier des livres ${from} est toujours là, à côté de ${target} : il n'est plus utilisé, mais il n'a pas été supprimé. Le supprimer à la main une fois vérifié que rien n'y manque.`,
+      };
+    }
+    if (state === 'other') throw new Error(`le dossier ${target} existe déjà et contient d'autres fichiers`);
+    if (await tryGit(['ls-files', '--unmerged'], { cwd: from }))
+      throw new Error('une fusion est en cours dans la copie des livres');
+    const { leftover } = await moveDir(from, target);
+    bumpGeneration();
+    return {
+      notice: `Les livres ont été déplacés de ${from} vers ${target} (le dossier Documents n'est plus utilisé).${leftover ? ` L'ancien dossier ${leftover} n'a pas pu être entièrement supprimé (fichier ouvert ?) : il n'est plus utilisé.` : ''}`,
+    };
+  } catch (err) {
+    const reason = (err.stderr || err.message || '').trim().split('\n').filter(Boolean).pop() || 'erreur inconnue';
+    return {
+      from,
+      error: `Les livres n'ont pas pu être déplacés de ${from} vers ${target} : ${reason}. Rien n'a été supprimé : ils restent pour l'instant dans ${from}. Un autre dossier peut être choisi ci-dessous.`,
+    };
+  }
+}
+
 // ----- État, mise en place au lancement, changement de dossier -----
 
 const location = { folder: null, defaultFolder: null, error: null, notice: null, conflicts: [] };
@@ -498,11 +558,20 @@ export function prepareDataLocation() {
     const target = await configuredDataFolder();
     Object.assign(location, { folder: target, defaultFolder: await defaultDataFolder(), error: null, notice: null });
     const legacy = existsSync(path.join(LEGACY_DATA_DIR, '.git'));
+    // Copie des livres restée dans Documents\Lantern (versions 0.8 et 0.9) : déplacée vers le nouveau dossier par défaut.
+    const fromDocuments = await moveFromDocuments(target);
+    if (fromDocuments.error) {
+      setGitCopy(fromDocuments.from);
+      location.error = fromDocuments.error;
+      if (!inDrive()) setDataRoot(fromDocuments.from);
+      return locationView();
+    }
+    if (fromDocuments.notice) location.notice = fromDocuments.notice;
     try {
       const state = await inspect(target);
       if (state === 'ours') {
         setGitCopy(target);
-        if (legacy) location.notice = await dropStaleLegacy(target).catch(() => null);
+        if (legacy) location.notice = (await dropStaleLegacy(target).catch(() => null)) || location.notice;
       } else if (state === 'other') {
         throw new Error(
           `le dossier ${target} existe déjà et contient d'autres fichiers. Choisir un autre dossier pour les livres dans Paramètres`,
@@ -575,7 +644,7 @@ async function checkNewFolder(folder) {
 
 /**
  * Change le dossier des données (Paramètres) : la copie des livres y est déplacée (renommée, ou copiée, vérifiée puis
- * supprimée de l'ancien dossier). `folder` vide ou null : revenir au dossier par défaut (Documents\Lantern).
+ * supprimée de l'ancien dossier). `folder` vide ou null : revenir au dossier par défaut (%LOCALAPPDATA%\Lantern\donnees).
  */
 export async function changeDataFolder(folder, { waitFor = () => Promise.resolve() } = {}) {
   const fallback = await defaultDataFolder();
@@ -624,4 +693,24 @@ export async function setDataCopyConfig(key, value) {
   if (!dir || dir === LEGACY_DATA_DIR || !existsSync(path.join(dir, '.git'))) return;
   if (value == null) await tryGit(['config', '--unset-all', key], { cwd: dir });
   else await tryGit(['config', key, value], { cwd: dir });
+}
+
+/** Ouvre le dossier des données en service dans l'explorateur de fichiers (Paramètres › « Ouvrir le dossier »). */
+export async function openDataFolder({ opener } = {}) {
+  const dir = dataDir() || location.folder;
+  if (!dir || !existsSync(dir)) throw httpError(404, "Le dossier des livres n'existe pas encore.");
+  if (typeof opener === 'function') {
+    await opener(dir);
+    return { folder: dir };
+  }
+  const command = process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open';
+  await new Promise((resolve, reject) => {
+    const child = spawn(command, [dir], { detached: true, stdio: 'ignore', windowsHide: false });
+    child.once('error', (err) => reject(httpError(500, `Le dossier n'a pas pu être ouvert : ${err.message}.`)));
+    child.once('spawn', () => {
+      child.unref();
+      resolve();
+    });
+  });
+  return { folder: dir };
 }

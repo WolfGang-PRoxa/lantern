@@ -18,17 +18,19 @@ Relancer l'installeur plus tard répare ou met à jour l'installation existante,
 
 ### Dossier des livres
 
-Les livres de ce PC (textes, bible, storyboard, images déposées sur les plans, commits pas encore envoyés) ne sont pas rangés avec l'application mais dans le **dossier des données**, `Documents\Lantern` par défaut :
+Les livres de ce PC (textes, bible, storyboard, images déposées sur les plans, commits pas encore envoyés) ne sont pas rangés avec l'application mais dans le **dossier des données**, `%LOCALAPPDATA%\Lantern\donnees` par défaut (à côté de l'application, `%LOCALAPPDATA%\Programs\Lantern`, mais en dehors ; les réglages restent dans `%APPDATA%\Lantern`) :
 
-| Emplacement                        | Contenu                                                                                      |
-| ---------------------------------- | -------------------------------------------------------------------------------------------- |
-| `Documents\Lantern\books\<livre>\` | Les livres                                                                                   |
-| `Documents\Lantern\conflits\`      | Versions mises de côté lors d'un désaccord avec GitHub (voir « Synchronisation des livres ») |
-| `Documents\Lantern\.git\`          | Copie Git des livres (dossier caché) : historique, commits pas encore envoyés                |
+| Emplacement                            | Contenu                                                                                      |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `<dossier des données>\books\<livre>\` | Les livres                                                                                   |
+| `<dossier des données>\conflits\`      | Versions mises de côté lors d'un désaccord avec GitHub (voir « Synchronisation des livres ») |
+| `<dossier des données>\.git\`          | Copie Git des livres (dossier caché) : historique, commits pas encore envoyés                |
 
-Une désinstallation ou une réinstallation de Lantern ne touche donc pas aux livres. Le dossier se change dans **Paramètres › Dossier des livres** : les livres y sont déplacés (copiés, vérifiés, puis supprimés de l'ancien dossier ; rien ne reste en double). Le nouveau dossier doit être vide ou ne pas encore exister. Le chemin choisi est enregistré dans `%APPDATA%\Lantern\settings.json` (clé `dataFolder`).
+Une désinstallation ou une réinstallation de Lantern ne touche donc pas aux livres. **Paramètres › Dossier des livres › Ouvrir le dossier** l'ouvre dans l'Explorateur. Le dossier se change dans **Paramètres › Dossier des livres** : les livres y sont déplacés (copiés, vérifiés, puis supprimés de l'ancien dossier ; rien ne reste en double). Le nouveau dossier doit être vide ou ne pas encore exister. Le chemin choisi est enregistré dans `%APPDATA%\Lantern\settings.json` (clé `dataFolder`).
 
-Jusqu'à la version 0.7, les livres étaient dans le dossier de l'installation (`.lantern-livres`). Au premier lancement de la version 0.8, Lantern les déplace dans le dossier des données avec tout ce qui n'a pas encore été envoyé sur GitHub (commits et fichiers modifiés), vérifie la copie (même liste de fichiers, mêmes tailles, même dernier commit), puis seulement supprime l'ancien emplacement. Si le déplacement échoue (dossier `Documents\Lantern` déjà occupé par autre chose, par exemple), rien n'est supprimé : Lantern continue avec l'ancien emplacement et affiche le problème, aussi dans Paramètres, où un autre dossier peut être choisi.
+Jusqu'à la version 0.7, les livres étaient dans le dossier de l'installation (`.lantern-livres`). Au premier lancement de la version 0.8, Lantern les déplace dans le dossier des données avec tout ce qui n'a pas encore été envoyé sur GitHub (commits et fichiers modifiés), vérifie la copie (même liste de fichiers, mêmes tailles, même dernier commit), puis seulement supprime l'ancien emplacement. Si le déplacement échoue (dossier des données déjà occupé par autre chose, par exemple), rien n'est supprimé : Lantern continue avec l'ancien emplacement et affiche le problème, aussi dans Paramètres, où un autre dossier peut être choisi.
+
+Les versions 0.8 et 0.9 rangeaient le dossier des données dans `Documents\Lantern`. Au premier lancement de la version 0.10, si aucun dossier n'a été choisi à la main dans Paramètres et que `Documents\Lantern` est la copie des livres de Lantern, Lantern la déplace dans `%LOCALAPPDATA%\Lantern\donnees` avec tout ce qui n'a pas encore été envoyé (commits, fichiers modifiés, `conflits\`) : renommée d'un coup quand c'est possible, sinon copiée, vérifiée (même liste de fichiers, mêmes tailles), puis seulement supprimée. Si le déplacement échoue, rien n'est supprimé et Lantern continue avec `Documents\Lantern`. Un dossier choisi à la main dans Paramètres, même `Documents\Lantern`, n'est jamais déplacé.
 
 Sans l'exécutable, le dossier `installer/` du dépôt contient le même installeur en script : double-clic sur `Installer Lantern.bat`. Lancé depuis une ancienne copie de Lantern, ce script reprend aussi les images déposées sur les plans et signale les textes modifiés mais pas encore envoyés sur GitHub.
 
@@ -44,19 +46,19 @@ Lantern utilise le compte GitHub connecté dans le navigateur, sans jeton à cr�
 
 Le bouton ⚙ en haut à droite ouvre les paramètres propres au PC :
 
-| Réglage                                  | Effet                                                                                                       |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Mettre à jour Lantern à chaque lancement | Active ou coupe la mise à jour automatique ; le bouton « Rechercher une mise à jour » la fait à la demande  |
-| Lancer Lantern au démarrage de Windows   | Ouvre Lantern à l'ouverture de la session                                                                   |
-| Synchronisation des livres               | Avec GitHub (par défaut), avec un dossier Google Drive, ou aucune                                           |
-| Dossier des livres                       | Dossier des données de ce PC (`Documents\Lantern` par défaut) ; « Changer de dossier » y déplace les livres |
-| Compte GitHub                            | Connexion par le navigateur, changement de compte, déconnexion                                              |
+| Réglage                                  | Effet                                                                                                                                                     |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mettre à jour Lantern à chaque lancement | Active ou coupe la mise à jour automatique ; le bouton « Rechercher une mise à jour » la fait à la demande                                                |
+| Lancer Lantern au démarrage de Windows   | Ouvre Lantern à l'ouverture de la session                                                                                                                 |
+| Synchronisation des livres               | Avec GitHub (par défaut), avec un dossier Google Drive, ou aucune                                                                                         |
+| Dossier des livres                       | Dossier des données de ce PC (`%LOCALAPPDATA%\Lantern\donnees` par défaut) ; « Ouvrir le dossier » l'affiche, « Changer de dossier » y déplace les livres |
+| Compte GitHub                            | Connexion par le navigateur, changement de compte, déconnexion                                                                                            |
 
 Les réglages sont enregistrés dans `%APPDATA%\Lantern\settings.json`.
 
 ### Désinstallation
 
-Depuis les applications installées de Windows (Paramètres › Applications), entrée « Lantern ». La désinstallation supprime les fichiers de l'application (`%LOCALAPPDATA%\Programs\Lantern`), les raccourcis et le démarrage avec Windows. Le dossier des livres (`Documents\Lantern` par défaut) et les réglages (`%APPDATA%\Lantern`) sont conservés : après une réinstallation, Lantern retrouve les livres tels qu'ils étaient, y compris ce qui n'avait pas encore été envoyé sur GitHub. Pour tout effacer, supprimer ensuite ces deux dossiers à la main.
+Depuis les applications installées de Windows (Paramètres › Applications), entrée « Lantern ». La désinstallation supprime les fichiers de l'application (`%LOCALAPPDATA%\Programs\Lantern`), les raccourcis et le démarrage avec Windows. Le dossier des livres (`%LOCALAPPDATA%\Lantern\donnees` par défaut) et les réglages (`%APPDATA%\Lantern`) sont conservés : après une réinstallation, Lantern retrouve les livres tels qu'ils étaient, y compris ce qui n'avait pas encore été envoyé sur GitHub. Pour tout effacer, supprimer ensuite ces deux dossiers à la main.
 
 Si des livres sont encore à l'ancien emplacement, dans le dossier de l'application (Lantern 0.7 ou avant, ou déplacement qui n'a pas abouti), le désinstalleur prévient avant de les supprimer.
 
@@ -136,7 +138,7 @@ Si le même passage a été modifié sur ce PC et sur un autre, la notification 
 
 ## Synchronisation des livres
 
-Réglage **Paramètres › Synchronisation des livres**, activé par défaut. Les livres d'un PC ne vivent pas dans le dossier du code mais dans une copie Git à part, dans le dossier des données (`Documents\Lantern` par défaut, voir « Dossier des livres »), qui suit la branche `main` de GitHub. Cette copie ne contient que les livres (`books/`), avec son propre historique. Ce qui est envoyé avec « Commit et push » depuis un PC arrive sur les autres au lancement de Lantern, puis toutes les cinq minutes (ou avec « Synchroniser maintenant »), sans release ; l'interface recharge alors les livres. Le code de Lantern, lui, ne change qu'avec les releases.
+Réglage **Paramètres › Synchronisation des livres**, activé par défaut. Les livres d'un PC ne vivent pas dans le dossier du code mais dans une copie Git à part, dans le dossier des données (`%LOCALAPPDATA%\Lantern\donnees` par défaut, voir « Dossier des livres »), qui suit la branche `main` de GitHub. Cette copie ne contient que les livres (`books/`), avec son propre historique. Ce qui est envoyé avec « Commit et push » depuis un PC arrive sur les autres au lancement de Lantern, puis toutes les cinq minutes (ou avec « Synchroniser maintenant »), sans release ; l'interface recharge alors les livres. Le code de Lantern, lui, ne change qu'avec les releases.
 
 - Un fichier modifié sur ce PC et pas encore envoyé n'est jamais écrasé : si un autre PC a changé ce même fichier, la synchronisation attend qu'il soit envoyé avec « Commit et push ».
 - Mise en place (au premier lancement, s'il n'y a pas encore de copie) : la copie est créée à partir du dépôt de l'installation, puis les modifications de livres faites sur ce PC et pas encore envoyées y sont reportées, fusionnées avec celles de GitHub. En cas de désaccord sur un même passage, la version de GitHub est gardée et celle du PC est mise de côté dans le dossier `conflits` du dossier des données. Le dossier `books/` de l'installation revient ensuite à l'état de la release (ses modifications restent dans un `git stash` de l'installation).
@@ -191,7 +193,7 @@ La version a une seule source, `version` dans `package.json` (format `X.Y.Z`). P
 | `test/`                           | Tests automatiques (`npm test`)                                                                                                     |
 | `.github/workflows/`              | Intégration continue (`ci.yml`) et publication des versions (`release.yml`)                                                         |
 | `CHANGELOG.md`, `CHANGELOG.fr.md` | Historique des versions (anglais, français)                                                                                         |
-| `Documents\Lantern\`              | Sur chaque PC (hors dépôt et hors installation) : dossier des données, copie des livres synchronisée avec `main`                    |
+| `%LOCALAPPDATA%\Lantern\donnees\` | Sur chaque PC (hors dépôt et hors installation) : dossier des données, copie des livres synchronisée avec `main`                    |
 | `docs/`                           | Notes de conception                                                                                                                 |
 
 Ajout d'un livre : bouton **+** en haut de l'application, qui crée `books/<nom>/` avec `book.json` (titre, auteur, fiche, fichier texte) et le texte ; le nom du dossier reste le même si le titre change ensuite. La licence se choisit ensuite depuis le badge à côté du titre.

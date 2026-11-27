@@ -217,6 +217,11 @@ async function boot() {
       });
       return result.canceled ? null : result.filePaths[0];
     },
+    // Paramètres : « Ouvrir le dossier » des données dans l'Explorateur.
+    openFolder: async (dir) => {
+      const error = await shell.openPath(dir);
+      if (error) throw Object.assign(new Error(`Le dossier n'a pas pu être ouvert : ${error}.`), { status: 500 });
+    },
     onUpdated: (result) => {
       if (result.depsPending) pendingDeps = true;
     },

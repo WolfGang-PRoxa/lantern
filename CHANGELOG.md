@@ -6,6 +6,20 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-27
+
+The books leave the Documents folder: the data folder is now `%LOCALAPPDATA%\Lantern\donnees`.
+
+### Changed
+
+- **New default data folder**: `%LOCALAPPDATA%\Lantern\donnees` (`~/.local/share/lantern/donnees` outside Windows) instead of `Documents\Lantern`. It holds the Git copy of the books (`books\`, `conflits\`, `.git`). Settings stay in `%APPDATA%\Lantern` and the application in `%LOCALAPPDATA%\Programs\Lantern`; uninstalling still keeps the books.
+- **Automatic move on first launch**: if no folder was chosen by hand in Settings and `Documents\Lantern` is Lantern's copy of the books, it is moved to the new folder with everything not yet pushed (commits, modified files, `conflits\`), with the same method as in 0.8: renamed when possible, otherwise copied, verified (same file list, same sizes) and only then deleted. If the move fails, nothing is deleted and Lantern keeps using `Documents\Lantern`, with a message also shown in Settings. A folder chosen by hand is never moved.
+
+### Added
+
+- **Open folder** (Settings › Books folder): opens the data folder in File Explorer.
+- Tests for the move out of Documents (`test/datafolder.test.mjs`).
+
 ## [0.9.0] - 2026-11-25
 
 Chapters can be renamed freely, and scenes can be added to a chapter's breakdown from Édition.

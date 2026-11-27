@@ -106,8 +106,10 @@ export const api = {
   sync: () => request<SyncState>('/api/sync', json('POST', {})),
   pickFolder: (purpose: 'drive' | 'data' = 'drive') =>
     request<{ folder: string | null }>('/api/drive/pick', json('POST', { purpose })),
-  // Déplace les livres vers un autre dossier des données (null : dossier par défaut, Documents\Lantern).
+  // Déplace les livres vers un autre dossier des données (null : dossier par défaut, %LOCALAPPDATA%\Lantern\donnees).
   setDataFolder: (folder: string | null) => request<Settings>('/api/data-folder', json('PUT', { folder })),
+  // Ouvre le dossier des données dans l'explorateur de fichiers.
+  openDataFolder: () => request<{ folder: string }>('/api/data-folder/open', json('POST', {})),
   update: () => request<UpdateResult>('/api/update', json('POST', {})),
   restart: () => request<{ restarting: boolean }>('/api/restart', json('POST', {})),
   github: () => request<GithubAccess>('/api/github'),

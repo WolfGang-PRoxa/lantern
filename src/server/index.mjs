@@ -50,7 +50,7 @@ import {
   beginOwnWrite,
 } from './sync.mjs';
 import { dataGeneration } from './paths.mjs';
-import { changeDataFolder, dataIdle, locationView } from './datafolder.mjs';
+import { changeDataFolder, dataIdle, locationView, openDataFolder } from './datafolder.mjs';
 
 const wrap = (fn) => (req, res, next) =>
   Promise.resolve(fn(req, res))
@@ -167,6 +167,12 @@ export function createApp(hooks = {}) {
       await changeDataFolder(req.body?.folder ?? null, { waitFor: () => syncIdle().catch(() => {}) });
       return settingsView();
     }),
+  );
+  // Ouvre le dossier des données dans l'explorateur de fichiers (Paramètres).
+  app.post(
+    '/api/data-folder/open',
+    jsonOnly,
+    wrap(() => openDataFolder({ opener: hooks.openFolder })),
   );
   // Choix d'un dossier (Google Drive, dossier des données) avec la fenêtre de Windows (application de bureau seulement).
   app.post(

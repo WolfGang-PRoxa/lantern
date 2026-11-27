@@ -113,7 +113,7 @@ export type SyncState = {
 
 // Dossier des données (copie des livres), hors du dossier de l'installation.
 export type DataLocation = {
-  // Dossier choisi (Documents\Lantern par défaut) et dossier réellement utilisé (différent si le déplacement a échoué).
+  // Dossier choisi (%LOCALAPPDATA%\Lantern\donnees par défaut) et dossier réellement utilisé (différent si le déplacement a échoué).
   folder: string | null;
   defaultFolder: string | null;
   active: string | null;

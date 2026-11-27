@@ -18,17 +18,19 @@ Running the installer again later repairs or updates the existing installation, 
 
 ### Books folder
 
-This PC's books (texts, bible, storyboard, images dropped on shots, commits not yet pushed) are not stored with the application but in the **data folder**, `Documents\Lantern` by default:
+This PC's books (texts, bible, storyboard, images dropped on shots, commits not yet pushed) are not stored with the application but in the **data folder**, `%LOCALAPPDATA%\Lantern\donnees` by default (next to the application, `%LOCALAPPDATA%\Programs\Lantern`, but outside it; settings stay in `%APPDATA%\Lantern`):
 
-| Location                          | Contents                                                               |
-| --------------------------------- | ---------------------------------------------------------------------- |
-| `Documents\Lantern\books\<book>\` | The books                                                              |
-| `Documents\Lantern\conflits\`     | Versions set aside during a disagreement with GitHub (see "Book sync") |
-| `Documents\Lantern\.git\`         | Git copy of the books (hidden folder): history, commits not yet pushed |
+| Location                      | Contents                                                               |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| `<data folder>\books\<book>\` | The books                                                              |
+| `<data folder>\conflits\`     | Versions set aside during a disagreement with GitHub (see "Book sync") |
+| `<data folder>\.git\`         | Git copy of the books (hidden folder): history, commits not yet pushed |
 
-Uninstalling or reinstalling Lantern therefore does not touch the books. The folder is changed in **Settings › Books folder**: the books are moved there (copied, verified, then deleted from the old folder; nothing is left duplicated). The new folder must be empty or not exist yet. The chosen path is saved in `%APPDATA%\Lantern\settings.json` (key `dataFolder`).
+Uninstalling or reinstalling Lantern therefore does not touch the books. **Settings › Books folder › Open folder** opens it in File Explorer. The folder is changed in **Settings › Books folder**: the books are moved there (copied, verified, then deleted from the old folder; nothing is left duplicated). The new folder must be empty or not exist yet. The chosen path is saved in `%APPDATA%\Lantern\settings.json` (key `dataFolder`).
 
-Up to version 0.7, books were in the installation folder (`.lantern-livres`). On the first launch of version 0.8, Lantern moves them to the data folder along with everything not yet pushed to GitHub (commits and modified files), verifies the copy (same file list, same sizes, same last commit), and only then deletes the old location. If the move fails (`Documents\Lantern` folder already used by something else, for example), nothing is deleted: Lantern carries on with the old location and shows the problem, also in Settings, where another folder can be chosen.
+Up to version 0.7, books were in the installation folder (`.lantern-livres`). On the first launch of version 0.8, Lantern moves them to the data folder along with everything not yet pushed to GitHub (commits and modified files), verifies the copy (same file list, same sizes, same last commit), and only then deletes the old location. If the move fails (data folder already used by something else, for example), nothing is deleted: Lantern carries on with the old location and shows the problem, also in Settings, where another folder can be chosen.
+
+Versions 0.8 and 0.9 kept the data folder in `Documents\Lantern`. On the first launch of version 0.10, if no folder was chosen by hand in Settings and `Documents\Lantern` is Lantern's copy of the books, Lantern moves it to `%LOCALAPPDATA%\Lantern\donnees` with everything not yet pushed (commits, modified files, `conflits\`): renamed in one go when possible, otherwise copied, verified (same file list, same sizes), and only then deleted. If the move fails, nothing is deleted and Lantern keeps using `Documents\Lantern`. A folder chosen by hand in Settings, even `Documents\Lantern`, is never moved.
 
 Without the executable, the repository's `installer/` folder contains the same installer as a script: double-click `Installer Lantern.bat`. Run from an old copy of Lantern, this script also carries over the images dropped on shots and reports texts modified but not yet pushed to GitHub.
 
@@ -44,19 +46,19 @@ At each launch, Lantern moves to the latest version published on GitHub (Release
 
 The ⚙ button at the top right opens the PC's own settings:
 
-| Setting                            | Effect                                                                                        |
-| ---------------------------------- | --------------------------------------------------------------------------------------------- |
-| Update Lantern at each launch      | Turns automatic updates on or off; the "Check for updates" button runs one on demand          |
-| Launch Lantern when Windows starts | Opens Lantern when the session opens                                                          |
-| Book sync                          | With GitHub (default), with a Google Drive folder, or none                                    |
-| Books folder                       | This PC's data folder (`Documents\Lantern` by default); "Change folder" moves the books there |
-| GitHub account                     | Browser sign-in, account switch, sign-out                                                     |
+| Setting                            | Effect                                                                                                                             |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Update Lantern at each launch      | Turns automatic updates on or off; the "Check for updates" button runs one on demand                                               |
+| Launch Lantern when Windows starts | Opens Lantern when the session opens                                                                                               |
+| Book sync                          | With GitHub (default), with a Google Drive folder, or none                                                                         |
+| Books folder                       | This PC's data folder (`%LOCALAPPDATA%\Lantern\donnees` by default); "Open folder" shows it, "Change folder" moves the books there |
+| GitHub account                     | Browser sign-in, account switch, sign-out                                                                                          |
 
 Settings are saved in `%APPDATA%\Lantern\settings.json`.
 
 ### Uninstalling
 
-From Windows' installed apps (Settings › Apps), entry "Lantern". Uninstalling removes the application files (`%LOCALAPPDATA%\Programs\Lantern`), the shortcuts and the launch with Windows. The books folder (`Documents\Lantern` by default) and the settings (`%APPDATA%\Lantern`) are kept: after a reinstall, Lantern finds the books as they were, including what had not yet been pushed to GitHub. To erase everything, delete these two folders by hand afterwards.
+From Windows' installed apps (Settings › Apps), entry "Lantern". Uninstalling removes the application files (`%LOCALAPPDATA%\Programs\Lantern`), the shortcuts and the launch with Windows. The books folder (`%LOCALAPPDATA%\Lantern\donnees` by default) and the settings (`%APPDATA%\Lantern`) are kept: after a reinstall, Lantern finds the books as they were, including what had not yet been pushed to GitHub. To erase everything, delete these two folders by hand afterwards.
 
 If books are still in the old location, in the application folder (Lantern 0.7 or earlier, or a move that did not complete), the uninstaller warns before deleting them.
 
@@ -136,7 +138,7 @@ If the same passage was modified on this PC and on another one, the notification
 
 ## Book sync
 
-Setting **Settings › Book sync**, on by default. A PC's books do not live in the code folder but in a separate Git copy, in the data folder (`Documents\Lantern` by default, see "Books folder"), which follows GitHub's `main` branch. This copy contains only the books (`books/`), with its own history. What is pushed with "Commit et push" from one PC reaches the others when Lantern launches, then every five minutes (or with "Synchroniser maintenant"), without a release; the interface then reloads the books. Lantern's code, on the other hand, only changes with releases.
+Setting **Settings › Book sync**, on by default. A PC's books do not live in the code folder but in a separate Git copy, in the data folder (`%LOCALAPPDATA%\Lantern\donnees` by default, see "Books folder"), which follows GitHub's `main` branch. This copy contains only the books (`books/`), with its own history. What is pushed with "Commit et push" from one PC reaches the others when Lantern launches, then every five minutes (or with "Synchroniser maintenant"), without a release; the interface then reloads the books. Lantern's code, on the other hand, only changes with releases.
 
 - A file modified on this PC and not yet pushed is never overwritten: if another PC changed that same file, sync waits until it is pushed with "Commit et push".
 - Setup (on first launch, if there is no copy yet): the copy is created from the installation's repository, then the book changes made on this PC and not yet pushed are carried over to it, merged with GitHub's. If there is a disagreement on the same passage, GitHub's version is kept and the PC's version is set aside in the data folder's `conflits` folder. The installation's `books/` folder then returns to the release state (its changes stay in a `git stash` of the installation).
@@ -191,7 +193,7 @@ The version has a single source, `version` in `package.json` (format `X.Y.Z`). T
 | `test/`                           | Automated tests (`npm test`)                                                                                                   |
 | `.github/workflows/`              | Continuous integration (`ci.yml`) and version publishing (`release.yml`)                                                       |
 | `CHANGELOG.md`, `CHANGELOG.fr.md` | Version history (English, French)                                                                                              |
-| `Documents\Lantern\`              | On each PC (outside the repository and the installation): data folder, copy of the books synced with `main`                    |
+| `%LOCALAPPDATA%\Lantern\donnees\` | On each PC (outside the repository and the installation): data folder, copy of the books synced with `main`                    |
 | `docs/`                           | Design notes                                                                                                                   |
 
 Adding a book: **+** button at the top of the application, which creates `books/<name>/` with `book.json` (title, author, book sheet, text file) and the text; the folder name stays the same if the title changes later. The licence is then chosen from the badge next to the title.

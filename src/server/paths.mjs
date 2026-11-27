@@ -1,7 +1,7 @@
 // Emplacements de Lantern sur le PC.
 // - ROOT : le dossier de l'installation (le code, à la version de la dernière release). Aucune donnée de l'utilisateur
 //   n'y est écrite : une désinstallation ou une réinstallation ne touche donc jamais aux livres.
-// - Dossier des données (Documents\Lantern par défaut, modifiable dans Paramètres) : copie Git des livres, qui suit
+// - Dossier des données (%LOCALAPPDATA%\Lantern\donnees par défaut, modifiable dans Paramètres) : copie Git des livres, qui suit
 //   la branche de GitHub (synchronisation entre les PC). Voir datafolder.mjs.
 // - LEGACY_DATA_DIR : ancien emplacement de cette copie (jusqu'à la version 0.7), dans le dossier de l'installation.
 //   Il est déplacé vers le dossier des données au premier lancement d'une version plus récente.

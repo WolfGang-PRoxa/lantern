@@ -11,7 +11,7 @@ import { gitIn, explainNetworkError } from './update.mjs';
 
 // syncBooks : les livres passent d'un PC à l'autre sans attendre une release (voir sync.mjs).
 // syncMode : 'git' (GitHub), 'drive' (dossier Google Drive driveFolder) ou 'off' (remplace syncBooks, gardé pour 0.6.x).
-// dataFolder : dossier des données (copie des livres) choisi dans Paramètres ; null = Documents\\Lantern.
+// dataFolder : dossier des données (copie des livres) choisi dans Paramètres ; null = %LOCALAPPDATA%\\Lantern\\donnees.
 const DEFAULTS = { autoUpdate: true, syncBooks: true, syncMode: null, driveFolder: null, dataFolder: null };
 
 export function settingsDir() {

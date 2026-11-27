@@ -1,7 +1,7 @@
 // Synchronisation des livres entre les PC, sans attendre une release.
 //
 // Le code de Lantern installé reste celui de la dernière release (dossier de l'installation, ROOT).
-// Les livres, eux, vivent dans une copie Git à part, dans le dossier des données (Documents\Lantern par défaut,
+// Les livres, eux, vivent dans une copie Git à part, dans le dossier des données (%LOCALAPPDATA%\Lantern\donnees par défaut,
 // voir datafolder.mjs), qui suit la branche principale de GitHub : ce que « Commit et push » envoie depuis un PC
 // arrive sur les autres au lancement, puis toutes les cinq minutes. Seuls les fichiers books/… y sont utilisés.
 import fs from 'node:fs/promises';

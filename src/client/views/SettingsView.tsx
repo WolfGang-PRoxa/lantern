@@ -148,6 +148,14 @@ export default function SettingsView({ onError, onSynced }: Props) {
     }
   };
 
+  const openDataFolder = async () => {
+    try {
+      await api.openDataFolder();
+    } catch (e) {
+      onError((e as Error).message);
+    }
+  };
+
   const moveData = async (target: string | null) => {
     setMovingData(true);
     try {
@@ -437,9 +445,14 @@ export default function SettingsView({ onError, onSynced }: Props) {
             </span>
           </span>
           {!dataOpen && (
-            <button className="ghost" onClick={() => setDataOpen(true)} disabled={movingData}>
-              Changer de dossier
-            </button>
+            <span className="button-group">
+              <button className="ghost" onClick={openDataFolder} disabled={movingData}>
+                Ouvrir le dossier
+              </button>
+              <button className="ghost" onClick={() => setDataOpen(true)} disabled={movingData}>
+                Changer de dossier
+              </button>
+            </span>
           )}
         </div>
         {settings.dataFolder.error && <p className="git-error">{settings.dataFolder.error}</p>}
