@@ -6,10 +6,10 @@ Le service qui fait passer les livres d'un utilisateur d'un PC à l'autre : un W
 
 ## Fonctionnement
 
-- **Connexion avec GitHub** : Lantern ouvre `/v1/connexion` dans le navigateur, qui envoie l'utilisateur sur la page d'autorisation de GitHub (OAuth App, sans aucune permission : seule l'identité du compte est lue, et le jeton GitHub est révoqué aussitôt). GitHub revient sur `/v1/connexion/retour`, qui redirige vers le serveur local de Lantern (`http://127.0.0.1:<port>/api/compte/retour`) avec un code à usage unique. Lantern l'échange (`POST /v1/connexion/echange`) contre la clé du PC. Le service ne garde qu'une empreinte SHA-256 de cette clé ; le PC la garde dans `%APPDATA%\Lantern\compte.json`, chiffrée par Windows.
-- **Fichiers** : chaque fichier de `books/<livre>/…` est rangé dans R2 sous son empreinte SHA-256 (`c/<compte>/<empreinte>`), et D1 tient l'index (chemin, empreinte, taille, version). Chaque changement fait avancer la version du compte ; un PC demande les changements depuis la dernière version qu'il a vue (`GET /v1/changements?depuis=N`).
-- **Jamais d'écrasement par erreur** : un envoi (`PUT /v1/fichiers`) ou une suppression donne l'empreinte dont le PC est parti (`base`). Si le fichier a changé sur le service entre-temps, la réponse est `409` avec l'empreinte actuelle, et Lantern traite le conflit (la version du PC est gardée, l'autre est enregistrée dans `conflits/`).
-- **Corbeille** : un fichier supprimé reste récupérable 30 jours (`GET`/`POST /v1/corbeille`). Chaque nuit (cron), les contenus inutilisés depuis plus de 30 jours sont retirés de R2 et de D1.
+- **Connexion avec GitHub** : Lantern ouvre `/v1/auth/login` dans le navigateur, qui envoie l'utilisateur sur la page d'autorisation de GitHub (OAuth App, sans aucune permission : seule l'identité du compte est lue, et le jeton GitHub est révoqué aussitôt). GitHub revient sur `/v1/auth/callback`, qui redirige vers le serveur local de Lantern (`http://127.0.0.1:<port>/api/compte/retour`) avec un code à usage unique. Lantern l'échange (`POST /v1/auth/exchange`) contre la clé du PC. Le service ne garde qu'une empreinte SHA-256 de cette clé ; le PC la garde dans `%APPDATA%\Lantern\compte.json`, chiffrée par Windows.
+- **Fichiers** : chaque fichier de `books/<livre>/…` est rangé dans R2 sous son empreinte SHA-256 (`c/<compte>/<empreinte>`), et D1 tient l'index (chemin, empreinte, taille, version). Chaque changement fait avancer la version du compte ; un PC demande les changements depuis la dernière version qu'il a vue (`GET /v1/changes?depuis=N`).
+- **Jamais d'écrasement par erreur** : un envoi (`PUT /v1/files`) ou une suppression donne l'empreinte dont le PC est parti (`base`). Si le fichier a changé sur le service entre-temps, la réponse est `409` avec l'empreinte actuelle, et Lantern traite le conflit (la version du PC est gardée, l'autre est enregistrée dans `conflits/`).
+- **Corbeille** : un fichier supprimé reste récupérable 30 jours (`GET`/`POST /v1/trash`). Chaque nuit (cron), les contenus inutilisés depuis plus de 30 jours sont retirés de R2 et de D1.
 - **Limites** : 1 Go par compte par défaut (`QUOTA_DEFAUT`), 50 Mo par fichier (`TAILLE_MAX`). Un compte peut être bloqué ou recevoir un autre quota (voir « Administration »).
 
 ## Déploiement
@@ -19,7 +19,7 @@ Prérequis : un compte Cloudflare où la zone `romainpiau.dev` est configurée, 
 1. **OAuth App GitHub** (github.com › Settings › Developer settings › OAuth Apps › New OAuth App) :
    - Application name : `Lantern`
    - Homepage URL : `https://lantern.romainpiau.dev`
-   - Authorization callback URL : `https://lantern.romainpiau.dev/v1/connexion/retour`
+   - Authorization callback URL : `https://lantern.romainpiau.dev/v1/auth/callback`
 
    Copier le **Client ID** dans `wrangler.toml` (`GITHUB_CLIENT_ID`), puis générer un **client secret** (utilisé à l'étape 5).
 
@@ -54,7 +54,7 @@ Prérequis : un compte Cloudflare où la zone `romainpiau.dev` est configurée, 
 
 6. `npm run deploy`. Le domaine `lantern.romainpiau.dev` est créé avec.
 
-7. Vérification : `https://lantern.romainpiau.dev/v1/sante` répond `{"service":"lantern-sync",…,"ok":true}`.
+7. Vérification : `https://lantern.romainpiau.dev/v1/health` répond `{"service":"lantern-sync",…,"ok":true}`.
 
 ## Administration
 
@@ -62,13 +62,13 @@ Avec le secret `ADMIN_JETON` :
 
 ```sh
 # Comptes, espace utilisé et nombre de PC
-curl -H "Authorization: Bearer $ADMIN_JETON" https://lantern.romainpiau.dev/v1/admin/comptes
+curl -H "Authorization: Bearer $ADMIN_JETON" https://lantern.romainpiau.dev/v1/admin/accounts
 # Bloquer un compte (null le débloque)
 curl -X POST -H "Authorization: Bearer $ADMIN_JETON" -H "Content-Type: application/json" \
-  -d '{"bloque":"Raison affichée dans Lantern"}' https://lantern.romainpiau.dev/v1/admin/comptes/<id GitHub>
+  -d '{"bloque":"Raison affichée dans Lantern"}' https://lantern.romainpiau.dev/v1/admin/accounts/<id GitHub>
 # Autre quota, en octets (null : retour au quota par défaut)
 curl -X POST -H "Authorization: Bearer $ADMIN_JETON" -H "Content-Type: application/json" \
-  -d '{"quota":5368709120}' https://lantern.romainpiau.dev/v1/admin/comptes/<id GitHub>
+  -d '{"quota":5368709120}' https://lantern.romainpiau.dev/v1/admin/accounts/<id GitHub>
 ```
 
 ## Développement
@@ -82,7 +82,7 @@ npm run typecheck
 npm test
 ```
 
-Pour les essais en local, un fichier `.dev.vars` (jamais commité) donne les secrets et active la connexion d'essai sans GitHub (`ESSAI=1`, route `/v1/essai/connexion?id=<n>`, qui n'existe que là) :
+Pour les essais en local, un fichier `.dev.vars` (jamais commité) donne les secrets et active la connexion d'essai sans GitHub (`ESSAI=1`, route `/v1/test/login?id=<n>`, qui n'existe que là) :
 
 ```ini
 ESSAI=1

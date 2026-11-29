@@ -51,21 +51,21 @@ export function createClient({ jeton = null, base = SERVICE_URL, fetchImpl = glo
   return {
     base,
     signInUrl: ({ port, nonce, appareil, choose = false }) =>
-      `${base}/v1/connexion?${q({ port: String(port), nonce, appareil, ...(choose ? { choisir: '1' } : {}) })}`,
-    exchange: (code, nonce) => json('POST', '/v1/connexion/echange', { code, nonce }),
-    account: () => call('GET', '/v1/compte'),
-    signOut: () => call('POST', '/v1/deconnexion'),
-    removeDevice: (id) => call('DELETE', `/v1/appareils/${encodeURIComponent(id)}`),
-    changes: (since) => call('GET', `/v1/changements?${q({ depuis: String(since) })}`),
-    download: (hash) => call('GET', `/v1/contenus/${hash}`, { raw: true, timeout: 5 * TIMEOUT }),
+      `${base}/v1/auth/login?${q({ port: String(port), nonce, appareil, ...(choose ? { choisir: '1' } : {}) })}`,
+    exchange: (code, nonce) => json('POST', '/v1/auth/exchange', { code, nonce }),
+    account: () => call('GET', '/v1/account'),
+    signOut: () => call('POST', '/v1/auth/logout'),
+    removeDevice: (id) => call('DELETE', `/v1/devices/${encodeURIComponent(id)}`),
+    changes: (since) => call('GET', `/v1/changes?${q({ depuis: String(since) })}`),
+    download: (hash) => call('GET', `/v1/blobs/${hash}`, { raw: true, timeout: 5 * TIMEOUT }),
     put: (chemin, base_, hash, buffer) =>
-      call('PUT', `/v1/fichiers?${q({ chemin, base: base_ || '', empreinte: hash })}`, {
+      call('PUT', `/v1/files?${q({ chemin, base: base_ || '', empreinte: hash })}`, {
         body: buffer,
         headers: { 'Content-Type': 'application/octet-stream' },
         timeout: 5 * TIMEOUT,
       }),
-    remove: (chemin, base_) => call('DELETE', `/v1/fichiers?${q({ chemin, base: base_ })}`),
-    trash: () => call('GET', '/v1/corbeille'),
-    restore: (chemin) => json('POST', '/v1/corbeille', { chemin }),
+    remove: (chemin, base_) => call('DELETE', `/v1/files?${q({ chemin, base: base_ })}`),
+    trash: () => call('GET', '/v1/trash'),
+    restore: (chemin) => json('POST', '/v1/trash', { chemin }),
   };
 }

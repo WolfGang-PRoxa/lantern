@@ -6,10 +6,10 @@ The service that carries a user's books from one PC to another: a Cloudflare Wor
 
 ## How it works
 
-- **Sign-in with GitHub**: Lantern opens `/v1/connexion` in the browser, which sends the user to GitHub's authorization page (OAuth App, no scope: only the account's identity is read, and the GitHub token is revoked right away). GitHub comes back to `/v1/connexion/retour`, which redirects to Lantern's local server (`http://127.0.0.1:<port>/api/compte/retour`) with a one-time code. Lantern exchanges it (`POST /v1/connexion/echange`) for the PC's key. The service only stores a SHA-256 hash of that key; the PC keeps it in `%APPDATA%\Lantern\compte.json`, encrypted by Windows.
-- **Files**: each file under `books/<book>/…` is stored in R2 under its SHA-256 hash (`c/<account>/<hash>`), and D1 keeps the index (path, hash, size, version). Each change bumps the account's version; a PC asks for the changes since the last version it saw (`GET /v1/changements?depuis=N`).
-- **No overwrite by mistake**: an upload (`PUT /v1/fichiers`) or a deletion gives the hash the PC started from (`base`). If the file changed on the service in the meantime, the answer is `409` with the current hash, and Lantern handles the conflict (the PC's version is kept, the other is saved in `conflits/`).
-- **Trash**: a deleted file stays recoverable for 30 days (`GET`/`POST /v1/corbeille`). Every night (cron), unused content older than 30 days is removed from R2 and D1.
+- **Sign-in with GitHub**: Lantern opens `/v1/auth/login` in the browser, which sends the user to GitHub's authorization page (OAuth App, no scope: only the account's identity is read, and the GitHub token is revoked right away). GitHub comes back to `/v1/auth/callback`, which redirects to Lantern's local server (`http://127.0.0.1:<port>/api/compte/retour`) with a one-time code. Lantern exchanges it (`POST /v1/auth/exchange`) for the PC's key. The service only stores a SHA-256 hash of that key; the PC keeps it in `%APPDATA%\Lantern\compte.json`, encrypted by Windows.
+- **Files**: each file under `books/<book>/…` is stored in R2 under its SHA-256 hash (`c/<account>/<hash>`), and D1 keeps the index (path, hash, size, version). Each change bumps the account's version; a PC asks for the changes since the last version it saw (`GET /v1/changes?depuis=N`).
+- **No overwrite by mistake**: an upload (`PUT /v1/files`) or a deletion gives the hash the PC started from (`base`). If the file changed on the service in the meantime, the answer is `409` with the current hash, and Lantern handles the conflict (the PC's version is kept, the other is saved in `conflits/`).
+- **Trash**: a deleted file stays recoverable for 30 days (`GET`/`POST /v1/trash`). Every night (cron), unused content older than 30 days is removed from R2 and D1.
 - **Limits**: 1 GB per account by default (`QUOTA_DEFAUT`), 50 MB per file (`TAILLE_MAX`). An account can be blocked or given another quota (see "Administration").
 
 ## Deployment
@@ -19,7 +19,7 @@ Requirements: a Cloudflare account where the `romainpiau.dev` zone is set up, an
 1. **GitHub OAuth App** (github.com › Settings › Developer settings › OAuth Apps › New OAuth App):
    - Application name: `Lantern`
    - Homepage URL: `https://lantern.romainpiau.dev`
-   - Authorization callback URL: `https://lantern.romainpiau.dev/v1/connexion/retour`
+   - Authorization callback URL: `https://lantern.romainpiau.dev/v1/auth/callback`
 
    Copy the **Client ID** into `wrangler.toml` (`GITHUB_CLIENT_ID`), then generate a **client secret** (used in step 5).
 
@@ -54,7 +54,7 @@ Requirements: a Cloudflare account where the `romainpiau.dev` zone is set up, an
 
 6. `npm run deploy`. The `lantern.romainpiau.dev` custom domain is created with it.
 
-7. Check: `https://lantern.romainpiau.dev/v1/sante` answers `{"service":"lantern-sync",…,"ok":true}`.
+7. Check: `https://lantern.romainpiau.dev/v1/health` answers `{"service":"lantern-sync",…,"ok":true}`.
 
 ## Administration
 
@@ -62,13 +62,13 @@ With the `ADMIN_JETON` secret:
 
 ```sh
 # Accounts, space used and number of PCs
-curl -H "Authorization: Bearer $ADMIN_JETON" https://lantern.romainpiau.dev/v1/admin/comptes
+curl -H "Authorization: Bearer $ADMIN_JETON" https://lantern.romainpiau.dev/v1/admin/accounts
 # Block an account (null unblocks it)
 curl -X POST -H "Authorization: Bearer $ADMIN_JETON" -H "Content-Type: application/json" \
-  -d '{"bloque":"Reason shown in Lantern"}' https://lantern.romainpiau.dev/v1/admin/comptes/<GitHub id>
+  -d '{"bloque":"Reason shown in Lantern"}' https://lantern.romainpiau.dev/v1/admin/accounts/<GitHub id>
 # Another quota, in bytes (null: back to the default)
 curl -X POST -H "Authorization: Bearer $ADMIN_JETON" -H "Content-Type: application/json" \
-  -d '{"quota":5368709120}' https://lantern.romainpiau.dev/v1/admin/comptes/<GitHub id>
+  -d '{"quota":5368709120}' https://lantern.romainpiau.dev/v1/admin/accounts/<GitHub id>
 ```
 
 ## Development
@@ -82,7 +82,7 @@ npm run typecheck
 npm test
 ```
 
-For local tests, a `.dev.vars` file (never committed) gives the secrets and turns on test sign-in without GitHub (`ESSAI=1`, route `/v1/essai/connexion?id=<n>`, which only exists there):
+For local tests, a `.dev.vars` file (never committed) gives the secrets and turns on test sign-in without GitHub (`ESSAI=1`, route `/v1/test/login?id=<n>`, which only exists there):
 
 ```ini
 ESSAI=1

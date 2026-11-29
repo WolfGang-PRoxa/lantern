@@ -14,7 +14,7 @@ const base = process.env.LANTERN_SYNC_TEST_URL;
 test('deux PC synchronisés par le Worker local', { skip: !base && 'LANTERN_SYNC_TEST_URL absent' }, async () => {
   const id = Math.floor(Math.random() * 1e9) + 1000;
   const connect = async (appareil) => {
-    const r = await (await fetch(`${base}/v1/essai/connexion?id=${id}&appareil=${appareil}`)).json();
+    const r = await (await fetch(`${base}/v1/test/login?id=${id}&appareil=${appareil}`)).json();
     return createClient({ jeton: r.jeton, base });
   };
   const roots = await Promise.all(['a', 'b'].map((n) => fs.mkdtemp(path.join(os.tmpdir(), `lantern-svc-${n}-`))));

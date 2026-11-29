@@ -1,26 +1,26 @@
 // Service de synchronisation des livres de Lantern (https://lantern.romainpiau.dev).
 //
 // Connexion (navigateur, avec un compte GitHub) :
-//   GET  /v1/connexion?port=&nonce=&appareil=[&choisir=1]
+//   GET  /v1/auth/login?port=&nonce=&appareil=[&choisir=1]
 //                                   lancée par Lantern : renvoie vers la page d'autorisation de GitHub
-//   GET  /v1/connexion/retour       retour de GitHub : vérifie le compte, puis renvoie vers le serveur local de
+//   GET  /v1/auth/callback       retour de GitHub : vérifie le compte, puis renvoie vers le serveur local de
 //                                   Lantern (http://127.0.0.1:<port>/api/compte/retour?code=&nonce=)
-//   POST /v1/connexion/echange      { code, nonce } → { jeton, compte, appareil } (code à usage unique, 5 minutes)
+//   POST /v1/auth/exchange      { code, nonce } → { jeton, compte, appareil } (code à usage unique, 5 minutes)
 // Lantern (Authorization: Bearer <jeton du PC>) :
-//   GET    /v1/compte               compte, espace utilisé, PC connectés
-//   POST   /v1/deconnexion          déconnecte ce PC
-//   DELETE /v1/appareils/:id        déconnecte un autre PC du compte
-//   GET    /v1/changements?depuis=N fichiers changés depuis la version N du compte (1000 au plus par page)
-//   GET    /v1/contenus/:empreinte  contenu d'un fichier
-//   PUT    /v1/fichiers?chemin=&base=&empreinte=   envoie un fichier (corps : son contenu) ; base : empreinte que
+//   GET    /v1/account               compte, espace utilisé, PC connectés
+//   POST   /v1/auth/logout          déconnecte ce PC
+//   DELETE /v1/devices/:id        déconnecte un autre PC du compte
+//   GET    /v1/changes?depuis=N fichiers changés depuis la version N du compte (1000 au plus par page)
+//   GET    /v1/blobs/:empreinte  contenu d'un fichier
+//   PUT    /v1/files?chemin=&base=&empreinte=   envoie un fichier (corps : son contenu) ; base : empreinte que
 //                                   le PC croit être celle du service (vide : fichier absent) ; sinon 409
-//   DELETE /v1/fichiers?chemin=&base=              supprime un fichier (gardé 30 jours dans la corbeille)
-//   GET    /v1/corbeille            fichiers supprimés encore récupérables
-//   POST   /v1/corbeille            { chemin } : récupère un fichier supprimé
+//   DELETE /v1/files?chemin=&base=              supprime un fichier (gardé 30 jours dans la corbeille)
+//   GET    /v1/trash            fichiers supprimés encore récupérables
+//   POST   /v1/trash            { chemin } : récupère un fichier supprimé
 // Administrateur (Authorization: Bearer <ADMIN_JETON>) :
-//   GET  /v1/admin/comptes          liste des comptes
-//   POST /v1/admin/comptes/:id      { bloque?: raison | null, quota?: octets | null }
-// GET /v1/sante
+//   GET  /v1/admin/accounts          liste des comptes
+//   POST /v1/admin/accounts/:id      { bloque?: raison | null, quota?: octets | null }
+// GET /v1/health
 //
 // Le service ne garde que le numéro et le nom du compte GitHub, le nom donné à chaque PC et les livres. L'accès à
 // GitHub obtenu pendant la connexion sert une seule fois, à lire l'identité du compte, puis il est révoqué.
@@ -101,7 +101,7 @@ async function demarrerConnexion(url: URL, env: Env): Promise<Response> {
   );
   const github = new URL('https://github.com/login/oauth/authorize');
   github.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
-  github.searchParams.set('redirect_uri', `${url.origin}/v1/connexion/retour`);
+  github.searchParams.set('redirect_uri', `${url.origin}/v1/auth/callback`);
   github.searchParams.set('state', etat);
   github.searchParams.set('allow_signup', 'true');
   if (url.searchParams.get('choisir') === '1') github.searchParams.set('prompt', 'select_account');
@@ -121,7 +121,7 @@ async function compteGithub(code: string, url: URL, env: Env): Promise<{ compte:
       client_id: env.GITHUB_CLIENT_ID,
       client_secret: env.GITHUB_CLIENT_SECRET,
       code,
-      redirect_uri: `${url.origin}/v1/connexion/retour`,
+      redirect_uri: `${url.origin}/v1/auth/callback`,
     }),
   });
   const jeton = (await rep.json().catch(() => ({}))) as { access_token?: string; error_description?: string };
@@ -470,7 +470,7 @@ function estAdmin(req: Request, env: Env): boolean {
 
 async function admin(req: Request, chemin: string, env: Env): Promise<Response> {
   if (!estAdmin(req, env)) return erreur(401, 'Accès refusé.');
-  if (chemin === '/v1/admin/comptes' && req.method === 'GET') {
+  if (chemin === '/v1/admin/accounts' && req.method === 'GET') {
     const lignes = await env.DB.prepare(
       `SELECT c.id, c.login, c.cree, c.vu, c.quota, c.bloque,
          (SELECT COALESCE(SUM(taille), 0) FROM fichiers f WHERE f.compte = c.id AND f.empreinte IS NOT NULL) AS utilise,
@@ -479,7 +479,7 @@ async function admin(req: Request, chemin: string, env: Env): Promise<Response> 
     ).all();
     return json({ quotaDefaut: Number(env.QUOTA_DEFAUT), comptes: lignes.results });
   }
-  const m = chemin.match(/^\/v1\/admin\/comptes\/(\d+)$/);
+  const m = chemin.match(/^\/v1\/admin\/accounts\/(\d+)$/);
   if (m && req.method === 'POST') {
     const corps = (await req.json().catch(() => null)) as { bloque?: unknown; quota?: unknown } | null;
     if (!corps) return erreur(400, 'JSON attendu.');
@@ -519,34 +519,34 @@ export default {
     const url = new URL(req.url);
     const chemin = url.pathname.replace(/\/+$/, '') || '/';
     try {
-      if (chemin === '/' || chemin === '/v1/sante')
+      if (chemin === '/' || chemin === '/v1/health')
         return json({ service: 'lantern-sync', version: VERSION, ok: true });
-      if (chemin === '/v1/connexion' && req.method === 'GET') return demarrerConnexion(url, env);
-      if (chemin === '/v1/connexion/retour' && req.method === 'GET') return retourConnexion(url, env, ctx);
-      if (chemin === '/v1/connexion/echange' && req.method === 'POST') return echangerCode(req, env);
+      if (chemin === '/v1/auth/login' && req.method === 'GET') return demarrerConnexion(url, env);
+      if (chemin === '/v1/auth/callback' && req.method === 'GET') return retourConnexion(url, env, ctx);
+      if (chemin === '/v1/auth/exchange' && req.method === 'POST') return echangerCode(req, env);
       // ESSAI n'est défini que dans .dev.vars (wrangler dev), jamais en production.
-      if (chemin === '/v1/essai/connexion' && env.ESSAI === '1') return connexionEssai(url, env);
+      if (chemin === '/v1/test/login' && env.ESSAI === '1') return connexionEssai(url, env);
       if (chemin.startsWith('/v1/admin/')) return admin(req, chemin, env);
 
       const s = await session(req, env);
       if (s instanceof Response) return s;
-      if (chemin === '/v1/compte' && req.method === 'GET') return infosCompte(env, s);
-      if (chemin === '/v1/deconnexion' && req.method === 'POST') {
+      if (chemin === '/v1/account' && req.method === 'GET') return infosCompte(env, s);
+      if (chemin === '/v1/auth/logout' && req.method === 'POST') {
         await env.DB.prepare('DELETE FROM appareils WHERE id = ?').bind(s.appareil).run();
         return json({ ok: true });
       }
-      const appareil = chemin.match(/^\/v1\/appareils\/([A-Za-z0-9_-]+)$/);
+      const appareil = chemin.match(/^\/v1\/devices\/([A-Za-z0-9_-]+)$/);
       if (appareil && req.method === 'DELETE') {
         await env.DB.prepare('DELETE FROM appareils WHERE id = ? AND compte = ?').bind(appareil[1], s.compte).run();
         return infosCompte(env, s);
       }
-      if (chemin === '/v1/changements' && req.method === 'GET') return changements(url, env, s);
-      const c = chemin.match(/^\/v1\/contenus\/([0-9a-f]{64})$/);
+      if (chemin === '/v1/changes' && req.method === 'GET') return changements(url, env, s);
+      const c = chemin.match(/^\/v1\/blobs\/([0-9a-f]{64})$/);
       if (c && req.method === 'GET') return contenu(c[1], env, s);
-      if (chemin === '/v1/fichiers' && req.method === 'PUT') return envoyer(req, url, env, s);
-      if (chemin === '/v1/fichiers' && req.method === 'DELETE') return supprimer(url, env, s);
-      if (chemin === '/v1/corbeille' && req.method === 'GET') return corbeille(env, s);
-      if (chemin === '/v1/corbeille' && req.method === 'POST') return recuperer(req, env, s);
+      if (chemin === '/v1/files' && req.method === 'PUT') return envoyer(req, url, env, s);
+      if (chemin === '/v1/files' && req.method === 'DELETE') return supprimer(url, env, s);
+      if (chemin === '/v1/trash' && req.method === 'GET') return corbeille(env, s);
+      if (chemin === '/v1/trash' && req.method === 'POST') return recuperer(req, env, s);
       return erreur(404, 'Adresse inconnue.');
     } catch (e) {
       console.error(e);
