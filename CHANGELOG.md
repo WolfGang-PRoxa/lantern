@@ -6,6 +6,8 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-29
+
 Books no longer go through Git: Lantern's own sync service carries them from one PC to another, with a sign-in using the GitHub account.
 
 ### Added

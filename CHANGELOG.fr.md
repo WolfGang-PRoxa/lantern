@@ -6,6 +6,8 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-29
+
 Les livres ne passent plus par Git : le service de synchronisation de Lantern les fait passer d'un PC à l'autre, avec une connexion par le compte GitHub.
 
 ### Ajouts
