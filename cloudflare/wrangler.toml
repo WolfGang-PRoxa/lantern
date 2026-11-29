@@ -10,7 +10,7 @@ routes = [{ pattern = "lantern.romainpiau.dev", custom_domain = true }]
 
 [vars]
 # Identifiant public de l'application OAuth GitHub « Lantern » (le secret, lui, est un secret Wrangler).
-GITHUB_CLIENT_ID = "A_REMPLIR"
+GITHUB_CLIENT_ID = "Ov23lino2RKwuhHv70MJ"
 # 1 Go par compte, 50 Mo par fichier.
 QUOTA_DEFAUT = "1073741824"
 TAILLE_MAX = "52428800"
