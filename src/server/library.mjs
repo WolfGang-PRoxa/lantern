@@ -426,8 +426,8 @@ export async function addShotImage(slug, shotId, { buffer, contentType, filename
 export const IMAGE_FILE = /^[A-Za-z0-9_-]+\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 // Supprime vraiment une image d'un plan : elle sort du storyboard et son fichier est effacé du dossier du livre.
-// (Rejeter une image, au contraire, la garde et la masque seulement.) Après « Commit et push », elle disparaît
-// aussi des autres PC ; elle reste retrouvable dans l'historique Git.
+// (Rejeter une image, au contraire, la garde et la masque seulement.) Elle disparaît ensuite des autres
+// PC synchronisés ; avec le service de Lantern, elle reste 30 jours dans sa corbeille.
 export async function deleteShotImage(slug, shotId, file) {
   assertSafeId(shotId);
   if (typeof file !== 'string' || !IMAGE_FILE.test(file) || !file.startsWith(`${shotId}/`)) {
@@ -498,7 +498,7 @@ export async function saveStyle(slug, input) {
   return { style };
 }
 
-// Image de décor : enregistrée dans books/<livre>/decor/ (envoyée avec le livre par Commit et push).
+// Image de décor : enregistrée dans books/<livre>/decor/ (synchronisée avec le livre).
 export async function saveDecorImage(slug, { buffer, contentType, filename }) {
   const ext = IMAGE_EXT[contentType];
   if (!ext) {

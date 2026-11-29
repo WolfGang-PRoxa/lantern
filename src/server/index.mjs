@@ -13,7 +13,6 @@ import {
   saveStoryboard,
   addShotImage,
   deleteShotImage,
-  IMAGE_FILE,
   imagesDir,
   bookDir,
   saveStyle,
@@ -24,8 +23,7 @@ import {
   renameChapter,
 } from './library.mjs';
 import { readImport } from './importers.mjs';
-import { gitStatus, setIdentity, commitAndPush, remoteImage } from './git.mjs';
-import { committedChapters, summarizeChanges } from './changes.mjs';
+import { referenceChapters, markReviewed } from './review.mjs';
 import {
   readSettings,
   writeSettingsPatch,
@@ -48,6 +46,14 @@ import {
   driveSuggestions,
   initDataLocation,
   beginOwnWrite,
+  setServerPort,
+  startSignIn,
+  completeSignIn,
+  accountView,
+  signOut,
+  removeDevice,
+  trashView,
+  restoreFromTrash,
 } from './sync.mjs';
 import { dataGeneration } from './paths.mjs';
 import { changeDataFolder, dataIdle, locationView, openDataFolder } from './datafolder.mjs';
@@ -135,7 +141,7 @@ export function createApp(hooks = {}) {
     wrap(() => listBooks()),
   );
 
-  // Git : seules les requêtes JSON envoyées par l'interface sont acceptées (une page web tierce ne peut pas en forger).
+  // Écritures : seules les requêtes JSON envoyées par l'interface sont acceptées (une page web tierce ne peut pas en forger).
   const jsonOnly = (req, res, next) =>
     req.is('application/json') ? next() : res.status(415).json({ error: 'Requête JSON attendue.' });
   // Nouveau livre : vierge, ou à partir du texte d'un fichier importé (lu d'abord par /api/import).
@@ -149,15 +155,69 @@ export function createApp(hooks = {}) {
     express.raw({ type: 'application/octet-stream', limit: '60mb' }),
     wrap((req) => readImport(req.body, decodeURIComponent(req.headers['x-filename'] || ''))),
   );
+  // État de la synchronisation (barre du haut, toutes les 20 secondes) et synchronisation demandée à la main.
   app.get(
-    '/api/git/status',
-    wrap(async () => ({ ...(await gitStatus()), sync: syncView() })),
+    '/api/sync',
+    wrap(() => syncView()),
   );
-  // Synchronisation des livres demandée depuis Paramètres.
   app.post(
     '/api/sync',
     jsonOnly,
     wrap(() => syncBooks({ manual: true })),
+  );
+
+  // Compte de synchronisation (service de Lantern, connexion avec GitHub dans le navigateur).
+  app.get(
+    '/api/compte',
+    wrap(() => accountView()),
+  );
+  app.post(
+    '/api/compte/connexion',
+    jsonOnly,
+    wrap((req) => startSignIn({ choose: req.body?.choose === true })),
+  );
+  // Retour du navigateur après l'autorisation sur GitHub (redirigé par le service vers ce serveur local).
+  app.get('/api/compte/retour', async (req, res) => {
+    const pageFor = (title, text, ok) =>
+      `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Lantern</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1116;color:#dce6ec;font:16px system-ui,'Segoe UI',sans-serif}main{max-width:32rem;padding:24px}h1{color:${ok ? '#e8a948' : '#e57373'};font-size:1.3rem}</style><main><h1>${title}</h1><p>${text}</p></main></html>`;
+    const escape = (t) =>
+      String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    try {
+      const compte = await completeSignIn(req.query.code, req.query.nonce);
+      res
+        .type('html')
+        .send(
+          pageFor(
+            'Lantern est connecté',
+            `Compte GitHub : ${escape(compte.login)}. Tes livres se synchronisent ; tu peux fermer cet onglet et revenir dans Lantern.`,
+            true,
+          ),
+        );
+    } catch (err) {
+      res
+        .status(err.status || 400)
+        .type('html')
+        .send(pageFor('Connexion impossible', `${escape(err.message)} Reviens dans Lantern pour réessayer.`, false));
+    }
+  });
+  app.post(
+    '/api/compte/deconnexion',
+    jsonOnly,
+    wrap(() => signOut()),
+  );
+  app.delete(
+    '/api/compte/appareils/:id',
+    wrap((req) => removeDevice(req.params.id)),
+  );
+  // Corbeille du service : fichiers supprimés depuis moins de 30 jours.
+  app.get(
+    '/api/corbeille',
+    wrap(() => trashView()),
+  );
+  app.post(
+    '/api/corbeille',
+    jsonOnly,
+    wrap((req) => restoreFromTrash(req.body?.chemin)),
   );
   // Changement du dossier des données (Paramètres) : les livres y sont déplacés.
   app.put(
@@ -184,23 +244,7 @@ export function createApp(hooks = {}) {
       return { folder: (await hooks.pickFolder(req.body?.purpose === 'data' ? 'data' : 'drive')) || null };
     }),
   );
-  app.put(
-    '/api/git/identity',
-    jsonOnly,
-    wrap((req) => setIdentity(req.body)),
-  );
-  app.post(
-    '/api/git/push',
-    jsonOnly,
-    wrap((req) => commitAndPush(req.body)),
-  );
-  app.post(
-    '/api/git/summary',
-    jsonOnly,
-    wrap((req) => summarizeChanges(req.body?.paths)),
-  );
-
-  // Paramètres de ce PC : mises à jour, démarrage avec Windows, accès à GitHub.
+  // Paramètres de ce PC : mises à jour, synchronisation, démarrage avec Windows, accès à GitHub.
   const settingsView = async () => {
     const [settings, autostart, version] = await Promise.all([readSettings(), getAutostart(), currentVersion()]);
     return {
@@ -231,19 +275,19 @@ export function createApp(hooks = {}) {
         await writeSettingsPatch({ autoUpdate });
       }
       if (typeof sync === 'boolean') {
-        await writeSettingsPatch({ syncBooks: sync, syncMode: sync ? 'git' : 'off' });
-        await applySyncMode(sync ? 'git' : 'off');
+        await writeSettingsPatch({ syncBooks: sync, syncMode: sync ? 'cloud' : 'off' });
+        await applySyncMode(sync ? 'cloud' : 'off');
         if (sync) await syncBooks();
       }
-      if (['git', 'drive', 'off'].includes(syncMode)) {
+      if (['cloud', 'drive', 'off'].includes(syncMode)) {
         // Le dossier est vérifié (et les livres copiés) avant d'enregistrer le choix.
         const { folder } = await applySyncMode(syncMode, driveFolder);
         await writeSettingsPatch(
           syncMode === 'drive'
             ? { syncMode, driveFolder: folder, syncBooks: true }
-            : { syncMode, syncBooks: syncMode === 'git' },
+            : { syncMode, syncBooks: syncMode === 'cloud' },
         );
-        if (syncMode === 'git') await syncBooks();
+        if (syncMode === 'cloud') await syncBooks();
       }
       if (typeof autostart === 'boolean') await setAutostart(autostart);
       return settingsView();
@@ -348,9 +392,15 @@ export function createApp(hooks = {}) {
       }),
     ),
   );
+  // Relecture : texte de référence (lignes modifiées depuis), et « Marquer comme relu ».
   app.get(
-    '/api/books/:slug/committed',
-    wrap((req) => committedChapters(req.params.slug)),
+    '/api/books/:slug/reference',
+    wrap((req) => referenceChapters(req.params.slug)),
+  );
+  app.post(
+    '/api/books/:slug/reference',
+    jsonOnly,
+    wrap((req) => markReviewed(req.params.slug)),
   );
   app.get(
     '/api/books/:slug/bible',
@@ -393,28 +443,6 @@ export function createApp(hooks = {}) {
     }
     express.static(dir, { fallthrough: true })(req, res, next);
   });
-  // Image pas encore sur ce PC : envoyée depuis un autre PC, elle est lue sur GitHub (voir remoteImage).
-  const MEDIA_TYPES = {
-    '.png': 'image/png',
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
-    '.webp': 'image/webp',
-    '.gif': 'image/gif',
-  };
-  app.get('/media/:slug/:shot/:file', async (req, res, next) => {
-    const rel = `${req.params.shot}/${req.params.file}`;
-    const type = MEDIA_TYPES[path.extname(req.params.file).toLowerCase()];
-    try {
-      bookDir(req.params.slug);
-      if (!type || !IMAGE_FILE.test(rel)) return res.status(404).type('text').send('Image introuvable.');
-      const data = await remoteImage(req.params.slug, rel);
-      if (!data) return res.status(404).type('text').send('Image introuvable.');
-      res.set('Cache-Control', 'no-cache').type(type).send(data);
-    } catch (e) {
-      next(e);
-    }
-  });
-
   // Images de décor d'un livre : /decor/<slug>/<fichier>
   app.use('/decor/:slug', (req, res, next) => {
     let dir;
@@ -455,8 +483,10 @@ export async function startServer(port = 4317, hooks = {}) {
   await initDataLocation().catch(() => {});
   return new Promise((resolve, reject) => {
     const server = createApp(hooks).listen(port, '127.0.0.1', () => {
+      const port = server.address().port;
+      setServerPort(port);
       if (hooks.sync !== false) startSyncLoop();
-      resolve({ server, port: server.address().port });
+      resolve({ server, port });
     });
     server.on('error', reject);
   });

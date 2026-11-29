@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import type { GithubAccess, Settings, SyncMode, SyncState, UpdateResult } from '../types';
+import type { Account, GithubAccess, Settings, SyncMode, SyncState, Trash, UpdateResult } from '../types';
 
 // onSynced : des livres ont peut-être été reçus, l'application vérifie s'il faut les relire.
 type Props = { onError: (msg: string) => void; onSynced?: () => void };
@@ -52,25 +52,228 @@ async function waitForRestart() {
   }
 }
 
-const SYNC_OK = new Set<SyncState['status']>(['ok', 'idle', 'drive']);
+const SYNC_OK = new Set<SyncState['status']>(['ok', 'idle', 'syncing', 'drive']);
 
 const SYNC_MODES: { id: SyncMode; label: string; hint: string }[] = [
   {
-    id: 'git',
-    label: 'Avec GitHub',
-    hint: "Ce qui est envoyé avec « Commit et push » sur un PC (texte, storyboard, images, bible…) arrive sur les autres au lancement de Lantern, puis toutes les cinq minutes, sans attendre une nouvelle version. Le code de Lantern, lui, ne change qu'avec les releases. Si le même passage a été modifié sur deux PC, Lantern demande quelle version garder.",
+    id: 'cloud',
+    label: 'Avec le service de Lantern (compte GitHub)',
+    hint: "Chaque enregistrement (texte, storyboard, images, bible…) part quelques secondes plus tard et arrive sur tes autres PC connectés au même compte GitHub : au lancement de Lantern, puis toutes les cinq minutes. Les livres sont gardés sur le service de Lantern (lantern.romainpiau.dev), 1 Go par compte. Si un fichier a été modifié sur deux PC à la fois, rien n'est perdu : la version de ce PC est gardée, celle de l'autre PC est mise de côté dans le dossier « conflits ».",
   },
   {
     id: 'drive',
     label: 'Avec un dossier Google Drive',
-    hint: "Les livres sont rangés dans un dossier de Google Drive sur ce PC ; Google Drive pour ordinateur les fait passer sur les autres PC, sans Git. Attention : si le même livre est modifié sur deux PC avant que Drive ait fait passer les changements, c'est Google Drive qui tranche, sans rien demander (en général, le dernier enregistrement l'emporte).",
+    hint: "Les livres sont rangés dans un dossier de Google Drive sur ce PC ; Google Drive pour ordinateur les fait passer sur les autres PC, sans le service de Lantern. Attention : si le même livre est modifié sur deux PC avant que Drive ait fait passer les changements, c'est Google Drive qui tranche, sans rien demander (en général, le dernier enregistrement l'emporte).",
   },
   {
     id: 'off',
     label: 'Aucune',
-    hint: "Rien n'arrive tout seul : les livres des autres PC arrivent seulement lors d'un « Commit et push ».",
+    hint: "Les livres restent sur ce PC : rien n'est envoyé ni reçu.",
   },
 ];
+
+const formatBytes = (n: number) =>
+  n >= 1024 ** 3
+    ? `${(n / 1024 ** 3).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Go`
+    : n >= 1024 ** 2
+      ? `${(n / 1024 ** 2).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`
+      : `${Math.max(1, Math.round(n / 1024))} Ko`;
+
+/** Compte de synchronisation (service de Lantern) : connexion avec GitHub, espace utilisé, PC connectés, corbeille. */
+function CloudAccount({
+  sync,
+  onSync,
+  onError,
+}: {
+  sync: SyncState;
+  onSync: (s: SyncState) => void;
+  onError: (msg: string) => void;
+}) {
+  const [account, setAccount] = useState<Account | null>(null);
+  const [busy, setBusy] = useState('');
+  // Connexion en cours dans le navigateur : le compte est relu toutes les deux secondes jusqu'au retour.
+  const [waiting, setWaiting] = useState(false);
+  const [trash, setTrash] = useState<Trash | null>(null);
+
+  const load = () => api.account().then(setAccount, (e) => onError((e as Error).message));
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Ce PC a été déconnecté ailleurs (clé retirée depuis un autre PC) : le compte est relu.
+  useEffect(() => {
+    if (sync.status === 'signin' && account?.connected && !waiting) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sync.status]);
+
+  useEffect(() => {
+    if (!waiting) return;
+    const until = Date.now() + 5 * 60_000;
+    const timer = window.setInterval(async () => {
+      const a = await api.account().catch(() => null);
+      if (a?.connected) {
+        setAccount(a);
+        setWaiting(false);
+        api.syncState().then(onSync, () => {});
+      } else if (Date.now() > until) setWaiting(false);
+    }, 2000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting]);
+
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key);
+    try {
+      await fn();
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const signIn = (choose = false) =>
+    run('signin', async () => {
+      const { url } = await api.signIn(choose);
+      window.open(url, '_blank', 'noopener');
+      setWaiting(true);
+    });
+  const signOut = () =>
+    run('signout', async () => {
+      setAccount(await api.signOut());
+      setTrash(null);
+      api.syncState().then(onSync, () => {});
+    });
+  const syncNow = () => run('sync', async () => onSync(await api.sync()));
+  const removeDevice = (id: string) => run(`device-${id}`, async () => setAccount(await api.removeDevice(id)));
+  const showTrash = () => run('trash', async () => setTrash(await api.trash()));
+  const restore = (chemin: string) =>
+    run(`restore-${chemin}`, async () => {
+      setTrash(await api.restore(chemin));
+      api.syncState().then(onSync, () => {});
+    });
+
+  if (!account) return <p className="meta">Lecture du compte…</p>;
+
+  if (!account.connected)
+    return (
+      <div className="cloud-account">
+        <div className="setting-row">
+          <span className="setting-text">
+            <span>{waiting ? 'Connexion en cours : termine-la dans le navigateur…' : "Ce PC n'est pas connecté."}</span>
+            <span className="meta">
+              Connecte-toi avec ton compte GitHub, le même sur chacun de tes PC : leurs livres se retrouvent ensemble.
+              La page de GitHub s'ouvre dans le navigateur ; Lantern n'y demande que ton nom de compte, aucun accès à
+              tes dépôts.
+            </span>
+          </span>
+          <button className="primary" onClick={() => signIn()} disabled={busy === 'signin'}>
+            {waiting ? 'Rouvrir la page de connexion' : 'Se connecter avec GitHub'}
+          </button>
+        </div>
+        {account.message && <p className="error-box">{account.message}</p>}
+      </div>
+    );
+
+  const thisDevice = typeof account.appareil === 'string' ? account.appareil : account.appareil?.id;
+  const used = account.utilise ?? 0;
+  const quota = account.quota ?? 0;
+  return (
+    <div className="cloud-account">
+      <div className="setting-row">
+        <span className="setting-text">
+          <span className={SYNC_OK.has(sync.status) ? '' : 'status-bad'}>
+            {busy === 'sync' || sync.status === 'syncing'
+              ? 'Synchronisation…'
+              : sync.message || 'Pas encore synchronisé depuis le lancement.'}
+          </span>
+          <span className="meta">
+            Compte GitHub : <strong>{account.compte?.login}</strong>
+            {sync.at && ` · dernière synchronisation le ${formatDate(sync.at)}`}
+          </span>
+          {account.online === false && account.message && <span className="meta">{account.message}</span>}
+        </span>
+        <span className="button-group">
+          <button className="ghost" onClick={syncNow} disabled={!!busy || sync.status === 'syncing'}>
+            Synchroniser maintenant
+          </button>
+        </span>
+      </div>
+      {quota > 0 && (
+        <div className="quota">
+          <div className="quota-bar" aria-hidden>
+            <span style={{ width: `${Math.min(100, (used / quota) * 100)}%` }} />
+          </div>
+          <span className="meta">
+            {formatBytes(used)} utilisés sur {formatBytes(quota)}
+          </span>
+        </div>
+      )}
+      {account.appareils && account.appareils.length > 0 && (
+        <>
+          <h3>PC connectés</h3>
+          <ul className="device-list">
+            {account.appareils.map((d) => (
+              <li key={d.id}>
+                <span className="setting-text">
+                  <span>
+                    {d.nom}
+                    {d.id === thisDevice && <span className="meta"> · ce PC</span>}
+                  </span>
+                  <span className="meta">Vu le {formatDate(d.vu)}</span>
+                </span>
+                {d.id !== thisDevice && (
+                  <button className="ghost small" onClick={() => removeDevice(d.id)} disabled={!!busy}>
+                    Déconnecter
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="button-group">
+        <button className="ghost" onClick={trash ? () => setTrash(null) : showTrash} disabled={busy === 'trash'}>
+          {trash ? 'Masquer la corbeille' : 'Corbeille'}
+        </button>
+        <button className="ghost" onClick={() => signIn(true)} disabled={!!busy}>
+          Changer de compte
+        </button>
+        <button className="ghost" onClick={signOut} disabled={!!busy}>
+          Déconnecter ce PC
+        </button>
+      </div>
+      {waiting && <p className="meta">Connexion en cours : termine-la dans le navigateur…</p>}
+      {trash && (
+        <div className="trash">
+          <p className="meta">
+            Fichiers supprimés depuis moins de {trash.jours} jours, sur l'un de tes PC. « Récupérer » les remet en place
+            sur tous.
+          </p>
+          {trash.fichiers.length ? (
+            <ul className="device-list">
+              {trash.fichiers.map((f) => (
+                <li key={f.chemin}>
+                  <span className="setting-text">
+                    <span className="trash-path">{f.chemin.replace(/^books\//, '')}</span>
+                    <span className="meta">
+                      Supprimé le {formatDate(f.modifie)} · {formatBytes(f.taille)}
+                    </span>
+                  </span>
+                  <button className="ghost small" onClick={() => restore(f.chemin)} disabled={!!busy}>
+                    Récupérer
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="meta">La corbeille est vide.</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function SettingsView({ onError, onSynced }: Props) {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -82,7 +285,6 @@ export default function SettingsView({ onError, onSynced }: Props) {
   const [testing, setTesting] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [signError, setSignError] = useState('');
-  const [syncing, setSyncing] = useState(false);
   const [driveOpen, setDriveOpen] = useState(false);
   const [folder, setFolder] = useState('');
   // Dossier des données (livres) : saisie et déplacement en cours.
@@ -101,6 +303,17 @@ export default function SettingsView({ onError, onSynced }: Props) {
     );
     testAccess();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // État de la synchronisation, relu toutes les cinq secondes tant que Paramètres est ouvert.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      api.syncState().then(
+        (sync) => setSettings((cur) => (cur ? { ...cur, sync } : cur)),
+        () => {},
+      );
+    }, 5000);
+    return () => window.clearInterval(timer);
   }, []);
 
   const save = async (key: 'autoUpdate' | 'autostart' | 'syncBooks', value: boolean) => {
@@ -171,17 +384,9 @@ export default function SettingsView({ onError, onSynced }: Props) {
     }
   };
 
-  const syncNow = async () => {
-    setSyncing(true);
-    try {
-      const sync = await api.sync();
-      setSettings((cur) => (cur ? { ...cur, sync } : cur));
-      onSynced?.();
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setSyncing(false);
-    }
+  const setSync = (sync: SyncState) => {
+    setSettings((cur) => (cur ? { ...cur, sync } : cur));
+    onSynced?.();
   };
 
   const checkUpdate = async () => {
@@ -366,13 +571,13 @@ export default function SettingsView({ onError, onSynced }: Props) {
             <p className="meta">
               Google Drive pour ordinateur doit être installé et connecté sur chaque PC. Les livres de ce PC qui ne sont
               pas encore dans le dossier y sont copiés ; ceux qui y sont déjà (venus d'un autre PC) sont gardés tels
-              quels. « Commit et push » n'est plus utilisé pour les livres dans ce mode.
+              quels.
             </p>
             <p className="drive-warning">
               Conflits : avec Google Drive, Lantern ne peut pas fusionner deux versions d'un même fichier. Si un livre
               est modifié sur deux PC avant que Drive ait fait passer les changements, c'est Drive qui tranche (en
               général, le dernier enregistrement l'emporte et l'autre version est perdue ou gardée à part par Drive).
-              Avec GitHub, Lantern fusionne et demande quelle version garder pour un même passage.
+              Avec le service de Lantern, les deux versions sont gardées.
             </p>
             <div className="button-group">
               <button
@@ -394,35 +599,29 @@ export default function SettingsView({ onError, onSynced }: Props) {
             </div>
           </div>
         )}
-        {settings.syncMode !== 'off' && (
+        {settings.syncMode === 'cloud' && <CloudAccount sync={settings.sync} onSync={setSync} onError={onError} />}
+        {settings.syncMode === 'drive' && (
           <div className="setting-row">
             <span className="setting-text">
-              <span className={SYNC_OK.has(settings.sync.status) ? '' : 'status-bad'}>
-                {syncing ? 'Synchronisation…' : settings.sync.message || 'Pas encore synchronisé depuis le lancement.'}
-              </span>
-              {settings.sync.at && (
-                <span className="meta">Dernière synchronisation le {formatDate(settings.sync.at)}</span>
-              )}
+              <span className={SYNC_OK.has(settings.sync.status) ? '' : 'status-bad'}>{settings.sync.message}</span>
             </span>
-            {settings.syncMode === 'git' && (
-              <button className="ghost" onClick={syncNow} disabled={syncing}>
-                {syncing ? 'Synchronisation…' : 'Synchroniser maintenant'}
-              </button>
-            )}
           </div>
         )}
         {settings.sync.conflicts.length > 0 && (
           <div className="update-result warn-box">
             <p>
-              Lors de la mise en place, ces fichiers avaient changé à la fois sur ce PC et sur GitHub, de façon
-              incompatible. La version de GitHub a été gardée ; celle de ce PC est mise de côté dans le dossier{' '}
-              <code>conflits</code> du dossier des livres :
+              Ces fichiers ont été modifiés sur deux PC à la fois. Rien n'est perdu : la version de ce PC est gardée,
+              celle de l'autre PC est mise de côté dans le dossier <code>conflits</code> du dossier des livres, pour y
+              reprendre ce qui manque :
             </p>
             <ul>
               {settings.sync.conflicts.map((f) => (
                 <li key={f}>{f}</li>
               ))}
             </ul>
+            <button className="ghost" onClick={openDataFolder}>
+              Ouvrir le dossier des livres
+            </button>
           </div>
         )}
       </section>
@@ -438,10 +637,10 @@ export default function SettingsView({ onError, onSynced }: Props) {
               )}
             </span>
             <span className="meta">
-              Les livres de ce PC (textes, storyboard, images, bible…) et leurs commits pas encore envoyés vivent ici,
-              hors du dossier d'installation de Lantern : désinstaller ou réinstaller Lantern ne les efface pas.
+              Les livres de ce PC (textes, storyboard, images, bible…) vivent ici, hors du dossier d'installation de
+              Lantern : désinstaller ou réinstaller Lantern ne les efface pas.
               {settings.syncMode === 'drive' &&
-                ' En mode Google Drive, les livres utilisés sont ceux du dossier Google Drive ; ce dossier garde la copie GitHub.'}
+                ' En mode Google Drive, les livres utilisés sont ceux du dossier Google Drive.'}
             </span>
           </span>
           {!dataOpen && (
@@ -455,7 +654,7 @@ export default function SettingsView({ onError, onSynced }: Props) {
             </span>
           )}
         </div>
-        {settings.dataFolder.error && <p className="git-error">{settings.dataFolder.error}</p>}
+        {settings.dataFolder.error && <p className="error-box">{settings.dataFolder.error}</p>}
         {dataOpen && (
           <div className="drive-folder">
             <label className="field">
@@ -518,7 +717,7 @@ export default function SettingsView({ onError, onSynced }: Props) {
       </section>
 
       <section className="settings-card">
-        <h2>Compte GitHub</h2>
+        <h2>Compte GitHub pour les mises à jour</h2>
         <div className="setting-row">
           <span className="setting-text">
             <span className={access ? (access.ok ? 'status-ok' : 'status-bad') : 'meta'}>
@@ -553,11 +752,11 @@ export default function SettingsView({ onError, onSynced }: Props) {
             )}
           </span>
         </div>
-        {signError && <p className="git-error">{signError}</p>}
+        {signError && <p className="error-box">{signError}</p>}
         <p className="meta">
-          La connexion sert aux mises à jour et au bouton « Commit et push ». Elle s'ouvre dans le navigateur, sur la
-          session GitHub déjà ouverte : il suffit d'autoriser l'accès. Windows la garde ensuite dans son Gestionnaire
-          d'identifiants, jamais dans le dépôt.
+          Cette connexion sert seulement aux mises à jour de Lantern (la synchronisation des livres a la sienne, plus
+          haut). Elle s'ouvre dans le navigateur, sur la session GitHub déjà ouverte : il suffit d'autoriser l'accès.
+          Windows la garde ensuite dans son Gestionnaire d'identifiants, jamais dans le dépôt.
           {access &&
             !access.canSignIn &&
             access.reason !== 'no-repo' &&

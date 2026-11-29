@@ -348,7 +348,7 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
             </p>
             <DetailsForm form={form} onChange={setForm} autoFocus={!imported} />
             <div className="dialog-actions">
-              <span className="meta">Dossier du livre : books/…, envoyé sur GitHub avec Commit et push.</span>
+              <span className="meta">Dossier du livre : books/…, synchronisé avec tes autres PC.</span>
               {!imported && (
                 <button className="ghost" onClick={() => setStep('choice')} disabled={creating}>
                   Retour

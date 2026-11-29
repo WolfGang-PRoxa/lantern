@@ -2,7 +2,18 @@
 // Au lancement : recherche d'une mise à jour (si le réglage est actif), puis ouverture de la fenêtre.
 // Une fois lancée, Lantern reste ouverte en arrière-plan : fermer la fenêtre la cache, l'icône de la zone
 // de notification la rouvre. Lancée avec Windows (--autostart), elle démarre directement en arrière-plan.
-const { app, BrowserWindow, Tray, Menu, nativeImage, shell, dialog, session } = require('electron');
+const {
+  app,
+  BrowserWindow,
+  Tray,
+  Menu,
+  nativeImage,
+  shell,
+  dialog,
+  session,
+  safeStorage,
+  powerMonitor,
+} = require('electron');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -22,6 +33,9 @@ let server = null;
 let pendingDeps = false;
 let tray = null;
 let quitting = false;
+// Dernière synchronisation des livres avant de quitter (fournie par le serveur une fois démarré).
+let syncBeforeQuit = null;
+let syncedBeforeQuit = false;
 
 // Démarrage avec Windows : Lantern reste en arrière-plan tant que personne ne demande la fenêtre.
 const background = process.argv.includes('--autostart');
@@ -203,7 +217,19 @@ async function boot() {
     }
   }
 
+  // Clé de synchronisation de ce PC : chiffrée par Windows (DPAPI, liée à la session de l'utilisateur).
+  const { setProtector } = await load('src/server/account.mjs');
+  if (safeStorage.isEncryptionAvailable())
+    setProtector({
+      protect: (text) => safeStorage.encryptString(text).toString('base64'),
+      unprotect: (b64) => safeStorage.decryptString(Buffer.from(b64, 'base64')),
+    });
+
   const { startServer } = await load('src/server/index.mjs');
+  const sync = await load('src/server/sync.mjs');
+  syncBeforeQuit = sync.syncBeforeQuit;
+  // Sortie de veille : les changements des autres PC arrivent sans attendre le prochain passage (cinq minutes).
+  powerMonitor.on('resume', () => sync.syncSoon(3000));
   // Port 0 : le système choisit un port libre, pour ne pas gêner une version navigateur déjà ouverte.
   const started = await startServer(0, {
     mode: 'desktop',
@@ -286,8 +312,16 @@ if (!app.requestSingleInstanceLock()) {
     });
 }
 
-app.on('before-quit', () => {
+// Avant de quitter : les derniers changements partent vers le service (dix secondes au plus).
+app.on('before-quit', (event) => {
   quitting = true;
+  if (!syncBeforeQuit || syncedBeforeQuit) return;
+  event.preventDefault();
+  syncedBeforeQuit = true;
+  if (tray) tray.setToolTip('Lantern : envoi des derniers changements…');
+  syncBeforeQuit(10_000)
+    .catch(() => {})
+    .finally(() => app.quit());
 });
 
 app.on('window-all-closed', () => {

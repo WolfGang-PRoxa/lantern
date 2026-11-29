@@ -5,7 +5,7 @@ import type { ColorKey } from '../bookStyle';
 import { Choice, Row } from './ReadingControls';
 
 // Panneau « Style du livre » du mode lecture : décor et couleurs autour du texte, propres à chaque livre.
-// Chaque changement s'affiche aussitôt et s'enregistre dans book.json (à envoyer ensuite avec Commit et push).
+// Chaque changement s'affiche aussitôt et s'enregistre dans book.json (synchronisé ensuite avec les autres PC).
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -45,7 +45,7 @@ export default function BookStylePanel({
         <h3>Style du livre</h3>
         <p className="rm-note">
           Décor et couleurs autour du texte de « {title} ». Enregistré avec le livre : il suit le livre sur tous les PC
-          après un Commit et push. Le texte du roman n'est jamais modifié.
+          synchronisés. Le texte du roman n'est jamais modifié.
         </p>
       </div>
 

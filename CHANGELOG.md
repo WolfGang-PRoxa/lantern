@@ -6,6 +6,32 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+Books no longer go through Git: Lantern's own sync service carries them from one PC to another, with a sign-in using the GitHub account.
+
+### Added
+
+- **Lantern's sync service** (`cloudflare/`): a Cloudflare Worker on `lantern.romainpiau.dev`, with R2 for the files and D1 for accounts, devices and the file index. 1 GB per account, 30-day trash, accounts that can be blocked. Deployment steps in `cloudflare/README.md`.
+- **Sign in with GitHub** for book sync (Settings › Book sync): the browser opens GitHub's page, Lantern only reads the account name (no access to repositories). Each PC signed in to the same account shares the same books. The PC's key is kept in `%APPDATA%\Lantern\compte.json`, encrypted by Windows in the desktop application.
+- **Automatic sync**: each save leaves a few seconds later; changes from the other PCs arrive at launch, every five minutes, when the PC wakes up, or with "Synchroniser maintenant". Before quitting, Lantern sends the last changes (ten seconds at most).
+- **Conflicts without loss**: a file modified on two PCs at once keeps this PC's version, and the other PC's version is saved in `conflits\<date>\` of the data folder, with a notification and the list in Settings.
+- **Trash** (Settings › Book sync › Corbeille): files deleted less than 30 days ago, with "Récupérer".
+- **Connected PCs** (Settings): list of the PCs signed in to the account, "Déconnecter" for each, space used.
+- **Sync status** at the top right ("Synchronisé", "Synchronisation…", "Hors ligne", "Se connecter"…); a click opens Settings.
+- **"Marquer comme relu"** (Édition): the current text of the book becomes the reference for the marks of added, modified or removed lines.
+- Tests: sync engine (`test/cloudsync.test.mjs`), end-to-end against a local service (`test/cloudsync-service.test.mjs`), takeover of a Git copy (`test/datafolder.test.mjs`), review (`test/review.test.mjs`), service tools (`cloudflare/test/`); continuous integration also checks `cloudflare/`.
+
+### Changed
+
+- **Takeover of the 0.10 data folder**: the Git copy of the books is kept as it is (no file moves); the text of each book at the last commit becomes its review reference, and the hidden `.git` folder is deleted after the first complete sync.
+- **Édition marks lines changed since the last review** instead of since the last commit. The reference is kept on each PC (`.lantern\relecture\` in the data folder) and is never synced.
+- The "Avec GitHub" sync setting becomes "Avec le service de Lantern (compte GitHub)"; Google Drive and "Aucune" stay.
+- Settings › GitHub account becomes "GitHub account for updates": Git Credential Manager is now only used for Lantern's updates.
+
+### Removed
+
+- The **Commit et push** button, its dialog and the suggested commit messages: books are no longer committed or pushed to GitHub.
+- Fallback that read missing shot images from GitHub's branch.
+
 ## [0.10.0] - 2026-11-27
 
 The books leave the Documents folder: the data folder is now `%LOCALAPPDATA%\Lantern\donnees`.

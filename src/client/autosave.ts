@@ -1,5 +1,5 @@
-// Enregistrements automatiques en attente (texte des chapitres) : Commit et push les termine avant de
-// lister les fichiers modifiés, pour que rien de ce qui vient d'être tapé ne manque.
+// Enregistrements automatiques en attente (texte des chapitres), terminés d'un coup quand il le faut (en quittant
+// l'onglet par exemple), pour que rien de ce qui vient d'être tapé ne manque.
 
 const flushers = new Set<() => Promise<unknown>>();
 

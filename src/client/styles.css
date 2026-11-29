@@ -291,8 +291,13 @@ h2 {
   min-height: 32px;
   flex-wrap: wrap;
 }
-.diff-count {
+.review-info {
   margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.diff-count {
   font-size: 12px;
   color: var(--muted);
 }
@@ -852,8 +857,8 @@ button.danger.small {
   color: var(--text);
 }
 
-/* Commit et push */
-.git-button {
+/* État de la synchronisation (barre du haut) : ouvre Paramètres */
+.sync-button {
   background: none;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -862,143 +867,56 @@ button.danger.small {
   display: flex;
   align-items: center;
   gap: 8px;
+  font-size: 13px;
 }
-.git-button:hover {
+.sync-button:hover {
   border-color: var(--muted);
   color: var(--text);
 }
-.git-button.pending {
+.sync-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.sync-button.s-signin,
+.sync-button.s-error,
+.sync-button.s-blocked {
   border-color: var(--accent);
   color: var(--text);
-  animation: git-glow 2.8s ease-in-out infinite;
 }
-.git-button.pending.bump {
-  animation:
-    git-bump 0.6s cubic-bezier(0.3, 1.6, 0.5, 1),
-    git-glow 2.8s ease-in-out 0.6s infinite;
+.sync-button.s-signin .sync-dot {
+  background: var(--accent);
 }
-.git-button.pending .git-count {
-  animation: git-dot 2.8s ease-in-out infinite;
+.sync-button.s-error .sync-dot,
+.sync-button.s-blocked .sync-dot {
+  background: var(--danger);
 }
-.git-button.pending.bump .git-count {
-  animation:
-    git-count-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1),
-    git-dot 2.8s ease-in-out 0.6s infinite;
+.sync-button.s-offline .sync-dot,
+.sync-button.s-idle .sync-dot {
+  background: var(--muted);
 }
-@keyframes git-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(232, 169, 72, 0);
-  }
-  50% {
-    box-shadow:
-      0 0 0 3px rgba(232, 169, 72, 0.16),
-      0 0 14px rgba(232, 169, 72, 0.22);
-  }
+.sync-spinner {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--teal) 30%, transparent);
+  border-top-color: var(--teal);
+  animation: sync-spin 0.8s linear infinite;
 }
-@keyframes git-dot {
-  0%,
-  100% {
-    filter: brightness(1);
-  }
-  50% {
-    filter: brightness(1.18);
-  }
-}
-@keyframes git-bump {
-  0% {
-    transform: scale(1);
-  }
-  35% {
-    transform: scale(1.07);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-@keyframes git-count-pop {
-  0% {
-    transform: scale(1);
-  }
-  40% {
-    transform: scale(1.45);
-  }
-  100% {
-    transform: scale(1);
+@keyframes sync-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .git-button.pending,
-  .git-button.pending.bump,
-  .git-button.pending .git-count,
-  .git-button.pending.bump .git-count {
-    animation: none;
+  .sync-spinner {
+    animation-duration: 2s;
   }
 }
-.git-count {
-  background: var(--accent);
-  color: #1a1205;
-  border-radius: 999px;
-  padding: 0 7px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 18px;
-}
-.git-files {
-  list-style: none;
-  margin: 0 0 14px;
-  padding: 6px;
-  max-height: 40vh;
-  overflow-y: auto;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-.git-files label {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 4px 6px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.git-files label:hover {
-  background: var(--panel-2);
-}
-.git-code {
-  flex: none;
-  width: 72px;
-  font-size: 11px;
-  color: var(--muted);
-}
-.git-code.c-new,
-.git-code.c-A {
-  color: var(--good);
-}
-.git-code.c-D {
-  color: var(--danger);
-}
-.git-code.c-M {
-  color: var(--accent);
-}
-.git-code.c-U {
-  color: var(--danger);
-  font-weight: 700;
-}
-.git-path {
-  font:
-    12px ui-monospace,
-    'Cascadia Mono',
-    Consolas,
-    monospace;
-  word-break: break-all;
-}
-.git-ok {
-  color: var(--good);
-  font-weight: 600;
-  margin: 0 0 8px;
-}
-.git-error {
+.error-box {
   background: rgba(224, 100, 90, 0.15);
   border: 1px solid var(--danger);
   border-radius: 8px;
@@ -2432,28 +2350,6 @@ mark.pin {
   margin: 6px 0 0;
 }
 
-/* Envoi sur GitHub en arrière-plan */
-.git-button.pushing {
-  color: var(--text);
-  border-color: var(--teal);
-  cursor: progress;
-}
-.git-button:disabled {
-  opacity: 1;
-}
-.git-spinner {
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--teal) 30%, transparent);
-  border-top-color: var(--teal);
-  animation: git-spin 0.8s linear infinite;
-}
-@keyframes git-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 .toast {
   position: fixed;
   right: 20px;
@@ -2513,9 +2409,6 @@ mark.pin {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .git-spinner {
-    animation-duration: 2s;
-  }
   .toast {
     animation: none;
   }
@@ -2616,7 +2509,7 @@ mark.pin {
   left: -3px;
   right: -3px;
 }
-.since-commit {
+.since-review {
   display: inline-block;
   width: 3px;
   height: 12px;
@@ -2870,6 +2763,71 @@ mark.pin {
   border-left: 3px solid var(--accent);
   background: var(--accent-soft);
   border-radius: 6px;
+}
+
+/* Paramètres : compte de synchronisation (service de Lantern) */
+.cloud-account {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.cloud-account h3 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+.cloud-account .button-group {
+  flex-wrap: wrap;
+}
+.quota {
+  display: grid;
+  gap: 4px;
+}
+.quota-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.quota-bar span {
+  display: block;
+  height: 100%;
+  background: var(--teal);
+}
+.device-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.device-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+  background: var(--bg);
+  border-radius: 6px;
+}
+.device-list button {
+  flex: none;
+}
+.trash {
+  display: grid;
+  gap: 8px;
+}
+.trash-path {
+  font:
+    12px ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
+  word-break: break-all;
 }
 
 /* Édition : renommer un chapitre, ajouter ou modifier une scène */

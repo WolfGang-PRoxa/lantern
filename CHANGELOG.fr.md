@@ -6,6 +6,32 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+Les livres ne passent plus par Git : le service de synchronisation de Lantern les fait passer d'un PC à l'autre, avec une connexion par le compte GitHub.
+
+### Ajouts
+
+- **Service de synchronisation de Lantern** (`cloudflare/`) : un Worker Cloudflare sur `lantern.romainpiau.dev`, avec R2 pour les fichiers et D1 pour les comptes, les appareils et l'index des fichiers. 1 Go par compte, corbeille de 30 jours, comptes blocables. Étapes de déploiement dans `cloudflare/README.fr.md`.
+- **Connexion avec GitHub** pour la synchronisation des livres (Paramètres › Synchronisation des livres) : le navigateur ouvre la page de GitHub, Lantern ne lit que le nom du compte (aucun accès aux dépôts). Chaque PC connecté au même compte partage les mêmes livres. La clé du PC est gardée dans `%APPDATA%\Lantern\compte.json`, chiffrée par Windows dans l'application de bureau.
+- **Synchronisation automatique** : chaque enregistrement part quelques secondes plus tard ; les changements des autres PC arrivent au lancement, toutes les cinq minutes, à la sortie de veille, ou avec « Synchroniser maintenant ». Avant de quitter, Lantern envoie les derniers changements (dix secondes au plus).
+- **Conflits sans perte** : un fichier modifié sur deux PC à la fois garde la version de ce PC, et celle de l'autre PC est enregistrée dans `conflits\<date>\` du dossier des données, avec une notification et la liste dans Paramètres.
+- **Corbeille** (Paramètres › Synchronisation des livres › Corbeille) : fichiers supprimés depuis moins de 30 jours, avec « Récupérer ».
+- **PC connectés** (Paramètres) : liste des PC connectés au compte, « Déconnecter » pour chacun, espace utilisé.
+- **État de la synchronisation** en haut à droite (« Synchronisé », « Synchronisation… », « Hors ligne », « Se connecter »…) ; un clic ouvre Paramètres.
+- **« Marquer comme relu »** (Édition) : le texte actuel du livre devient la référence des repères de lignes ajoutées, modifiées ou retirées.
+- Tests : moteur de synchronisation (`test/cloudsync.test.mjs`), de bout en bout contre un service local (`test/cloudsync-service.test.mjs`), reprise d'une copie Git (`test/datafolder.test.mjs`), relecture (`test/review.test.mjs`), outils du service (`cloudflare/test/`) ; l'intégration continue vérifie aussi `cloudflare/`.
+
+### Améliorations
+
+- **Reprise du dossier des données de la 0.10** : la copie Git des livres est gardée telle quelle (aucun fichier ne bouge) ; le texte de chaque livre au dernier commit devient sa référence de relecture, et le dossier caché `.git` est supprimé après la première synchronisation complète.
+- **Édition marque les lignes changées depuis la dernière relecture** au lieu du dernier commit. La référence est gardée sur chaque PC (`.lantern\relecture\` dans le dossier des données) et n'est jamais synchronisée.
+- Le réglage de synchronisation « Avec GitHub » devient « Avec le service de Lantern (compte GitHub) » ; Google Drive et « Aucune » restent.
+- Paramètres › Compte GitHub devient « Compte GitHub pour les mises à jour » : Git Credential Manager ne sert plus qu'aux mises à jour de Lantern.
+
+### Suppressions
+
+- Le bouton **Commit et push**, sa fenêtre et les messages de commit proposés : les livres ne sont plus commités ni envoyés sur GitHub.
+- Le recours qui lisait sur la branche de GitHub les images de plans absentes du PC.
+
 ## [0.10.0] - 2026-11-27
 
 Les livres quittent le dossier Documents : le dossier des données est maintenant `%LOCALAPPDATA%\Lantern\donnees`.

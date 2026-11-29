@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, setDataGeneration, DATA_CHANGED_EVENT } from './api';
-import type { BibleEntry, Book, BookSummary, GitStatus, Storyboard } from './types';
+import type { BibleEntry, Book, BookSummary, Storyboard, SyncState } from './types';
 import Reader from './views/Reader';
 import type { Focus } from './views/Reader';
 import StoryboardView from './views/StoryboardView';
 import BibleView from './views/BibleView';
 import LicenseDialog from './views/LicenseDialog';
 import { BookDetailsDialog, NewBookDialog } from './views/BookDialogs';
-import GitDialog from './views/GitDialog';
 import SettingsView from './views/SettingsView';
 import ReadingMode from './views/ReadingMode';
 import { chapterOfLine } from './text';
-import { flushAll } from './autosave';
 import { store } from './store';
 
 type View = 'lecture' | 'storyboard' | 'bible' | 'parametres';
@@ -21,6 +19,18 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'storyboard', label: 'Storyboard' },
   { id: 'bible', label: 'Bible' },
 ];
+
+const SYNC_LABELS: Record<SyncState['status'], string> = {
+  idle: 'Synchronisation',
+  syncing: 'Synchronisation…',
+  ok: 'Synchronisé',
+  off: 'Sans synchronisation',
+  drive: 'Google Drive',
+  signin: 'Se connecter',
+  offline: 'Hors ligne',
+  blocked: 'Synchro bloquée',
+  error: 'Erreur de synchro',
+};
 
 export default function App() {
   const [books, setBooks] = useState<BookSummary[]>([]);
@@ -35,38 +45,49 @@ export default function App() {
   const [showNewBook, setShowNewBook] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [showGit, setShowGit] = useState(false);
-  const [git, setGit] = useState<GitStatus | null>(null);
+  const [sync, setSync] = useState<SyncState | null>(null);
   const [reading, setReading] = useState<number | null>(null);
-  // Envoi sur GitHub en arrière-plan, et son résultat affiché dans une notification.
-  const [pushing, setPushing] = useState(false);
-  // conflict : le même passage a changé sur deux PC, la notification propose de choisir la version à garder.
+  // Notification : livres reçus d'un autre PC, conflit, déplacement du dossier des livres…
+  // settings : la notification propose d'ouvrir Paramètres (compte, conflits).
   const [toast, setToast] = useState<{
     kind: 'ok' | 'error';
     text: string;
-    reload?: boolean;
-    conflict?: boolean;
+    settings?: boolean;
     id: number;
   } | null>(null);
   const pendingSaves = useRef(new Set<Promise<unknown>>());
 
-  // État Git (nombre de fichiers modifiés), rafraîchi régulièrement et au retour sur la fenêtre.
+  // État de la synchronisation, rafraîchi régulièrement et au retour sur la fenêtre.
   const clearFocus = useCallback(() => setFocus(null), []);
   // Livres reçus d'un autre PC (synchronisation) : le numéro de version des données change, tout est relu.
   const [dataVersion, setDataVersion] = useState(0);
   const knownGeneration = useRef(0);
   const locationShown = useRef(false);
-  const refreshGit = useCallback(() => {
-    api.gitStatus().then(
+  const knownConflicts = useRef<Set<string> | null>(null);
+  const refreshSync = useCallback(() => {
+    api.syncState().then(
       (s) => {
-        setGit(s);
+        setSync(s);
         // Dossier des livres : déplacement du premier lancement (réussi ou non), signalé une fois.
-        const loc = s.sync?.location;
+        const loc = s.location;
         if (loc && !locationShown.current && (loc.error || loc.notice)) {
           locationShown.current = true;
           setToast({ kind: loc.error ? 'error' : 'ok', text: (loc.error || loc.notice) as string, id: Date.now() });
         }
-        const g = s.sync?.generation;
+        // Nouveau conflit (fichier modifié sur deux PC) : signalé une fois.
+        const fresh = s.conflicts.filter((c) => !knownConflicts.current?.has(c));
+        if (knownConflicts.current && fresh.length)
+          setToast({
+            kind: 'error',
+            text:
+              fresh.length > 1
+                ? `${fresh.length} fichiers ont été modifiés sur deux PC à la fois : la version de ce PC est gardée, celle de l'autre PC est dans le dossier « conflits ».`
+                : `${fresh[0]} a été modifié sur deux PC à la fois : la version de ce PC est gardée, celle de l'autre PC est dans le dossier « conflits ».`,
+            settings: true,
+            id: Date.now(),
+          });
+        knownConflicts.current = new Set(s.conflicts);
+        const g = s.generation;
         if (!g) return;
         if (knownGeneration.current && g !== knownGeneration.current) {
           setDataVersion((v) => v + 1);
@@ -79,20 +100,20 @@ export default function App() {
         knownGeneration.current = g;
         setDataGeneration(g);
       },
-      () => setGit(null),
+      () => setSync(null),
     );
   }, []);
   useEffect(() => {
-    refreshGit();
-    const timer = window.setInterval(refreshGit, 20_000);
-    window.addEventListener('focus', refreshGit);
-    window.addEventListener(DATA_CHANGED_EVENT, refreshGit);
+    refreshSync();
+    const timer = window.setInterval(refreshSync, 20_000);
+    window.addEventListener('focus', refreshSync);
+    window.addEventListener(DATA_CHANGED_EVENT, refreshSync);
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener('focus', refreshGit);
-      window.removeEventListener(DATA_CHANGED_EVENT, refreshGit);
+      window.removeEventListener('focus', refreshSync);
+      window.removeEventListener(DATA_CHANGED_EVENT, refreshSync);
     };
-  }, [refreshGit]);
+  }, [refreshSync]);
 
   useEffect(() => {
     api.books().then(
@@ -132,53 +153,15 @@ export default function App() {
         setError((e as Error).message);
       } finally {
         pendingSaves.current.delete(save);
-        refreshGit();
+        refreshSync();
       }
     },
-    [slug, refreshGit],
+    [slug, refreshSync],
   );
-
-  const startPush = (message: string, paths: string[], resolve?: 'mine' | 'theirs') => {
-    setShowGit(false);
-    setPushing(true);
-    setToast(null);
-    api
-      .gitPush(message, paths, resolve)
-      .then(
-        (r) => {
-          const received =
-            r.received > 0
-              ? ` ${r.received} modification${r.received > 1 ? 's' : ''} venue${r.received > 1 ? 's' : ''} de GitHub ${r.received > 1 ? 'ont' : 'a'} aussi été récupérée${r.received > 1 ? 's' : ''}.`
-              : '';
-          setToast({
-            kind: 'ok',
-            text:
-              (r.pushed
-                ? `Envoyé sur GitHub${r.committed ? ` (commit ${r.committed})` : ''}.`
-                : 'Tout est déjà à jour sur GitHub.') + received,
-            reload: r.reloadNeeded,
-            id: Date.now(),
-          });
-        },
-        (e) => {
-          const conflict = (e as Error & { code?: string }).code === 'SYNC_CONFLICT';
-          setToast({
-            kind: 'error',
-            text: conflict ? (e as Error).message : `Échec de l'envoi : ${(e as Error).message}`,
-            conflict,
-            id: Date.now(),
-          });
-        },
-      )
-      .finally(() => {
-        setPushing(false);
-        refreshGit();
-      });
-  };
 
   // Une notification de réussite s'efface seule ; un échec reste affiché jusqu'à sa fermeture.
   useEffect(() => {
-    if (toast?.kind !== 'ok' || toast.reload) return;
+    if (toast?.kind !== 'ok') return;
     const t = window.setTimeout(() => setToast((cur) => (cur?.id === toast.id ? null : cur)), 5000);
     return () => window.clearTimeout(t);
   }, [toast]);
@@ -192,27 +175,9 @@ export default function App() {
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      refreshGit();
+      refreshSync();
     }
   };
-
-  // Attend la fin des enregistrements en cours (une note quittée juste avant le clic, par exemple).
-  const openGit = async () => {
-    await flushAll();
-    await Promise.allSettled([...pendingSaves.current]);
-    setShowGit(true);
-  };
-
-  const changes = git?.available ? git.files.length : 0;
-  const unpushed = git?.available ? git.ahead : 0;
-
-  // Nouveau changement à envoyer : le bouton Commit et push sursaute une fois (puis luit doucement tant qu'il reste du travail).
-  const [bump, setBump] = useState(0);
-  const seen = useRef(0);
-  useEffect(() => {
-    if (changes > seen.current) setBump((b) => b + 1);
-    seen.current = changes;
-  }, [changes]);
 
   // Le mode lecture reprend à la dernière ligne lue si elle est dans le chapitre ouvert dans Édition,
   // sinon au début de ce chapitre. En sortant, Édition s'ouvre sur le chapitre atteint.
@@ -235,9 +200,9 @@ export default function App() {
   const onStyleSaved = useCallback(
     (style: Book['style']) => {
       setBook((b) => (b ? { ...b, style } : b));
-      refreshGit();
+      refreshSync();
     },
-    [refreshGit],
+    [refreshSync],
   );
 
   useEffect(() => {
@@ -280,7 +245,7 @@ export default function App() {
     );
     setSlug(b.slug);
     setView('lecture');
-    refreshGit();
+    refreshSync();
   };
 
   const onDetailsSaved = (b: Book) => {
@@ -292,7 +257,7 @@ export default function App() {
     setBooks((list) =>
       list.map((x) => (x.slug === b.slug ? { ...x, title: b.title, untitled: b.untitled, author: b.author } : x)),
     );
-    refreshGit();
+    refreshSync();
   };
 
   const goToLine = (line: number, text?: string) => {
@@ -399,27 +364,18 @@ export default function App() {
             </button>
           ))}
         </nav>
-        {git && !(git.available === false && git.reason === 'drive') && (
+        {sync && sync.status !== 'off' && (
           <button
-            key={bump}
-            className={`git-button${pushing ? ' pushing' : changes || unpushed ? ' pending' : ''}${bump && !pushing ? ' bump' : ''}`}
-            onClick={openGit}
-            disabled={pushing}
-            title={
-              changes
-                ? `${changes} fichier${changes > 1 ? 's' : ''} modifié${changes > 1 ? 's' : ''} depuis le dernier commit`
-                : unpushed
-                  ? `${unpushed} commit${unpushed > 1 ? 's' : ''} pas encore envoyé${unpushed > 1 ? 's' : ''}`
-                  : 'Tout est enregistré dans Git'
-            }
+            className={`sync-button s-${sync.status}`}
+            onClick={() => setView('parametres')}
+            title={`${sync.message || 'Synchronisation des livres'}${sync.at ? ` (${new Date(sync.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })})` : ''}`}
           >
-            {pushing ? (
-              <>
-                <span className="git-spinner" aria-hidden /> Envoi en cours…
-              </>
+            {sync.status === 'syncing' ? (
+              <span className="sync-spinner" aria-hidden />
             ) : (
-              <>Commit et push{(changes || unpushed) > 0 && <span className="git-count">{changes || unpushed}</span>}</>
+              <span className="sync-dot" aria-hidden />
             )}
+            {SYNC_LABELS[sync.status]}
           </button>
         )}
         <button
@@ -438,43 +394,13 @@ export default function App() {
         </div>
       )}
 
-      {showGit && (
-        <GitDialog
-          onClose={() => {
-            setShowGit(false);
-            refreshGit();
-          }}
-          onStatus={setGit}
-          onPush={startPush}
-        />
-      )}
-
       {toast && (
-        <div
-          className={`toast ${toast.kind}${toast.conflict ? ' choice' : ''}`}
-          role={toast.kind === 'error' ? 'alert' : 'status'}
-        >
+        <div className={`toast ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'}>
           <span>{toast.text}</span>
-          {toast.reload && (
-            <button className="ghost small" onClick={() => window.location.reload()}>
-              Recharger les fichiers
+          {toast.settings && view !== 'parametres' && (
+            <button className="ghost small" onClick={() => setView('parametres')}>
+              Voir dans Paramètres
             </button>
-          )}
-          {toast.conflict ? (
-            <>
-              <button className="ghost small" onClick={() => startPush('', [], 'mine')}>
-                Garder celle de ce PC
-              </button>
-              <button className="ghost small" onClick={() => startPush('', [], 'theirs')}>
-                Garder celle de l'autre PC
-              </button>
-            </>
-          ) : (
-            toast.kind === 'error' && (
-              <button className="ghost small" onClick={openGit}>
-                Réessayer
-              </button>
-            )
           )}
           <button className="toast-close" onClick={() => setToast(null)} aria-label="Fermer">
             ×
@@ -500,14 +426,14 @@ export default function App() {
           onClose={() => setShowLicense(false)}
           onSaved={(b) => {
             setBook(b);
-            refreshGit();
+            refreshSync();
           }}
           onError={setError}
         />
       )}
 
       {view === 'parametres' ? (
-        <SettingsView onError={setError} onSynced={refreshGit} />
+        <SettingsView onError={setError} onSynced={refreshSync} />
       ) : loaded && !books.length ? (
         <div className="empty-library">
           <h1>Aucun livre pour l'instant</h1>
@@ -527,11 +453,10 @@ export default function App() {
           onFocused={clearFocus}
           onBookChange={(b) => {
             setBook(b);
-            refreshGit();
+            refreshSync();
           }}
           onBoardChange={saveBoard}
           onError={setError}
-          head={git?.available ? git.head : null}
         />
       ) : view === 'storyboard' ? (
         <StoryboardView
@@ -542,7 +467,7 @@ export default function App() {
           onChange={saveBoard}
           onBoardReplaced={(b) => {
             setBoard(b);
-            refreshGit();
+            refreshSync();
           }}
           onDeleteImage={deleteImage}
           onGoToLine={goToLine}

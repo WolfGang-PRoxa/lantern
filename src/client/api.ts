@@ -3,18 +3,17 @@ import type {
   Book,
   BookDetails,
   ImportedFile,
-  ChangeSummary,
-  Committed,
+  Account,
   BookStyle,
   BookSummary,
   GithubAccess,
-  GitPushResult,
-  GitStatus,
   LicenseOption,
+  Reference,
   Settings,
   Storyboard,
   SyncMode,
   SyncState,
+  Trash,
   UpdateResult,
 } from './types';
 
@@ -88,13 +87,8 @@ export const api = {
     }),
   deleteImage: (slug: string, shotId: string, file: string) =>
     request<Storyboard>(`/api/books/${slug}/shots/${shotId}/images`, json('DELETE', { file })),
-  gitStatus: () => request<GitStatus>('/api/git/status'),
-  gitIdentity: (identity: { name: string; email: string }) =>
-    request<{ name: string; email: string }>('/api/git/identity', json('PUT', identity)),
-  gitSummary: (paths: string[]) => request<ChangeSummary>('/api/git/summary', json('POST', { paths })),
-  committed: (slug: string) => request<Committed>(`/api/books/${slug}/committed`),
-  gitPush: (message: string, paths: string[], resolve?: 'mine' | 'theirs') =>
-    request<GitPushResult>('/api/git/push', json('POST', { message, paths, resolve })),
+  reference: (slug: string) => request<Reference>(`/api/books/${slug}/reference`),
+  markReviewed: (slug: string) => request<Reference>(`/api/books/${slug}/reference`, json('POST', {})),
   settings: () => request<Settings>('/api/settings'),
   saveSettings: (patch: {
     autoUpdate?: boolean;
@@ -103,7 +97,15 @@ export const api = {
     syncMode?: SyncMode;
     driveFolder?: string;
   }) => request<Settings>('/api/settings', json('PUT', patch)),
+  syncState: () => request<SyncState>('/api/sync'),
   sync: () => request<SyncState>('/api/sync', json('POST', {})),
+  account: () => request<Account>('/api/compte'),
+  signIn: (choose = false) => request<{ url: string }>('/api/compte/connexion', json('POST', { choose })),
+  signOut: () => request<Account>('/api/compte/deconnexion', json('POST', {})),
+  removeDevice: (id: string) =>
+    request<Account>(`/api/compte/appareils/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  trash: () => request<Trash>('/api/corbeille'),
+  restore: (chemin: string) => request<Trash>('/api/corbeille', json('POST', { chemin })),
   pickFolder: (purpose: 'drive' | 'data' = 'drive') =>
     request<{ folder: string | null }>('/api/drive/pick', json('POST', { purpose })),
   // Déplace les livres vers un autre dossier des données (null : dossier par défaut, %LOCALAPPDATA%\Lantern\donnees).

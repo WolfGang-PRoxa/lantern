@@ -93,23 +93,44 @@ export type BibleEntry = {
   promptBlock: string;
 };
 
-export type GitFile = { path: string; code: string; label: string };
-
-// Synchronisation des livres entre les PC (voir src/server/sync.mjs) : par GitHub, par un dossier Google Drive, ou aucune.
-export type SyncMode = 'git' | 'drive' | 'off';
+// Synchronisation des livres entre les PC (voir src/server/sync.mjs) : par le service de Lantern (compte GitHub),
+// par un dossier Google Drive, ou aucune.
+export type SyncMode = 'cloud' | 'drive' | 'off';
 
 export type SyncState = {
-  status: 'idle' | 'ok' | 'off' | 'drive' | 'offline' | 'auth' | 'blocked' | 'conflict' | 'error' | 'skipped';
+  status: 'idle' | 'syncing' | 'ok' | 'off' | 'drive' | 'signin' | 'offline' | 'blocked' | 'error';
   message: string;
   at: string | null;
   received: number;
+  sent: number;
+  // Fichiers modifiés sur deux PC à la fois (la version de l'autre PC est dans le dossier « conflits »).
   conflicts: string[];
-  synced: boolean;
+  // Fichiers dont le nom est refusé par le service.
+  skipped: string[];
   // Dossier Google Drive où sont les livres (mode Google Drive), sinon null.
   drive: string | null;
   generation: number;
   location?: DataLocation;
 };
+
+// Compte de synchronisation de ce PC (connexion avec GitHub).
+export type Device = { id: string; nom: string; cree: string; vu: string };
+export type Account = {
+  connected: boolean;
+  service: string;
+  message?: string;
+  compte?: { id: number; login: string };
+  // Identifiant de ce PC parmi les appareils du compte.
+  appareil?: string | { id: string; nom: string };
+  depuis?: string;
+  online?: boolean;
+  quota?: number;
+  utilise?: number;
+  appareils?: Device[];
+};
+
+export type TrashEntry = { chemin: string; modifie: string; taille: number };
+export type Trash = { jours: number; fichiers: TrashEntry[] };
 
 // Dossier des données (copie des livres), hors du dossier de l'installation.
 export type DataLocation = {
@@ -120,30 +141,6 @@ export type DataLocation = {
   error: string | null;
   notice: string | null;
   conflicts: string[];
-};
-
-export type GitStatus = { sync?: SyncState } & (
-  | { available: false; reason: 'no-git' | 'no-repo' | 'drive' }
-  | {
-      available: true;
-      branch: string | null;
-      head: string | null;
-      remote: string | null;
-      identity: { name: string; email: string } | null;
-      files: GitFile[];
-      ignored: number;
-      ahead: number;
-      blocked: 'conflicts' | null;
-    }
-);
-
-export type GitPushResult = {
-  committed: string | null;
-  pushed: number;
-  received: number;
-  restartNeeded: boolean;
-  reloadNeeded: boolean;
-  branch: string;
 };
 
 export type UpdateStatus = 'updated' | 'up-to-date' | 'offline' | 'auth' | 'skipped' | 'error';
@@ -183,7 +180,5 @@ export type GithubAccess = {
   login?: string | null;
 };
 
-// Texte de chaque chapitre au dernier commit (pour marquer les lignes modifiées depuis).
-export type Committed = { available: boolean; chapters: { title: string; lines: string[] }[] };
-
-export type ChangeSummary = { subject: string; body: string };
+// Texte de référence de chaque chapitre (dernière relecture), pour marquer les lignes modifiées depuis.
+export type Reference = { available: boolean; chapters: { title: string; lines: string[] }[] };

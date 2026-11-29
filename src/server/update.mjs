@@ -421,7 +421,7 @@ export async function fetchAndMerge(root, log, fetchTimeout, result) {
     const list = overlap.slice(0, 3).join(', ') + (overlap.length > 3 ? '…' : '');
     return skip(
       'skipped',
-      `Mise à jour en attente : elle modifie des fichiers aussi modifiés sur ce PC (${list}). Envoie d'abord ces modifications avec « Commit et push », puis relance la mise à jour.`,
+      `Mise à jour en attente : elle modifie des fichiers aussi modifiés sur ce PC (${list}). Ces fichiers sont dans le dossier de l'installation de Lantern : les remettre comme avant, puis relancer la mise à jour.`,
     );
   }
 

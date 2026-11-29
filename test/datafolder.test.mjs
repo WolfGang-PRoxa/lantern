@@ -1,4 +1,5 @@
 // Migration 0.10 : la copie des livres quitte Documents\Lantern pour %LOCALAPPDATA%\Lantern\donnees.
+// Reprise 0.11 : la copie Git devient un simple dossier des livres, synchronisé par le service de Lantern.
 // Documents, %LOCALAPPDATA% (ou ~/.local/share) et les réglages sont simulés dans un dossier temporaire.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -8,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { defaultDataFolder, prepareDataLocation } from '../src/server/datafolder.mjs';
+import { defaultDataFolder, prepareDataLocation, retireGitCopy } from '../src/server/datafolder.mjs';
 
 const ENV_KEYS = ['LANTERN_SETTINGS_DIR', 'LANTERN_DOCUMENTS_DIR', 'LANTERN_DATA_DIR', 'LOCALAPPDATA', 'XDG_DATA_HOME'];
 const savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
@@ -101,7 +102,8 @@ describe('migration depuis Documents\\Lantern (0.10)', () => {
     assert.ok(!existsSync(old), 'Documents\\Lantern est supprimé une fois la copie en place');
     assert.equal(run(target, 'rev-parse', 'HEAD'), sha);
     assert.equal(run(target, 'rev-list', '--count', 'origin/main..HEAD'), '1');
-    assert.equal(run(target, 'status', '--porcelain'), 'M books/livre/texte.md');
+    // .lantern/ : marque du dossier posée à la reprise (0.11), hors de l'ancienne copie Git.
+    assert.equal(run(target, 'status', '--porcelain'), 'M books/livre/texte.md\n?? .lantern/');
     assert.match(await fs.readFile(path.join(target, 'books', 'livre', 'texte.md'), 'utf-8'), /pas encore enregistrée/);
     assert.equal(
       await fs.readFile(path.join(target, 'conflits', '2026-11-01', 'texte.md'), 'utf-8'),
@@ -168,5 +170,51 @@ describe('migration depuis Documents\\Lantern (0.10)', () => {
     assert.equal(view.error, null);
     assert.equal(view.active, target);
     assert.equal(await fs.readFile(path.join(old, 'notes.txt'), 'utf-8'), 'à moi');
+  });
+});
+
+describe('reprise d’une copie Git des livres (0.11)', () => {
+  const readJson = (file) => fs.readFile(file, 'utf-8').then(JSON.parse);
+
+  it('garde les fichiers, prend le dernier commit comme référence de relecture, puis retire .git', async () => {
+    const dir = path.join(tmp, 'Livres');
+    await makeLanternCopy(dir);
+    await fs.writeFile(path.join(dir, 'books', 'livre', 'book.json'), JSON.stringify({ text: 'texte.md' }));
+    run(dir, 'add', 'books/livre/book.json');
+    run(dir, 'commit', '--quiet', '-m', 'fiche');
+    process.env.LANTERN_DATA_DIR = dir;
+
+    const view = await prepareDataLocation();
+
+    assert.equal(view.error, null);
+    assert.equal(view.active, dir);
+    assert.match(await fs.readFile(path.join(dir, 'books', 'livre', 'texte.md'), 'utf-8'), /pas encore enregistrée/);
+    assert.equal(
+      await fs.readFile(path.join(dir, '.lantern', 'relecture', 'livre', 'texte.md'), 'utf-8'),
+      '# Chapitre 1\n\nDébut.\n',
+      'la référence de relecture est le texte du dernier commit',
+    );
+    assert.equal((await readJson(path.join(dir, '.lantern', 'donnees.json'))).git, 'a-retirer');
+
+    await retireGitCopy(dir);
+    assert.ok(!existsSync(path.join(dir, '.git')), "l'historique Git est retiré");
+    assert.ok(existsSync(path.join(dir, 'conflits', '2026-11-01', 'texte.md')));
+    assert.equal((await readJson(path.join(dir, '.lantern', 'donnees.json'))).git, 'retiree');
+
+    // Lancement suivant : le dossier est reconnu à sa marque, sans Git.
+    const again = await prepareDataLocation();
+    assert.equal(again.error, null);
+    assert.equal(again.active, dir);
+  });
+
+  it('crée un dossier vide marqué, sans Git, sur un nouveau PC', async () => {
+    const view = await prepareDataLocation();
+    const target = await defaultDataFolder();
+
+    assert.equal(view.error, null);
+    assert.equal(view.active, target);
+    assert.ok(existsSync(path.join(target, 'books')));
+    assert.ok(!existsSync(path.join(target, '.git')));
+    assert.equal((await readJson(path.join(target, '.lantern', 'donnees.json'))).version, 1);
   });
 });

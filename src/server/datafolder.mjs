@@ -3,13 +3,16 @@
 // Par défaut : %LOCALAPPDATA%\Lantern\donnees (~/.local/share/lantern/donnees ailleurs que sous Windows), modifiable
 // dans Paramètres (chemin enregistré dans settings.json, clé dataFolder). Les réglages, eux, restent dans
 // %APPDATA%\Lantern et l'installation dans %LOCALAPPDATA%\Programs\Lantern.
-// Ce dossier est une copie Git autonome du dépôt, réduite aux livres (books/…, « sparse checkout ») :
-//   <dossier>\books\<livre>\…   les livres (texte, bible, storyboard, images…)
-//   <dossier>\conflits\…        versions mises de côté lors d'un désaccord (hors Git)
-//   <dossier>\.git              historique, commits pas encore envoyés (dossier caché)
-// Elle a son propre historique : désinstaller ou réinstaller Lantern ne lui fait rien perdre.
+// Contenu :
+//   <dossier>\books\<livre>\…     les livres (texte, bible, storyboard, images…)
+//   <dossier>\conflits\…          versions mises de côté lors d'un désaccord entre deux PC
+//   <dossier>\.lantern\…          marque du dossier (donnees.json), état de la synchronisation, références de relecture
+// Les livres passent d'un PC à l'autre par le service de synchronisation de Lantern (sync.mjs) ou par Google Drive.
+// Désinstaller ou réinstaller Lantern ne fait rien perdre.
 //
 // Migrations au lancement :
+// - 0.11 : un dossier des versions 0.8 à 0.10 (copie Git des livres) est repris tel quel (adoptDataFolder) ; son
+//   dossier .git est supprimé après la première synchronisation complète (retireGitCopy).
 // - 0.10 : si aucun dossier n'a été choisi dans Paramètres et que Documents\Lantern (dossier par défaut des versions
 //   0.8 et 0.9) est la copie des livres de Lantern, elle est déplacée dans le nouveau dossier par défaut avec moveDir
 //   (renommage, ou copie vérifiée puis suppression de l'original) : commits pas encore envoyés, fichiers pas encore
@@ -31,12 +34,13 @@ import {
   LEGACY_CONFLICTS_DIR,
   DATA_BRANCH,
   dataDir,
-  setGitCopy,
+  setDataDir,
   setDataRoot,
   inDrive,
   bumpGeneration,
 } from './paths.mjs';
-import { git, tryGit, exclusive, mainBranch, parseStatus, isData } from './git.mjs';
+import { git, tryGit, exclusive, mainBranch } from './git.mjs';
+import { seedReferencesFromGit } from './review.mjs';
 import { readSettings, writeSettingsPatch } from './settings.mjs';
 
 const MINUTE = 60_000;
@@ -104,7 +108,25 @@ const within = (inner, outer) => {
   return samePath(inner, outer) || (!!rel && !rel.startsWith('..') && !path.isAbsolute(rel));
 };
 
-// État d'un dossier : absent, vide, copie des livres de Lantern, ou autre chose.
+// Marque du dossier des données (0.11) : .lantern/donnees.json. Les versions 0.8 à 0.10 le reconnaissaient à sa copie
+// Git (réglage Git lantern.donnees) ; la 0.11 pose la marque en reprenant ce dossier (adoptDataFolder).
+const MARKER = ['.lantern', 'donnees.json'];
+const markerFile = (dir) => path.join(dir, ...MARKER);
+
+async function readMarker(dir) {
+  try {
+    return JSON.parse(await fs.readFile(markerFile(dir), 'utf-8'));
+  } catch {
+    return null;
+  }
+}
+
+async function writeMarker(dir, data) {
+  await fs.mkdir(path.dirname(markerFile(dir)), { recursive: true });
+  await fs.writeFile(markerFile(dir), JSON.stringify(data, null, 2) + '\n', 'utf-8');
+}
+
+// État d'un dossier : absent, vide, dossier des données de Lantern, ou autre chose.
 async function inspect(dir) {
   let entries;
   try {
@@ -114,12 +136,40 @@ async function inspect(dir) {
     throw err;
   }
   if (!entries.length) return 'empty';
+  if (entries.includes('.lantern') && (await readMarker(dir))) return 'ours';
   if (
     entries.includes('.git') &&
     (await tryGit(['config', '--local', '--get', 'lantern.donnees'], { cwd: dir })) === 'true'
   )
     return 'ours';
   return 'other';
+}
+
+// Nouveau dossier des données, vide : les livres arrivent par la synchronisation, ou sont créés dans Lantern.
+async function createEmpty(target) {
+  await fs.mkdir(path.join(target, 'books'), { recursive: true });
+  await writeMarker(target, { version: 1, cree: new Date().toISOString() });
+}
+
+/**
+ * Reprise d'un dossier des données des versions 0.8 à 0.10 (copie Git des livres) : Git ne sert plus aux livres.
+ * Les fichiers restent en place. Le texte de chaque livre au dernier commit devient la version de référence de la
+ * relecture (repères des lignes modifiées dans Édition). Le dossier .git est gardé jusqu'à la première synchronisation
+ * complète avec le service (retireGitCopy), puis supprimé.
+ */
+export async function adoptDataFolder(dir) {
+  if (await readMarker(dir)) return;
+  const git = existsSync(path.join(dir, '.git'));
+  if (git) await seedReferencesFromGit(dir).catch(() => {});
+  await writeMarker(dir, { version: 1, repris: new Date().toISOString(), git: git ? 'a-retirer' : 'aucun' });
+}
+
+/** Après la première synchronisation complète : supprime l'historique Git d'une ancienne copie des livres. */
+export async function retireGitCopy(dir) {
+  const marker = await readMarker(dir);
+  if (marker?.git !== 'a-retirer') return;
+  await fs.rm(path.join(dir, '.git'), { recursive: true, force: true, maxRetries: 3 });
+  await writeMarker(dir, { ...marker, git: 'retiree', retiree: new Date().toISOString() });
 }
 
 // ----- Copie vérifiée -----
@@ -270,158 +320,6 @@ async function initCopy(staging, refspecs) {
   await git(['reset', '--quiet', '--hard'], { cwd: staging, timeout: 10 * MINUTE });
 }
 
-// Contenu brut d'un fichier dans Git (« <commit>:<chemin> »), ou null.
-function blob(spec, cwd = ROOT) {
-  return new Promise((resolve) => {
-    execFile(
-      'git',
-      ['cat-file', 'blob', spec],
-      { cwd, encoding: 'buffer', windowsHide: true, maxBuffer: 200 * 1024 * 1024, timeout: MINUTE },
-      (err, out) => resolve(err ? null : out),
-    ).stdin?.end();
-  });
-}
-
-const readOrNull = (file) => fs.readFile(file).catch(() => null);
-const same = (a, b) => (a == null && b == null) || (a != null && b != null && Buffer.compare(a, b) === 0);
-const isText = (buf) => buf != null && !buf.subarray(0, 8000).includes(0);
-const toLF = (buf) =>
-  isText(buf) && buf.includes(13) ? Buffer.from(buf.toString('latin1').replace(/\r\n/g, '\n'), 'latin1') : buf;
-
-// Fusion à trois versions d'un fichier texte (git merge-file) : le résultat, ou null en cas de désaccord.
-async function mergeText(base, ours, theirs) {
-  if (![base, ours, theirs].every(isText)) return null;
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lantern-fusion-'));
-  try {
-    const [o, b, t] = ['ici', 'base', 'github'].map((n) => path.join(dir, n));
-    await Promise.all([fs.writeFile(o, ours), fs.writeFile(b, base), fs.writeFile(t, theirs)]);
-    return await new Promise((resolve) => {
-      execFile(
-        'git',
-        ['merge-file', '-p', o, b, t],
-        { encoding: 'buffer', windowsHide: true, maxBuffer: 200 * 1024 * 1024 },
-        (err, out) => resolve(err ? null : out),
-      ).stdin?.end();
-    });
-  } finally {
-    await fs.rm(dir, { recursive: true, force: true });
-  }
-}
-
-async function writeOrRemove(file, content) {
-  if (content == null) {
-    await fs.rm(file, { force: true });
-    return;
-  }
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, content);
-}
-
-/**
- * Reporte dans la copie `target` les changements des livres faits dans l'installation et absents de GitHub :
- * commits pas encore envoyés et modifications pas encore enregistrées.
- * base = dernier état commun avec GitHub ; ici = fichier de l'installation ; github = fichier de la copie.
- * En cas de désaccord, la version de GitHub est gardée et celle de ce PC est mise de côté dans conflits/<date>/.
- */
-async function carryOver(remote, target) {
-  const base = (await tryGit(['merge-base', 'HEAD', remote], { cwd: ROOT })) || remote;
-  const changed = new Set(
-    (await tryGit(['diff', '--name-only', '--no-renames', base, '--', 'books/'], { cwd: ROOT }))
-      .split('\n')
-      .filter(Boolean),
-  );
-  for (const f of parseStatus(
-    await git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames', '--', 'books/'], {
-      cwd: ROOT,
-    }),
-  ))
-    changed.add(f.path);
-  const conflicts = [];
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  for (const rel of [...changed].filter(isData)) {
-    const parts = rel.split('/');
-    // Fins de ligne ramenées à LF : sous Windows, Git peut écrire les fichiers en CRLF alors qu'il les garde en LF.
-    const [ours, theirs, before] = (
-      await Promise.all([
-        readOrNull(path.join(ROOT, ...parts)),
-        readOrNull(path.join(target, ...parts)),
-        blob(`${base}:${rel}`),
-      ])
-    ).map(toLF);
-    const file = path.join(target, ...parts);
-    if (same(ours, theirs)) continue;
-    // GitHub n'a pas touché ce fichier : la version de ce PC s'applique telle quelle.
-    if (same(theirs, before)) {
-      await writeOrRemove(file, ours);
-      continue;
-    }
-    if (ours != null && theirs != null && before != null) {
-      const merged = await mergeText(before, ours, theirs);
-      if (merged) {
-        await fs.writeFile(file, merged);
-        continue;
-      }
-    }
-    if (ours != null) {
-      await writeOrRemove(path.join(target, CONFLICTS, stamp, ...parts), ours);
-      conflicts.push(rel);
-    }
-  }
-  return { base, conflicts };
-}
-
-// Le dossier books/ de l'installation ne sert plus : il revient à l'état de la release, pour que les mises à jour
-// de Lantern passent toujours. Ses modifications restent récupérables (git stash, référence refs/lantern/avant-synchro).
-async function resetInstallBooks(base) {
-  await git(['update-ref', 'refs/lantern/avant-synchro', 'HEAD'], { cwd: ROOT });
-  const dirty = await tryGit(['status', '--porcelain', '--untracked-files=all', '--', 'books/'], { cwd: ROOT });
-  if (dirty)
-    await git(
-      [
-        'stash',
-        'push',
-        '--include-untracked',
-        '--quiet',
-        '-m',
-        'Lantern : livres reportés dans le dossier des données',
-        '--',
-        'books/',
-      ],
-      { cwd: ROOT },
-    );
-  // Commits de livres pas encore envoyés : leur contenu est maintenant dans la copie des livres.
-  const local = (await tryGit(['diff', '--name-only', '--no-renames', base, 'HEAD'], { cwd: ROOT }))
-    .split('\n')
-    .filter(Boolean);
-  const clean = !(await tryGit(['status', '--porcelain', '--untracked-files=no'], { cwd: ROOT }));
-  if (local.length && local.every(isData) && clean) await git(['reset', '--quiet', '--hard', base], { cwd: ROOT });
-}
-
-// Première copie des livres, quand il n'y en avait aucune : depuis la branche de GitHub connue de l'installation,
-// avec les modifications de ce PC reportées.
-async function createFresh(target) {
-  const branch = await mainBranch();
-  const remote = `refs/remotes/origin/${branch}`;
-  const hasRemote = !!(await tryGit(['rev-parse', '--verify', '--quiet', remote], { cwd: ROOT }));
-  const staging = stagingFor(target);
-  let result;
-  try {
-    await initCopy(
-      staging,
-      hasRemote
-        ? [`+${remote}:refs/heads/${DATA_BRANCH}`, `+${remote}:${remote}`]
-        : [`+HEAD:refs/heads/${DATA_BRANCH}`],
-    );
-    result = await carryOver(hasRemote ? remote : 'HEAD', staging);
-    await placeStaging(staging, target);
-  } catch (err) {
-    await removeDir(staging).catch(() => {});
-    throw err;
-  }
-  await resetInstallBooks(result.base).catch(() => {});
-  return result.conflicts;
-}
-
 // Les anciennes copies laissées par une mise en place interrompue (.lantern-livres-<date>) et l'ancien dossier des
 // conflits sont rangés dans conflits/ de la nouvelle copie.
 const leftoverDirs = async () =>
@@ -561,7 +459,7 @@ export function prepareDataLocation() {
     // Copie des livres restée dans Documents\Lantern (versions 0.8 et 0.9) : déplacée vers le nouveau dossier par défaut.
     const fromDocuments = await moveFromDocuments(target);
     if (fromDocuments.error) {
-      setGitCopy(fromDocuments.from);
+      setDataDir(fromDocuments.from);
       location.error = fromDocuments.error;
       if (!inDrive()) setDataRoot(fromDocuments.from);
       return locationView();
@@ -570,7 +468,7 @@ export function prepareDataLocation() {
     try {
       const state = await inspect(target);
       if (state === 'ours') {
-        setGitCopy(target);
+        setDataDir(target);
         if (legacy) location.notice = (await dropStaleLegacy(target).catch(() => null)) || location.notice;
       } else if (state === 'other') {
         throw new Error(
@@ -578,19 +476,16 @@ export function prepareDataLocation() {
         );
       } else if (legacy) {
         const leftover = await migrateLegacy(target);
-        setGitCopy(target);
+        setDataDir(target);
         location.notice = `Les livres ont été déplacés dans ${target}, hors du dossier d'installation de Lantern.${leftover ? ` L'ancien dossier ${leftover} n'a pas pu être supprimé (fichier ouvert ?) ; il n'est plus utilisé.` : ''}`;
       } else {
-        await git(['--version']);
-        if ((await tryGit(['rev-parse', '--is-inside-work-tree'], { cwd: ROOT })) !== 'true')
-          throw new Error("le dossier de Lantern n'est pas une installation Git");
-        location.conflicts = await createFresh(target);
-        setGitCopy(target);
-        location.notice = `Les livres sont maintenant rangés dans ${target}.`;
+        await createEmpty(target);
+        setDataDir(target);
       }
+      await adoptDataFolder(target);
     } catch (err) {
       const reason = (err.stderr || err.message || '').trim().split('\n').filter(Boolean).pop() || 'erreur inconnue';
-      setGitCopy(legacy ? LEGACY_DATA_DIR : null);
+      setDataDir(legacy ? LEGACY_DATA_DIR : null);
       location.error = `Les livres n'ont pas pu être placés dans ${target} : ${reason}. Rien n'a été supprimé : ils restent pour l'instant dans le dossier de l'installation (${legacy ? LEGACY_DATA_DIR : path.join(ROOT, 'books')}).`;
     }
     if (!inDrive()) setDataRoot(dataDir() || ROOT);
@@ -662,7 +557,7 @@ export async function changeDataFolder(folder, { waitFor = () => Promise.resolve
         return { retry: true };
       }
       const { leftover } = await moveDir(from, dir);
-      setGitCopy(dir);
+      setDataDir(dir);
       if (!inDrive()) setDataRoot(dir);
       bumpGeneration();
       await save();
@@ -685,14 +580,6 @@ export async function changeDataFolder(folder, { waitFor = () => Promise.resolve
     moving = null;
     release();
   }
-}
-
-// Réglage Git à reporter dans la copie des livres (connexion à GitHub changée dans Paramètres).
-export async function setDataCopyConfig(key, value) {
-  const dir = dataDir();
-  if (!dir || dir === LEGACY_DATA_DIR || !existsSync(path.join(dir, '.git'))) return;
-  if (value == null) await tryGit(['config', '--unset-all', key], { cwd: dir });
-  else await tryGit(['config', key, value], { cwd: dir });
 }
 
 /** Ouvre le dossier des données en service dans l'explorateur de fichiers (Paramètres › « Ouvrir le dossier »). */

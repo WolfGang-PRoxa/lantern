@@ -12,10 +12,10 @@ import { store } from '../store';
 import { registerFlush } from '../autosave';
 import { diffLines } from '../linediff';
 import type { LineChange } from '../linediff';
-import type { Committed } from '../types';
+import type { Reference } from '../types';
 
 // Onglet Édition : le chapitre ouvert est toujours modifiable, et chaque modification s'enregistre
-// toute seule dans le fichier du livre peu après la dernière frappe (il ne reste qu'à faire Commit et push).
+// toute seule dans le fichier du livre peu après la dernière frappe (puis part vers les autres PC).
 // En attendant l'enregistrement (ou s'il échoue), le brouillon de chaque chapitre est gardé sur ce PC.
 
 export type Focus = { line: number; text?: string };
@@ -29,8 +29,6 @@ type Props = {
   // Découpage modifié dans Édition (scène ajoutée, modifiée ou supprimée) : enregistré dans storyboard.json.
   onBoardChange: (b: Storyboard) => void;
   onError: (msg: string) => void;
-  // Dernier commit du dépôt : les lignes modifiées depuis sont marquées (bandeau à droite et marge).
-  head?: string | null;
 };
 
 // Résultat de recherche : ligne comptée dans le chapitre (1 = première ligne du corps du chapitre).
@@ -56,16 +54,17 @@ function storedDraft(slug: string, index: number, original: string): string | nu
   }
 }
 
-// Chapitre correspondant au dernier commit : même titre de préférence, sinon même position (chapitre renommé).
-function committedMatch(committed: Committed, chapters: Chapter[], c: Chapter) {
-  const byTitle = committed.chapters.filter((o) => o.title === c.title);
+// Chapitre correspondant dans le texte de référence (dernière relecture) : même titre de préférence, sinon même
+// position (chapitre renommé).
+function referenceMatch(reference: Reference, chapters: Chapter[], c: Chapter) {
+  const byTitle = reference.chapters.filter((o) => o.title === c.title);
   if (byTitle.length === 1) return byTitle[0];
-  const same = committed.chapters[c.index];
+  const same = reference.chapters[c.index];
   if (same && (same.title === c.title || !chapters.some((x) => x.title === same.title))) return same;
   return byTitle[0] ?? null;
 }
-const committedChapter = (committed: Committed, chapters: Chapter[], c: Chapter): string[] =>
-  committedMatch(committed, chapters, c)?.lines ?? [];
+const referenceChapter = (reference: Reference, chapters: Chapter[], c: Chapter): string[] =>
+  referenceMatch(reference, chapters, c)?.lines ?? [];
 
 // Numéro de la prochaine scène : après le plus grand « S<n> » du découpage (S01, S02… S41).
 function nextSceneId(scenes: Scene[]) {
@@ -83,7 +82,7 @@ function forgetDraft(slug: string, index: number) {
   }
 }
 
-export default function Reader({ book, board, focus, onFocused, onBookChange, onBoardChange, onError, head }: Props) {
+export default function Reader({ book, board, focus, onFocused, onBookChange, onBoardChange, onError }: Props) {
   const [chapterIndex, setChapterIndex] = useState(() => Number(store.getItem(`lantern.${book.slug}.chapter`)) || 0);
   const [activeScene, setActiveScene] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ index: number; original: string; text: string } | null>(null);
@@ -141,23 +140,34 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
   const dirty = draft !== original;
   const draftLines = useMemo(() => draft.split('\n'), [draft]);
 
-  // ----- Modifications depuis le dernier commit -----
+  // ----- Modifications depuis la dernière relecture -----
+  // Texte de référence propre à ce PC (voir src/server/review.mjs) ; « Marquer comme relu » le remplace par le texte
+  // actuel.
 
-  const [committed, setCommitted] = useState<Committed | null>(null);
+  const [reference, setReference] = useState<Reference | null>(null);
+  const [reviewing, setReviewing] = useState(false);
   useEffect(() => {
     let stale = false;
     api
-      .committed(book.slug)
-      .then((c) => !stale && setCommitted(c.available ? c : null))
-      .catch(() => !stale && setCommitted(null));
+      .reference(book.slug)
+      .then((c) => !stale && setReference(c.available ? c : null))
+      .catch(() => !stale && setReference(null));
     return () => {
       stale = true;
     };
-  }, [book.slug, head]);
+  }, [book.slug]);
+  const markReviewed = () => {
+    setReviewing(true);
+    api
+      .markReviewed(book.slug)
+      .then((c) => setReference(c.available ? c : null))
+      .catch((e) => onError((e as Error).message))
+      .finally(() => setReviewing(false));
+  };
 
   const changes = useMemo<LineChange[]>(
-    () => (committed && chapter ? diffLines(committedChapter(committed, book.chapters, chapter), draftLines) : []),
-    [committed, book.chapters, chapter, draftLines],
+    () => (reference && chapter ? diffLines(referenceChapter(reference, book.chapters, chapter), draftLines) : []),
+    [reference, book.chapters, chapter, draftLines],
   );
   // Marque de chaque ligne du chapitre (indice dans le brouillon) et lignes précédées d'un retrait.
   const lineChange = useMemo(() => {
@@ -169,16 +179,16 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     }
     return { kinds, deletedBefore };
   }, [changes]);
-  // Chapitres dont le texte enregistré diffère du dernier commit.
+  // Chapitres dont le texte enregistré diffère du texte de référence.
   const changedChapters = useMemo(() => {
     const set = new Set<number>();
-    if (!committed) return set;
+    if (!reference) return set;
     for (const c of book.chapters) {
-      const was = committedMatch(committed, book.chapters, c);
+      const was = referenceMatch(reference, book.chapters, c);
       if (!was || was.title !== c.title || was.lines.join('\n') !== bodyOf(book, c)) set.add(c.index);
     }
     return set;
-  }, [committed, book]);
+  }, [reference, book]);
 
   const setDraft = (text: string) => {
     if (!chapter) return;
@@ -253,7 +263,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chapter?.index, original]);
 
-  // Avant Commit et push, et en quittant l'onglet : tout ce qui attend est enregistré tout de suite.
+  // En quittant l'onglet : tout ce qui attend est enregistré tout de suite.
   useEffect(() => {
     const unregister = registerFlush(saveNow);
     return () => {
@@ -642,9 +652,9 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
               )}
               {!unsaved.has(c.index) && changedChapters.has(c.index) && (
                 <span
-                  className="since-commit"
-                  title="Modifié depuis le dernier commit"
-                  aria-label="Modifié depuis le dernier commit"
+                  className="since-review"
+                  title="Modifié depuis la dernière relecture"
+                  aria-label="Modifié depuis la dernière relecture"
                 />
               )}
             </span>
@@ -665,15 +675,31 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
         <main className="text-pane" ref={textRef} style={{ '--edit-width': `${shownWidth}px` } as CSSProperties}>
           {/* Barre d'outils sur toute la largeur : elle ne bouge pas quand la largeur du texte change. */}
           <div className="edit-toolbar">
-            {committed && (
-              <span
-                className="diff-count"
-                title="Lignes ajoutées, modifiées ou retirées dans ce chapitre depuis le dernier commit (repères dans la marge et sur le bandeau à droite)"
-              >
-                {changes.length
-                  ? `${changes.length} modification${changes.length > 1 ? 's' : ''} depuis le dernier commit`
-                  : 'Aucune modification depuis le dernier commit'}
-              </span>
+            {reference && (
+              <div className="review-info">
+                <span
+                  className="diff-count"
+                  title="Lignes ajoutées, modifiées ou retirées dans ce chapitre depuis la dernière relecture (repères dans la marge et sur le bandeau à droite)"
+                >
+                  {changes.length
+                    ? `${changes.length} modification${changes.length > 1 ? 's' : ''} depuis la dernière relecture`
+                    : 'Aucune modification depuis la dernière relecture'}
+                </span>
+                {(changes.length > 0 || changedChapters.size > 0) && (
+                  <button
+                    className="ghost small"
+                    onClick={markReviewed}
+                    disabled={reviewing || dirty}
+                    title={
+                      dirty
+                        ? 'Disponible une fois le chapitre enregistré'
+                        : 'Le texte actuel de tout le livre devient la référence : les repères des modifications disparaissent'
+                    }
+                  >
+                    Marquer comme relu
+                  </button>
+                )}
+              </div>
             )}
             <div className="edit-actions">
               <span
@@ -805,8 +831,8 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
             </p>
           )}
           <p className="hint">
-            *Texte entre astérisques* = italique. Le texte s'enregistre tout seul ; il reste à l'envoyer avec Commit et
-            push. Les numéros de ligne du storyboard peuvent se décaler si des lignes sont ajoutées ou retirées.
+            *Texte entre astérisques* = italique. Le texte s'enregistre tout seul, puis part vers tes autres PC. Les
+            numéros de ligne du storyboard peuvent se décaler si des lignes sont ajoutées ou retirées.
           </p>
           <div className="editor-wrap">
             <div className="editor-backdrop" aria-hidden>
@@ -825,13 +851,13 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
           </div>
         </main>
         {ruler.length > 0 && (
-          <div className="change-ruler" aria-label="Modifications depuis le dernier commit">
+          <div className="change-ruler" aria-label="Modifications depuis la dernière relecture">
             {ruler.map((m, k) => (
               <button
                 key={k}
                 className={`ruler-mark ${m.kind}`}
                 style={{ top: `${m.top}%`, height: m.kind === 'deleted' ? undefined : `${m.height}%` }}
-                title={`Ligne ${m.line} : ${m.label} depuis le dernier commit`}
+                title={`Ligne ${m.line} : ${m.label} depuis la dernière relecture`}
                 aria-label={`Ligne ${m.line} : ${m.label}`}
                 onClick={() => goToChange(m.line)}
               />
