@@ -22,7 +22,7 @@ bucket_name = "lantern-livres"
 [[d1_databases]]
 binding = "DB"
 database_name = "lantern-sync"
-database_id = "A_REMPLIR"
+database_id = "7296feea-cbcc-4b0f-b3de-fa8be7f68648"
 migrations_dir = "migrations"
 
 [observability]
