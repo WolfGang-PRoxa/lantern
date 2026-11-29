@@ -5,7 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['node_modules/', 'dist/', 'out/', 'release/', 'books/']),
+  globalIgnores(['node_modules/', 'dist/', 'out/', 'release/', 'books/', '**/.wrangler/']),
   js.configs.recommended,
   tseslint.configs.recommended,
   // Serveur, application de bureau, scripts : Node

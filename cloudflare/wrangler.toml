@@ -1,0 +1,33 @@
+# Service de synchronisation des livres de Lantern : https://lantern.romainpiau.dev
+# Fichiers dans R2 (lantern-livres), comptes, appareils et liste des fichiers dans D1 (lantern-sync).
+# Secrets (jamais dans le dépôt) : wrangler secret put GITHUB_CLIENT_SECRET, puis SECRET_ETAT et ADMIN_JETON.
+name = "lantern-sync"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+workers_dev = false
+
+routes = [{ pattern = "lantern.romainpiau.dev", custom_domain = true }]
+
+[vars]
+# Identifiant public de l'application OAuth GitHub « Lantern » (le secret, lui, est un secret Wrangler).
+GITHUB_CLIENT_ID = "A_REMPLIR"
+# 1 Go par compte, 50 Mo par fichier.
+QUOTA_DEFAUT = "1073741824"
+TAILLE_MAX = "52428800"
+
+[[r2_buckets]]
+binding = "FICHIERS"
+bucket_name = "lantern-livres"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lantern-sync"
+database_id = "A_REMPLIR"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true
+
+# Nettoyage quotidien : connexions expirées, contenus supprimés depuis plus de 30 jours
+[triggers]
+crons = ["23 3 * * *"]

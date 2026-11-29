@@ -7,3 +7,6 @@ package-lock.json
 
 # Données des livres : le texte des romans ne doit jamais être remis en forme
 books/
+
+# Service Cloudflare : fichiers de wrangler
+.wrangler/

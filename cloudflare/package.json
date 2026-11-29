@@ -1,0 +1,21 @@
+{
+  "name": "lantern-sync",
+  "version": "1.0.0",
+  "description": "Lantern book sync service (Cloudflare Worker, R2, D1).",
+  "author": "WolfGang-PRoxa",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "migrer": "wrangler d1 migrations apply lantern-sync --remote"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261101.0",
+    "typescript": "~6.0.3",
+    "wrangler": "^4.150.0"
+  }
+}
