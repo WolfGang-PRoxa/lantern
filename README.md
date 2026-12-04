@@ -8,13 +8,14 @@ The first book worked on is _Livre_.
 
 ## Installation (Windows)
 
-The installer copies the application to `%LOCALAPPDATA%\Programs\Lantern`, creates "Lantern" shortcuts on the Desktop and in the Start menu, and offers to launch it when Windows starts. Lantern then appears in Windows' installed apps, from which it can be uninstalled.
+The installer (`Lantern-Setup-<version>.exe`, built with electron-builder) installs Lantern for the current user, without administrator rights, in `%LOCALAPPDATA%\Programs\Lantern`, creates "Lantern" shortcuts on the Desktop and in the Start menu, then opens Lantern. It needs neither Git nor Node.js. Lantern then appears in Windows' installed apps, from which it can be uninstalled.
 
-1. Download `Lantern-Setup-<version>.exe` from the repository's [Releases](https://github.com/WolfGang-PRoxa/lantern/releases) page (the repository is private: be signed in to GitHub in the browser), then run it. The executable is not signed: if Windows shows "Windows protected your PC", click "More info", then "Run anyway".
-2. During installation, a command window opens and installs Git and Node.js if they are missing (with winget).
-3. A GitHub page then opens in the browser: sign in if needed, then click **Authorize** to authorize Git Credential Manager. Installation continues on its own.
+1. Download `Lantern-Setup-<version>.exe` from the repository's [Releases](https://github.com/WolfGang-PRoxa/lantern/releases) page (while the repository is private: be signed in to GitHub in the browser), then run it. The executable is not signed: if Windows shows "Windows protected your PC", click "More info", then "Run anyway".
+2. Launch with Windows is turned on in **Settings › Startup**.
 
-Running the installer again later repairs or updates the existing installation, without touching the books.
+Running the installer again repairs or updates the existing installation, without touching the books.
+
+**Moving from version 0.11 or earlier** (Lantern installed as a Git copy of the repository, Inno Setup installer): the old installation updates itself to 0.12 as before, then 0.12 downloads the new installer (its checksum checked against the release's `latest.yml`) and offers **Install now**. The installer closes the old Lantern, renames its folder to `Lantern-ancienne-installation` (nothing is deleted at that point), removes the old entry from installed apps and the "Lantern (navigateur)" shortcut, then installs Lantern. Once launched, the new version deletes `Lantern-ancienne-installation` and moves launch with Windows over to `Lantern.exe`. Books (`%LOCALAPPDATA%\Lantern\donnees`) and settings (`%APPDATA%\Lantern`) do not move. If that folder still holds books from version 0.7 or earlier (`.lantern-livres`), it is kept. A development copy elsewhere (`npm run desktop`) is never affected.
 
 ### Books folder
 
@@ -34,30 +35,26 @@ Versions 0.8 and 0.9 kept the data folder in `Documents\Lantern`. On the first l
 
 Up to version 0.10, the data folder was a Git copy of the books, pushed with "Commit et push". On the first launch of version 0.11, Lantern takes it over as it is: no file moves, the text of each book at the last commit becomes its review reference (see "Édition"), and the hidden `.git` folder is deleted after the first complete sync with Lantern's service.
 
-Without the executable, the repository's `installer/` folder contains the same installer as a script: double-click `Installer Lantern.bat`. Run from an old copy of Lantern, this script also carries over the images dropped on shots and reports texts modified but not yet pushed to GitHub.
-
 ### Signing in with GitHub
 
-Lantern uses two separate sign-ins, both with the GitHub account:
-
-- **Book sync** (Settings › Book sync): "Se connecter avec GitHub" opens GitHub's page in the browser; Lantern only asks for the account name, with no access to repositories. Each PC signed in to the same GitHub account shares the same books. The PC's key is kept in `%APPDATA%\Lantern\compte.json`, encrypted by Windows for the user's session.
-- **Updates** (Settings › GitHub account for updates): as long as updates go through Git, Git Credential Manager (shipped with Git for Windows) opens GitHub's authorization page, then Windows keeps the access in its Credential Manager, never in the repository.
+**Book sync** (Settings › Book sync): "Se connecter avec GitHub" opens GitHub's page in the browser; Lantern only asks for the account name, with no access to repositories. Each PC signed in to the same GitHub account shares the same books. The PC's key is kept in `%APPDATA%\Lantern\compte.json`, encrypted by Windows for the user's session.
 
 ### Updates
 
-At each launch, Lantern moves to the latest version published on GitHub (Releases page, tag `vX.Y.Z`), reinstalls its components if needed, then opens. Code pushed to `main` without a release is never installed: a version only reaches the PC once published. Books are not part of updates: they live in the data folder and go from one PC to another through book sync. Offline, the installed version opens directly.
+The installed Lantern looks for a new version on the repository's Releases page (electron-updater reads the latest release's `latest.yml`): 15 seconds after launch, then every 6 hours (adjustable), and when the PC wakes up. A version found is downloaded in the background, only the changed parts of the application (differential download, `.blockmap` file), then installed when Lantern closes, or straight away with **Restart to install** (Settings, or the notification area icon). After an update, Lantern shows what's new in that version (taken from `CHANGELOG.fr.md`). Code pushed to `main` without a release is never installed. Books are not part of updates: they live in the data folder and go from one PC to another through book sync.
+
+While the repository is private, the GitHub token Git already keeps on the PC (Git Credential Manager) is used to read the releases; without it, updates find no version. Once the repository is public, no token is needed.
 
 ### Settings
 
 The ⚙ button at the top right opens the PC's own settings:
 
-| Setting                            | Effect                                                                                                                             |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Update Lantern at each launch      | Turns automatic updates on or off; the "Check for updates" button runs one on demand                                               |
-| Launch Lantern when Windows starts | Opens Lantern when the session opens                                                                                               |
-| Book sync                          | With Lantern's service (GitHub account, default), with a Google Drive folder, or none; account, connected PCs, trash               |
-| Books folder                       | This PC's data folder (`%LOCALAPPDATA%\Lantern\donnees` by default); "Open folder" shows it, "Change folder" moves the books there |
-| GitHub account for updates         | Browser sign-in, account switch, sign-out (Git Credential Manager)                                                                 |
+| Setting                            | Effect                                                                                                                                         |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Updates                            | Automatic check and its frequency, background download, install when closing, what's new; "Rechercher maintenant", "Redémarrer pour installer" |
+| Launch Lantern when Windows starts | Starts Lantern in the background when the session opens; "Open in the browser" shows the same books in the usual browser                       |
+| Book sync                          | With Lantern's service (GitHub account, default), with a Google Drive folder, or none; account, connected PCs, trash                           |
+| Books folder                       | This PC's data folder (`%LOCALAPPDATA%\Lantern\donnees` by default); "Open folder" shows it, "Change folder" moves the books there             |
 
 Settings are saved in `%APPDATA%\Lantern\settings.json`.
 
@@ -65,18 +62,11 @@ Settings are saved in `%APPDATA%\Lantern\settings.json`.
 
 From Windows' installed apps (Settings › Apps), entry "Lantern". Uninstalling removes the application files (`%LOCALAPPDATA%\Programs\Lantern`), the shortcuts and the launch with Windows. The books folder (`%LOCALAPPDATA%\Lantern\donnees` by default) and the settings (`%APPDATA%\Lantern`) are kept: after a reinstall, Lantern finds the books as they were, including what had not yet been synced. To erase everything, delete these two folders by hand afterwards.
 
-If books are still in the old location, in the application folder (Lantern 0.7 or earlier, or a move that did not complete), the uninstaller warns before deleting them.
-
 ## Running without installing
 
-Requirement: [Node.js](https://nodejs.org), LTS version.
+Requirement: [Node.js](https://nodejs.org), LTS version. `npm install` once, then `npm run desktop` (application, Electron) or `npm start` (browser, http://localhost:4317). A copy run this way does not update itself: `git pull` brings the code.
 
-- **Browser**: double-click `Lantern.bat`. Lantern opens at http://localhost:4317. The command window must stay open while in use.
-- **Application**: double-click `Lantern (application).bat`. Lantern opens in its own window.
-
-The first launch installs the dependencies (one to two minutes).
-
-From the command line, or on macOS and Linux: `npm install` once, then `npm start` (browser) or `npm run desktop` (application).
+The installed application also opens in the browser: notification area icon › **Open in the browser** (or Settings › Startup), on the same local server as its window.
 
 ## Features
 
@@ -87,7 +77,7 @@ From the command line, or on macOS and Linux: `npm install` once, then `npm star
 | Reading mode      | "Mode lecture" button at the top (or the L key): the book alone, full screen if desired, with pages to turn (see below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Storyboard        | List of shots, copy of the full prompt, dropping generated images, sorting as favourite, kept or rejected, directing notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Bible             | Sheets for characters, creatures and the visual style, copy of the reference sheet prompts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Settings          | Updates, book sync, launch with Windows, GitHub account                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Settings          | Updates, book sync, launch with Windows                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Sync status       | Indicator at the top right ("Synchronisé", "Synchronisation…", "Hors ligne", "Se connecter"…), with the last sync in its tooltip; a click opens Settings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 Generating images from Lantern is not available yet. Meanwhile, a shot's prompt is copied, the image is generated in an external service, then dropped on the shot.
@@ -173,24 +163,24 @@ On every push, continuous integration (`.github/workflows/ci.yml`) runs `npm run
 
 ### Publishing a version
 
-The version has a single source, `version` in `package.json` (format `X.Y.Z`). To publish: update this version, move the entries under `## [Unreleased]` to a `## [X.Y.Z] - YYYY-MM-DD` section in `CHANGELOG.md` and `CHANGELOG.fr.md`, push to `main`, then run the "Release" workflow (Actions tab, version `X.Y.Z`) or push the tag `vX.Y.Z`. The workflow builds `Lantern-Setup-X.Y.Z.exe` and creates the `vX.Y.Z` release, with this version's section of `CHANGELOG.md` as its notes.
+The version has a single source, `version` in `package.json` (format `X.Y.Z`). To publish: update this version, move the entries under `## [Unreleased]` to a `## [X.Y.Z] - YYYY-MM-DD` section in `CHANGELOG.md` and `CHANGELOG.fr.md`, push to `main`, then run the "Release" workflow from `main` (Actions tab, version `X.Y.Z`). The workflow checks the code, builds `Lantern-Setup-X.Y.Z.exe`, its `.blockmap` and `latest.yml` (`npm run dist`, electron-builder) without write access, then a separate job creates the `vX.Y.Z` release as a draft and publishes it once the three files are uploaded, with this version's section of `CHANGELOG.md` as its notes. Unticking "publish" only builds the installer, attached to the workflow run (a trial without a release).
 
 ## Repository layout
 
-| Folder                            | Contents                                                                                                                       |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `books/livre/`               | The novel (`livre.txt`), its licence (`LICENSE.md`), its bible (`bible/`) and its storyboard (`storyboard.json`)          |
-| `src/client/`                     | The interface (React)                                                                                                          |
-| `src/server/`                     | The local server: reading and writing books, book sync, updates, settings                                                      |
-| `cloudflare/`                     | Lantern's sync service (Cloudflare Worker, D1, R2): see [cloudflare/README.md](cloudflare/README.md)                           |
-| `src/desktop/`                    | The desktop application version (Electron) and its icon                                                                        |
-| `installer/`                      | The Windows installer: `install.ps1` (steps), `lantern.iss` (Inno Setup executable), `Installer Lantern.bat` (script launcher) |
-| `scripts/`                        | Maintenance scripts (`release-notes.mjs`: release notes taken from `CHANGELOG.md`)                                             |
-| `test/`                           | Automated tests (`npm test`)                                                                                                   |
-| `.github/workflows/`              | Continuous integration (`ci.yml`) and version publishing (`release.yml`)                                                       |
-| `CHANGELOG.md`, `CHANGELOG.fr.md` | Version history (English, French)                                                                                              |
-| `%LOCALAPPDATA%\Lantern\donnees\` | On each PC (outside the repository and the installation): data folder, the books synced between the user's PCs                 |
-| `docs/`                           | Design notes                                                                                                                   |
+| Folder                            | Contents                                                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `books/livre/`               | The novel (`livre.txt`), its licence (`LICENSE.md`), its bible (`bible/`) and its storyboard (`storyboard.json`) |
+| `src/client/`                     | The interface (React)                                                                                                 |
+| `src/server/`                     | The local server: reading and writing books, book sync, settings                                                      |
+| `cloudflare/`                     | Lantern's sync service (Cloudflare Worker, D1, R2): see [cloudflare/README.md](cloudflare/README.md)                  |
+| `src/desktop/`                    | The desktop application (Electron): window, notification area, updates (`updater.cjs`), move from 0.11 (`bridge.cjs`) |
+| `build/`                          | Additions to the Windows installer (`installer.nsh`: moving from the old installation, uninstalling)                  |
+| `scripts/`                        | Maintenance scripts (`release-notes.mjs`: release notes taken from `CHANGELOG.md`)                                    |
+| `test/`                           | Automated tests (`npm test`)                                                                                          |
+| `.github/workflows/`              | Continuous integration (`ci.yml`) and version publishing (`release.yml`)                                              |
+| `CHANGELOG.md`, `CHANGELOG.fr.md` | Version history (English, French)                                                                                     |
+| `%LOCALAPPDATA%\Lantern\donnees\` | On each PC (outside the repository and the installation): data folder, the books synced between the user's PCs        |
+| `docs/`                           | Design notes                                                                                                          |
 
 Adding a book: **+** button at the top of the application, which creates `books/<name>/` with `book.json` (title, author, book sheet, text file) and the text; the folder name stays the same if the title changes later. The licence is then chosen from the badge next to the title.
 

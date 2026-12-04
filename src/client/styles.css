@@ -2883,3 +2883,22 @@ mark.pin {
   align-items: center;
   gap: 8px;
 }
+
+/* Paramètres › Mises à jour */
+.setting-select {
+  flex: none;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+}
+.setting.disabled .setting-select {
+  opacity: 0.6;
+}
+.update-progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}

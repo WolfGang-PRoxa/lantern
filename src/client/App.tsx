@@ -6,6 +6,7 @@ import type { Focus } from './views/Reader';
 import StoryboardView from './views/StoryboardView';
 import BibleView from './views/BibleView';
 import LicenseDialog from './views/LicenseDialog';
+import WhatsNewDialog from './views/WhatsNewDialog';
 import { BookDetailsDialog, NewBookDialog } from './views/BookDialogs';
 import SettingsView from './views/SettingsView';
 import ReadingMode from './views/ReadingMode';
@@ -419,6 +420,8 @@ export default function App() {
           onError={setError}
         />
       )}
+
+      <WhatsNewDialog />
 
       {showLicense && book && (
         <LicenseDialog

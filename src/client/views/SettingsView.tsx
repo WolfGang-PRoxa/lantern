@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import type { Account, GithubAccess, Settings, SyncMode, SyncState, Trash, UpdateResult } from '../types';
+import type { Account, Settings, SyncMode, SyncState, Trash, UpdateState } from '../types';
 
 // onSynced : des livres ont peut-être été reçus, l'application vérifie s'il faut les relire.
 type Props = { onError: (msg: string) => void; onSynced?: () => void };
@@ -38,17 +38,32 @@ function Switch({
   );
 }
 
-// Attend que Lantern réponde de nouveau après une relance, puis recharge la page.
-async function waitForRestart() {
-  await new Promise((r) => setTimeout(r, 1500));
-  for (let i = 0; i < 90; i++) {
-    try {
-      await api.settings();
-      window.location.reload();
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 1000));
-    }
+// Fréquence de la recherche automatique des mises à jour (heures).
+const UPDATE_INTERVALS = [1, 3, 6, 12, 24];
+const intervalLabel = (h: number) =>
+  h === 1 ? 'Toutes les heures' : h === 24 ? 'Une fois par jour' : `Toutes les ${h} heures`;
+
+// Phrase décrivant l'état des mises à jour.
+function updateLine(u: UpdateState, s: Settings): string {
+  switch (u.state) {
+    case 'checking':
+      return 'Recherche d’une mise à jour…';
+    case 'up-to-date':
+      return 'Lantern est à jour.';
+    case 'available':
+      return s.autoDownload ? `Version ${u.version} disponible : téléchargement…` : `Version ${u.version} disponible.`;
+    case 'downloading':
+      return `Téléchargement de la version ${u.version ?? ''} : ${u.percent ?? 0} %`;
+    case 'downloaded':
+      return s.installOnQuit
+        ? `Version ${u.version} prête : elle s’installe à la fermeture de Lantern, ou tout de suite avec « Redémarrer pour installer ».`
+        : `Version ${u.version} prête : « Redémarrer pour installer ».`;
+    case 'error':
+      return `La mise à jour n’a pas abouti : ${u.message ?? 'erreur inconnue'}`;
+    case 'unavailable':
+      return u.message ?? 'Mises à jour indisponibles.';
+    default:
+      return '';
   }
 }
 
@@ -278,13 +293,7 @@ function CloudAccount({
 export default function SettingsView({ onError, onSynced }: Props) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [saving, setSaving] = useState('');
-  const [checking, setChecking] = useState(false);
-  const [update, setUpdate] = useState<UpdateResult | null>(null);
-  const [restarting, setRestarting] = useState(false);
-  const [access, setAccess] = useState<GithubAccess | null>(null);
-  const [testing, setTesting] = useState(false);
-  const [signingIn, setSigningIn] = useState(false);
-  const [signError, setSignError] = useState('');
+  const [updating, setUpdating] = useState('');
   const [driveOpen, setDriveOpen] = useState(false);
   const [folder, setFolder] = useState('');
   // Dossier des données (livres) : saisie et déplacement en cours.
@@ -301,9 +310,21 @@ export default function SettingsView({ onError, onSynced }: Props) {
       },
       (e) => onError(e.message),
     );
-    testAccess();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Recherche ou téléchargement en cours : l'état des mises à jour est relu toutes les deux secondes.
+  const updateBusy = settings?.updates.state === 'checking' || settings?.updates.state === 'downloading';
+  useEffect(() => {
+    if (!updateBusy) return;
+    const timer = window.setInterval(() => {
+      api.settings().then(
+        (s) => setSettings((cur) => (cur ? { ...cur, updates: s.updates, lastCheck: s.lastCheck } : cur)),
+        () => {},
+      );
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [updateBusy]);
 
   // État de la synchronisation, relu toutes les cinq secondes tant que Paramètres est ouvert.
   useEffect(() => {
@@ -316,7 +337,8 @@ export default function SettingsView({ onError, onSynced }: Props) {
     return () => window.clearInterval(timer);
   }, []);
 
-  const save = async (key: 'autoUpdate' | 'autostart' | 'syncBooks', value: boolean) => {
+  type SettingKey = 'autoUpdate' | 'autoDownload' | 'installOnQuit' | 'showWhatsNew' | 'autostart' | 'syncBooks';
+  const save = async (key: SettingKey | 'updateInterval', value: boolean | number) => {
     setSaving(key);
     try {
       setSettings(await api.saveSettings({ [key]: value }));
@@ -389,68 +411,30 @@ export default function SettingsView({ onError, onSynced }: Props) {
     onSynced?.();
   };
 
-  const checkUpdate = async () => {
-    setChecking(true);
-    setUpdate(null);
+  // Rechercher maintenant, Télécharger, Redémarrer pour installer.
+  const updateAction = async (action: 'check' | 'download' | 'install') => {
+    setUpdating(action);
     try {
-      setUpdate(await api.update());
-      setSettings(await api.settings());
+      if (action === 'check') setSettings(await api.checkUpdate());
+      else if (action === 'download') setSettings(await api.downloadUpdate());
+      else await api.installUpdate();
     } catch (e) {
       onError((e as Error).message);
     } finally {
-      setChecking(false);
+      if (action !== 'install') setUpdating('');
     }
   };
 
-  const restart = async () => {
-    setRestarting(true);
+  const openInBrowser = async () => {
     try {
-      await api.restart();
-      await waitForRestart();
+      await api.openInBrowser();
     } catch (e) {
-      setRestarting(false);
       onError((e as Error).message);
-    }
-  };
-
-  async function testAccess() {
-    setTesting(true);
-    try {
-      setAccess(await api.github());
-    } catch (e) {
-      setAccess({ ok: false, message: (e as Error).message });
-    } finally {
-      setTesting(false);
-    }
-  }
-
-  const signIn = async () => {
-    setSigningIn(true);
-    setSignError('');
-    try {
-      setAccess(await api.githubSignIn());
-    } catch (e) {
-      setSignError((e as Error).message);
-      testAccess();
-    } finally {
-      setSigningIn(false);
-    }
-  };
-
-  const signOut = async () => {
-    setTesting(true);
-    setSignError('');
-    try {
-      setAccess(await api.githubSignOut());
-    } catch (e) {
-      setSignError((e as Error).message);
-    } finally {
-      setTesting(false);
     }
   };
 
   if (!settings) return <div className="loading">Chargement…</div>;
-  const { version, autostart } = settings;
+  const { version, autostart, updates } = settings;
 
   return (
     <div className="settings">
@@ -459,66 +443,90 @@ export default function SettingsView({ onError, onSynced }: Props) {
 
       <section className="settings-card">
         <h2>Mises à jour</h2>
-        <Switch
-          label="Mettre à jour Lantern à chaque lancement"
-          hint="Au démarrage, Lantern passe à la dernière version publiée (release) sur GitHub. Le code poussé sans release n'est jamais installé. Les livres, rangés à part dans le dossier des livres, ne sont pas touchés."
-          checked={settings.autoUpdate}
-          disabled={saving === 'autoUpdate'}
-          onChange={(v) => save('autoUpdate', v)}
-        />
         <div className="setting-row">
           <span className="setting-text">
-            <span>
-              Version installée : {version.app}
-              {version.commit && (
-                <span className="meta">
-                  {' '}
-                  · {version.commit}
-                  {version.date && ` du ${formatDate(version.date)}`}
-                </span>
-              )}
-            </span>
-            {settings.lastCheck && (
-              <span className="meta">
-                Dernière vérification le {formatDate(settings.lastCheck.at)} : {settings.lastCheck.message}
-              </span>
+            <span>Version installée : {version}</span>
+            {updateLine(updates, settings) && (
+              <span className={updates.state === 'error' ? 'status-bad' : 'meta'}>{updateLine(updates, settings)}</span>
+            )}
+            {settings.lastCheck && updates.state !== 'checking' && (
+              <span className="meta">Dernière recherche le {formatDate(settings.lastCheck.at)}</span>
             )}
           </span>
-          <button className="ghost" onClick={checkUpdate} disabled={checking || restarting}>
-            {checking ? 'Recherche…' : 'Rechercher une mise à jour'}
-          </button>
+          {updates.available && (
+            <span className="button-group">
+              {updates.state === 'downloaded' && (
+                <button className="primary" onClick={() => updateAction('install')} disabled={!!updating}>
+                  {updating === 'install' ? 'Installation…' : 'Redémarrer pour installer'}
+                </button>
+              )}
+              {(updates.state === 'available' || (updates.state === 'error' && updates.version)) &&
+                !settings.autoDownload && (
+                  <button className="primary" onClick={() => updateAction('download')} disabled={!!updating}>
+                    Télécharger
+                  </button>
+                )}
+              <button
+                className="ghost"
+                onClick={() => updateAction('check')}
+                disabled={!!updating || updateBusy || updates.state === 'downloaded'}
+              >
+                {updates.state === 'checking' ? 'Recherche…' : 'Rechercher maintenant'}
+              </button>
+            </span>
+          )}
         </div>
-        {update && (
-          <div
-            className={
-              update.status === 'updated' || update.status === 'up-to-date' ? 'update-result' : 'update-result warn-box'
-            }
-          >
-            <p>{update.message}</p>
-            {update.commits.length > 0 && (
-              <ul>
-                {update.commits.map((c) => (
-                  <li key={c.hash}>{c.subject}</li>
-                ))}
-              </ul>
-            )}
-            {update.restartNeeded ? (
-              settings.canRestart ? (
-                <button className="primary" onClick={restart} disabled={restarting}>
-                  {restarting ? 'Relance…' : 'Relancer Lantern'}
-                </button>
-              ) : (
-                <p className="meta">Fermer puis relancer Lantern pour utiliser la nouvelle version.</p>
-              )
-            ) : (
-              update.reloadNeeded && (
-                <button className="primary" onClick={() => window.location.reload()}>
-                  Recharger l'interface
-                </button>
-              )
-            )}
-          </div>
+        {updates.state === 'downloading' && (
+          <progress className="update-progress" max={100} value={updates.percent ?? 0} />
         )}
+        <Switch
+          label="Rechercher les mises à jour automatiquement"
+          hint="Au lancement de Lantern, puis à intervalle régulier et à la sortie de veille. Seules les versions publiées (releases) sont proposées."
+          checked={settings.autoUpdate}
+          disabled={!updates.available || saving === 'autoUpdate'}
+          onChange={(v) => save('autoUpdate', v)}
+        />
+        <label className={!updates.available || !settings.autoUpdate ? 'setting disabled' : 'setting'}>
+          <span className="setting-text">
+            <span>Fréquence de la recherche</span>
+          </span>
+          <select
+            className="setting-select"
+            value={settings.updateInterval}
+            disabled={!updates.available || !settings.autoUpdate || saving === 'updateInterval'}
+            onChange={(e) => save('updateInterval', Number(e.target.value))}
+          >
+            {UPDATE_INTERVALS.map((h) => (
+              <option key={h} value={h}>
+                {intervalLabel(h)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Switch
+          label="Télécharger les mises à jour en arrière-plan"
+          hint="Seuls les morceaux modifiés de l’application sont téléchargés. Désactivé : le bouton « Télécharger » apparaît quand une version est trouvée."
+          checked={settings.autoDownload}
+          disabled={!updates.available || saving === 'autoDownload'}
+          onChange={(v) => save('autoDownload', v)}
+        />
+        <Switch
+          label="Installer à la fermeture de Lantern"
+          hint="La mise à jour téléchargée s’installe quand Lantern se ferme (« Quitter Lantern »). « Redémarrer pour installer » l’installe tout de suite, ici ou depuis l’icône de la zone de notification."
+          checked={settings.installOnQuit}
+          disabled={!updates.available || saving === 'installOnQuit'}
+          onChange={(v) => save('installOnQuit', v)}
+        />
+        <Switch
+          label="Afficher les nouveautés après une mise à jour"
+          checked={settings.showWhatsNew}
+          disabled={saving === 'showWhatsNew'}
+          onChange={(v) => save('showWhatsNew', v)}
+        />
+        <p className="meta">
+          Les livres (dossier des données) et ces réglages ne sont jamais touchés par une mise à jour ni par une
+          désinstallation.
+        </p>
       </section>
 
       <section className="settings-card">
@@ -714,54 +722,20 @@ export default function SettingsView({ onError, onSynced }: Props) {
           disabled={!autostart.available || saving === 'autostart'}
           onChange={(v) => save('autostart', v)}
         />
-      </section>
-
-      <section className="settings-card">
-        <h2>Compte GitHub pour les mises à jour</h2>
-        <div className="setting-row">
-          <span className="setting-text">
-            <span className={access ? (access.ok ? 'status-ok' : 'status-bad') : 'meta'}>
-              {signingIn
-                ? 'Connexion en cours : terminer dans le navigateur…'
-                : testing
-                  ? 'Vérification…'
-                  : access
-                    ? `● ${access.message}`
-                    : ''}
+        {settings.canOpenInBrowser && (
+          <div className="setting-row">
+            <span className="setting-text">
+              <span>Ouvrir Lantern dans le navigateur</span>
+              <span className="meta">
+                Les mêmes livres, dans le navigateur habituel, tant que Lantern est lancé (aussi depuis l’icône de la
+                zone de notification).
+              </span>
             </span>
-            {access?.remote && <span className="meta">Dépôt : {access.remote}</span>}
-          </span>
-          <span className="button-group">
-            {access?.connected ? (
-              <>
-                <button className="ghost" onClick={signIn} disabled={signingIn || testing || !access.canSignIn}>
-                  Changer de compte
-                </button>
-                <button className="ghost" onClick={signOut} disabled={signingIn || testing}>
-                  Se déconnecter
-                </button>
-              </>
-            ) : (
-              <button
-                className="primary"
-                onClick={signIn}
-                disabled={signingIn || testing || (access !== null && !access.canSignIn)}
-              >
-                Se connecter avec GitHub
-              </button>
-            )}
-          </span>
-        </div>
-        {signError && <p className="error-box">{signError}</p>}
-        <p className="meta">
-          Cette connexion sert seulement aux mises à jour de Lantern (la synchronisation des livres a la sienne, plus
-          haut). Elle s'ouvre dans le navigateur, sur la session GitHub déjà ouverte : il suffit d'autoriser l'accès.
-          Windows la garde ensuite dans son Gestionnaire d'identifiants, jamais dans le dépôt.
-          {access &&
-            !access.canSignIn &&
-            access.reason !== 'no-repo' &&
-            ' Git Credential Manager (fourni avec Git pour Windows) est nécessaire pour se connecter.'}
-        </p>
+            <button className="ghost" onClick={openInBrowser}>
+              Ouvrir dans le navigateur
+            </button>
+          </div>
+        )}
       </section>
     </div>
   );

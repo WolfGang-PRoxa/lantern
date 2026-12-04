@@ -2,20 +2,9 @@
 // Utilisé par .github/workflows/release.yml : node scripts/release-notes.mjs <version> <fichier de sortie>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { changelogSection } from '../src/server/changelog.mjs';
 
-/** Texte de la section de `version` dans le changelog (sans son titre), ou null si elle n'existe pas. */
-export function changelogSection(changelog, version) {
-  const lines = changelog.split(/\r?\n/);
-  const heading = `## [${version}]`;
-  const start = lines.findIndex((line) => line === heading || line.startsWith(`${heading} `));
-  if (start < 0) return null;
-  let end = lines.findIndex((line, i) => i > start && line.startsWith('## '));
-  if (end < 0) end = lines.length;
-  return lines
-    .slice(start + 1, end)
-    .join('\n')
-    .trim();
-}
+export { changelogSection };
 
 export function releaseNotes(changelog, version) {
   const section = changelogSection(changelog, version);
@@ -24,7 +13,7 @@ export function releaseNotes(changelog, version) {
 
 ## Installation (Windows)
 
-Download \`Lantern-Setup-${version}.exe\` below and run it, then click **Authorize** when the GitHub page opens in the browser. An existing installation moves to this version on its own at the next launch.
+Download \`Lantern-Setup-${version}.exe\` below and run it: Lantern installs for the current user, without administrator rights. An installed Lantern downloads new versions in the background and installs them when it closes (Settings › Updates).
 `;
 }
 

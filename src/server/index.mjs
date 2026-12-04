@@ -27,14 +27,12 @@ import { referenceChapters, markReviewed } from './review.mjs';
 import {
   readSettings,
   writeSettingsPatch,
-  recordUpdate,
+  recordState,
   getAutostart,
   setAutostart,
-  githubAccess,
-  githubSignIn,
-  githubSignOut,
+  UPDATE_INTERVALS,
 } from './settings.mjs';
-import { updateLantern, currentVersion } from './update.mjs';
+import { compareVersions, whatsNewSince } from './changelog.mjs';
 import { readPrefs, updatePrefs } from './prefs.mjs';
 import {
   syncBooks,
@@ -58,13 +56,34 @@ import {
 import { dataGeneration } from './paths.mjs';
 import { changeDataFolder, dataIdle, locationView, openDataFolder } from './datafolder.mjs';
 
+// Version de Lantern (package.json de l'installation).
+export const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf-8')).version;
+
+// Nouveautés à afficher : versions installées depuis la dernière dont les nouveautés ont été vues.
+async function whatsNew(settings) {
+  if (!settings.showWhatsNew || !settings.seenVersion || compareVersions(settings.seenVersion, VERSION) >= 0)
+    return null;
+  const notes = await whatsNewSince(settings.seenVersion, VERSION);
+  return notes ? { version: VERSION, from: settings.seenVersion, notes } : null;
+}
+
+// Au lancement : première installation, ou nouveautés désactivées, rien à afficher ; Lantern 0.11 ou avant (une
+// recherche de mise à jour déjà enregistrée), les nouveautés de la 0.12 s'affichent.
+async function initSeenVersion() {
+  const settings = await readSettings();
+  if (!settings.seenVersion)
+    await recordState({ seenVersion: settings.lastCheck && settings.showWhatsNew ? '0.11.0' : VERSION });
+  else if (!settings.showWhatsNew && settings.seenVersion !== VERSION) await recordState({ seenVersion: VERSION });
+}
+
 const wrap = (fn) => (req, res, next) =>
   Promise.resolve(fn(req, res))
     .then((data) => res.json(data))
     .catch(next);
 
 // hooks.mode : 'desktop' (fenêtre Electron) ou 'browser'.
-// hooks.restart() : relance Lantern pour charger le nouveau code ; hooks.onUpdated(result) : informe le lanceur.
+// hooks.updater : mises à jour de l'application installée (src/desktop/updater.cjs) ; absent en version navigateur.
+// hooks.openInBrowser() : ouvre l'interface dans le navigateur (application de bureau).
 // Le serveur n'écoute que sur ce PC (127.0.0.1). Une page web peut pourtant faire pointer son propre nom de domaine
 // vers 127.0.0.1 (« DNS rebinding ») : les requêtes qui n'arrivent pas sous le nom localhost ou 127.0.0.1 sont donc
 // refusées, ainsi que les écritures venues d'une autre origine.
@@ -244,11 +263,21 @@ export function createApp(hooks = {}) {
       return { folder: (await hooks.pickFolder(req.body?.purpose === 'data' ? 'data' : 'drive')) || null };
     }),
   );
-  // Paramètres de ce PC : mises à jour, synchronisation, démarrage avec Windows, accès à GitHub.
+  // Paramètres de ce PC : mises à jour, synchronisation, démarrage avec Windows.
+  const updater = hooks.updater || null;
   const settingsView = async () => {
-    const [settings, autostart, version] = await Promise.all([readSettings(), getAutostart(), currentVersion()]);
+    const [settings, autostart] = await Promise.all([readSettings(), getAutostart()]);
     return {
       autoUpdate: settings.autoUpdate,
+      updateInterval: settings.updateInterval,
+      autoDownload: settings.autoDownload,
+      installOnQuit: settings.installOnQuit,
+      showWhatsNew: settings.showWhatsNew,
+      updates: updater
+        ? updater.status()
+        : { state: 'unavailable', available: false, message: "Les mises à jour se font dans l'application de bureau." },
+      lastCheck: settings.lastCheck || null,
+      whatsNew: await whatsNew(settings),
       syncBooks: settings.syncBooks,
       syncMode: syncModeOf(settings),
       driveFolder: settings.driveFolder || null,
@@ -257,12 +286,10 @@ export function createApp(hooks = {}) {
       dataFolder: locationView(),
       canPickFolder: typeof hooks.pickFolder === 'function',
       sync: syncView(),
-      lastCheck: settings.lastCheck || null,
-      lastUpdate: settings.lastUpdate || null,
       autostart,
-      version,
+      version: VERSION,
       mode,
-      canRestart: typeof hooks.restart === 'function',
+      canOpenInBrowser: typeof hooks.openInBrowser === 'function',
     };
   };
   app.get('/api/settings', wrap(settingsView));
@@ -270,9 +297,16 @@ export function createApp(hooks = {}) {
     '/api/settings',
     jsonOnly,
     wrap(async (req) => {
-      const { autoUpdate, autostart, syncBooks: sync, syncMode, driveFolder } = req.body || {};
-      if (typeof autoUpdate === 'boolean') {
-        await writeSettingsPatch({ autoUpdate });
+      const body = req.body || {};
+      const { autostart, syncBooks: sync, syncMode, driveFolder } = body;
+      const updates = {};
+      for (const key of ['autoUpdate', 'autoDownload', 'installOnQuit', 'showWhatsNew'])
+        if (typeof body[key] === 'boolean') updates[key] = body[key];
+      if (UPDATE_INTERVALS.includes(body.updateInterval)) updates.updateInterval = body.updateInterval;
+      if (Object.keys(updates).length) {
+        const saved = await writeSettingsPatch(updates);
+        updater?.configure(saved);
+        if (updates.showWhatsNew === false) await recordState({ seenVersion: VERSION });
       }
       if (typeof sync === 'boolean') {
         await writeSettingsPatch({ syncBooks: sync, syncMode: sync ? 'cloud' : 'off' });
@@ -293,31 +327,55 @@ export function createApp(hooks = {}) {
       return settingsView();
     }),
   );
+  // Mises à jour (application installée) : rechercher, télécharger, redémarrer pour installer.
+  const needUpdater = () => {
+    if (!updater)
+      throw Object.assign(new Error("Les mises à jour se font dans l'application de bureau."), { status: 409 });
+    return updater;
+  };
   app.post(
-    '/api/update',
+    '/api/update/check',
     jsonOnly,
     wrap(async () => {
-      const result = await updateLantern();
-      await recordUpdate(result);
-      hooks.onUpdated?.(result);
-      return {
-        ...result,
-        restartNeeded:
-          result.status === 'updated' && (result.needs.server || result.needs.desktop || result.depsPending),
-        reloadNeeded: result.status === 'updated',
-      };
+      await needUpdater().check();
+      return settingsView();
     }),
   );
   app.post(
-    '/api/restart',
+    '/api/update/download',
     jsonOnly,
     wrap(async () => {
-      if (typeof hooks.restart !== 'function')
-        throw Object.assign(new Error('Relance automatique indisponible : fermer Lantern puis le relancer.'), {
-          status: 409,
-        });
-      setTimeout(() => hooks.restart(), 300);
-      return { restarting: true };
+      await needUpdater().download();
+      return settingsView();
+    }),
+  );
+  app.post(
+    '/api/update/install',
+    jsonOnly,
+    wrap(async () => {
+      if (!(await needUpdater().install()))
+        throw Object.assign(new Error("La mise à jour n'est pas encore téléchargée."), { status: 409 });
+      return { installing: true };
+    }),
+  );
+  // Nouveautés vues (fenêtre affichée après une mise à jour).
+  app.post(
+    '/api/whats-new/seen',
+    jsonOnly,
+    wrap(async () => {
+      await recordState({ seenVersion: VERSION });
+      return { seen: VERSION };
+    }),
+  );
+  // Application de bureau : l'interface s'ouvre aussi dans le navigateur habituel.
+  app.post(
+    '/api/open-in-browser',
+    jsonOnly,
+    wrap(async () => {
+      if (typeof hooks.openInBrowser !== 'function')
+        throw Object.assign(new Error('Lantern est déjà ouvert dans le navigateur.'), { status: 409 });
+      await hooks.openInBrowser();
+      return { opened: true };
     }),
   );
   // Préférences de l'interface (réglages d'affichage, position de lecture…), gardées sur ce PC.
@@ -330,21 +388,6 @@ export function createApp(hooks = {}) {
     jsonOnly,
     wrap((req) => updatePrefs(req.body)),
   );
-  app.get(
-    '/api/github',
-    wrap(() => githubAccess()),
-  );
-  app.post(
-    '/api/github/signin',
-    jsonOnly,
-    wrap(() => githubSignIn()),
-  );
-  app.post(
-    '/api/github/signout',
-    jsonOnly,
-    wrap(() => githubSignOut()),
-  );
-
   app.get(
     '/api/licenses',
     wrap(() => listLicenses()),
@@ -481,6 +524,7 @@ export function createApp(hooks = {}) {
 // Démarre le serveur sur 127.0.0.1 (accessible seulement depuis ton PC). Renvoie le port utilisé.
 export async function startServer(port = 4317, hooks = {}) {
   await initDataLocation().catch(() => {});
+  await initSeenVersion().catch(() => {});
   return new Promise((resolve, reject) => {
     const server = createApp(hooks).listen(port, '127.0.0.1', () => {
       const port = server.address().port;

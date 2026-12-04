@@ -143,10 +143,26 @@ export type DataLocation = {
   conflicts: string[];
 };
 
-export type UpdateStatus = 'updated' | 'up-to-date' | 'offline' | 'auth' | 'skipped' | 'error';
+// Mises à jour de l'application installée (electron-updater).
+export type UpdateState = {
+  state: 'idle' | 'unavailable' | 'checking' | 'up-to-date' | 'available' | 'downloading' | 'downloaded' | 'error';
+  available: boolean;
+  version?: string;
+  percent?: number;
+  message?: string;
+  at?: string;
+};
 
 export type Settings = {
   autoUpdate: boolean;
+  updateInterval: number;
+  autoDownload: boolean;
+  installOnQuit: boolean;
+  showWhatsNew: boolean;
+  updates: UpdateState;
+  lastCheck: { at: string; state: UpdateState['state']; version?: string; message?: string } | null;
+  // Nouveautés des versions installées depuis la dernière vue (Markdown, CHANGELOG.fr.md).
+  whatsNew: { version: string; from: string; notes: string } | null;
   syncBooks: boolean;
   syncMode: SyncMode;
   driveFolder: string | null;
@@ -154,30 +170,10 @@ export type Settings = {
   dataFolder: DataLocation;
   canPickFolder: boolean;
   sync: SyncState;
-  lastCheck: { at: string; status: UpdateStatus; message: string } | null;
-  lastUpdate: { at: string; commits: { hash: string; subject: string }[] } | null;
   autostart: { available: boolean; enabled: boolean; reason?: string };
-  version: { app: string; commit: string | null; date: string | null; branch: string | null };
+  version: string;
   mode: 'desktop' | 'browser';
-  canRestart: boolean;
-};
-
-export type UpdateResult = {
-  status: UpdateStatus;
-  message: string;
-  commits: { hash: string; subject: string }[];
-  restartNeeded: boolean;
-  reloadNeeded: boolean;
-};
-
-export type GithubAccess = {
-  ok: boolean;
-  connected?: boolean;
-  canSignIn?: boolean;
-  reason?: string;
-  message: string;
-  remote?: string;
-  login?: string | null;
+  canOpenInBrowser: boolean;
 };
 
 // Texte de référence de chaque chapitre (dernière relecture), pour marquer les lignes modifiées depuis.

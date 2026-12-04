@@ -1,6 +1,6 @@
-// Commandes Git (Git installé sur le PC). Depuis la version 0.11, les livres ne passent plus par Git : il ne sert
-// plus qu'aux mises à jour du code de Lantern (update.mjs) et à la reprise des anciennes copies Git des livres
-// (datafolder.mjs, review.mjs).
+// Commandes Git (Git installé sur le PC). Depuis la version 0.11, les livres ne passent plus par Git, et depuis la 0.12
+// Lantern ne se met plus à jour par Git : il ne sert plus qu'à la reprise des anciennes copies Git des livres
+// (datafolder.mjs, review.mjs). Sans Git sur le PC, ces reprises sont simplement sautées.
 import { execFile } from 'node:child_process';
 import { ROOT, dataRoot } from './paths.mjs';
 

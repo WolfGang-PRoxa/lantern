@@ -18,10 +18,12 @@
     "format": "prettier --write .",
     "lint": "eslint .",
     "check": "prettier --check . && eslint . && npm run typecheck",
-    "test": "node --test"
+    "test": "node --test",
+    "dist": "vite build && electron-builder --win --publish never"
   },
   "dependencies": {
     "dompurify": "^3.4.17",
+    "electron-updater": "^6.8.11",
     "express": "^4.21.2",
     "marked": "^15.0.7"
   },
@@ -31,6 +33,7 @@
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^45.1.0",
+    "electron-builder": "^26.18.0",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
@@ -40,5 +43,51 @@
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.73.0",
     "vite": "^6.1.0"
+  },
+  "build": {
+    "appId": "fr.wolfgangproxa.lantern",
+    "productName": "Lantern",
+    "copyright": "Copyright © 2026 WolfGang-PRoxa",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "src/server/**/*",
+      "src/desktop/**/*",
+      "package.json",
+      "CHANGELOG.md",
+      "CHANGELOG.fr.md"
+    ],
+    "asar": false,
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "src/desktop/lantern.ico",
+      "artifactName": "Lantern-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "Lantern",
+      "include": "build/installer.nsh"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "WolfGang-PRoxa",
+        "repo": "lantern",
+        "releaseType": "release"
+      }
+    ]
   }
 }

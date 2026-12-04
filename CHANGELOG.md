@@ -6,6 +6,28 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+Lantern becomes an ordinary Windows application: an installer built with electron-builder, and updates downloaded in the background from GitHub releases. Git and Node.js are no longer needed on the PC.
+
+### Added
+
+- **Windows installer** (`Lantern-Setup-X.Y.Z.exe`, NSIS, electron-builder): installs for the current user without administrator rights, in `%LOCALAPPDATA%\Programs\Lantern`, with Desktop and Start menu shortcuts. The application ships ready to run (interface already built, no `npm install`).
+- **Updates with electron-updater**, all options on by default (Settings › Updates): check 15 seconds after launch, then every 6 hours (1, 3, 6, 12 or 24) and when the PC wakes up; background download of only the changed parts (`.blockmap`); install when Lantern closes; **Rechercher maintenant**, **Télécharger** (when background download is off) and **Redémarrer pour installer**, also in the notification area menu. While the repository is private, releases are read with the GitHub token Git already keeps on the PC.
+- **What's new after an update**: a window shows the `CHANGELOG.fr.md` sections of the versions installed since the last one seen (can be turned off in Settings).
+- **Open in the browser** (notification area icon, Settings › Startup): the installed application's interface in the usual browser, on the same local server.
+- **Move from version 0.11 or earlier**: run from the old installation (Git copy), Lantern downloads the new installer, checks its checksum against the release's `latest.yml`, and offers "Installer maintenant". The installer closes the old Lantern, renames its folder to `Lantern-ancienne-installation`, removes the Inno Setup entry, its uninstaller and the "Lantern (navigateur)" shortcut; the new version then deletes that folder and moves launch with Windows over to `Lantern.exe`. Books and settings do not move.
+- Release workflow on the cv model: build and checks without write access, then a separate job publishes the release as a draft and makes it visible only once the installer, its `.blockmap` and `latest.yml` are uploaded and checked. Unticking "publish" builds the installer only, as a trial.
+- Tests: what's new between two versions (`test/changelog.test.mjs`), reading `latest.yml` and the Git credential (`test/desktop.test.mjs`).
+
+### Changed
+
+- Launch with Windows starts `Lantern.exe --autostart` (a development copy still starts Electron with its folder).
+- Uninstalling (not an update) removes launch with Windows; books and settings are kept as before.
+
+### Removed
+
+- The Inno Setup installer and its script (`installer/`), the Git updater (`src/server/update.mjs`, `src/server/finish-update.mjs`), `Lantern.bat` and `Lantern (application).bat`.
+- Settings › "Compte GitHub pour les mises à jour" (Git Credential Manager sign-in): updates no longer go through Git.
+
 ## [0.11.0] - 2026-11-29
 
 Books no longer go through Git: Lantern's own sync service carries them from one PC to another, with a sign-in using the GitHub account.

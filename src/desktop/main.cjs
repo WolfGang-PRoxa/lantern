@@ -1,7 +1,9 @@
-// Version application de bureau : une fenêtre Electron qui affiche la même interface que le navigateur.
-// Au lancement : recherche d'une mise à jour (si le réglage est actif), puis ouverture de la fenêtre.
+// Application de bureau : une fenêtre Electron qui affiche l'interface servie par le serveur local de Lantern.
 // Une fois lancée, Lantern reste ouverte en arrière-plan : fermer la fenêtre la cache, l'icône de la zone
-// de notification la rouvre. Lancée avec Windows (--autostart), elle démarre directement en arrière-plan.
+// de notification la rouvre (ou ouvre l'interface dans le navigateur). Lancée avec Windows (--autostart), elle
+// démarre directement en arrière-plan.
+// Application installée (installeur NSIS, electron-builder) : mises à jour par les releases GitHub (updater.cjs).
+// Ancienne installation (copie Git, 0.11 et avant) : passage à l'installeur (bridge.cjs).
 const {
   app,
   BrowserWindow,
@@ -15,9 +17,9 @@ const {
   powerMonitor,
 } = require('electron');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
+const bridge = require('./bridge.cjs');
 
 const ROOT = path.resolve(__dirname, '../..');
 const ICON = path.join(__dirname, 'lantern.png');
@@ -30,8 +32,10 @@ if (process.platform === 'win32') app.setAppUserModelId('Lantern');
 let win = null;
 let splash = null;
 let server = null;
-let pendingDeps = false;
+let serverUrl = null;
 let tray = null;
+// Mises à jour : seulement pour l'application installée (electron-updater n'est pas chargé dans une copie du code).
+const updater = app.isPackaged ? require('./updater.cjs') : null;
 let quitting = false;
 // Dernière synchronisation des livres avant de quitter (fournie par le serveur une fois démarré).
 let syncBeforeQuit = null;
@@ -40,41 +44,6 @@ let syncedBeforeQuit = false;
 // Démarrage avec Windows : Lantern reste en arrière-plan tant que personne ne demande la fenêtre.
 const background = process.argv.includes('--autostart');
 let wantWindow = !background;
-
-// Après une mise à jour, la relance reste en arrière-plan si la fenêtre est cachée (ou pas encore demandée).
-const relaunchInBackground = () => (win && !win.isDestroyed() ? !win.isVisible() : !wantWindow);
-
-// Relance l'application (nouveau code), sans refaire la recherche de mise à jour.
-function relaunch() {
-  const args = process.argv.slice(1).filter((a) => a !== '--skip-update' && a !== '--autostart');
-  app.relaunch({ args: [...args, '--skip-update', ...(relaunchInBackground() ? ['--autostart'] : [])] });
-  app.exit(0);
-}
-
-// Les composants d'Electron ont changé : l'installation se fait après la fermeture, puis Lantern se relance.
-function finishUpdateAndRelaunch() {
-  const args = [path.join(ROOT, 'src/server/finish-update.mjs'), '--wait', String(process.pid), '--launch'];
-  if (relaunchInBackground()) args.push('--background');
-  const child = spawn('node', args, {
-    cwd: ROOT,
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: true,
-  });
-  child.on('error', () => {
-    dialog.showErrorBox(
-      'Lantern',
-      "La mise à jour n'a pas pu se terminer : Node.js est introuvable. Relancer « Installer Lantern ».",
-    );
-  });
-  child.unref();
-  setTimeout(() => app.exit(0), 500);
-}
-
-function restart() {
-  if (pendingDeps) finishUpdateAndRelaunch();
-  else relaunch();
-}
 
 const SPLASH = `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;height:100%;background:#0b1116;color:#dce6ec;font:14px system-ui,'Segoe UI',sans-serif;-webkit-app-region:drag}
@@ -102,16 +71,6 @@ function showSplash() {
   splash.once('ready-to-show', () => splash && splash.show());
 }
 
-function setSplash(text) {
-  if (!splash || splash.isDestroyed()) return;
-  splash.webContents
-    .executeJavaScript(`document.getElementById('s').textContent = ${JSON.stringify(text)}`)
-    .catch(() => {});
-}
-
-// En arrière-plan, les messages de démarrage ne s'affichent pas : inutile de les laisser à l'écran.
-const wait = (ms) => new Promise((r) => setTimeout(r, splash ? ms : 0));
-
 // Affiche la fenêtre principale (clic sur l'icône, second lancement…). Pendant le démarrage, la fenêtre
 // n'existe pas encore : la fenêtre de démarrage apparaît, puis la principale dès qu'elle est prête.
 function showWindow() {
@@ -126,20 +85,42 @@ function showWindow() {
   else splash.show();
 }
 
-// Icône dans la zone de notification : clic pour ouvrir la fenêtre, menu pour quitter.
+// Ouvre l'interface dans le navigateur habituel (même serveur, mêmes livres que la fenêtre).
+function openInBrowser() {
+  if (serverUrl) shell.openExternal(serverUrl);
+}
+
+function trayMenu() {
+  const update = updater ? updater.status() : null;
+  return Menu.buildFromTemplate([
+    { label: 'Ouvrir Lantern', click: showWindow },
+    { label: 'Ouvrir dans le navigateur', click: openInBrowser, enabled: Boolean(serverUrl) },
+    ...(update && update.state === 'downloaded'
+      ? [
+          { type: 'separator' },
+          {
+            label: `Redémarrer pour installer la version ${update.version}`,
+            click: () => updater.install().catch(() => {}),
+          },
+        ]
+      : []),
+    { type: 'separator' },
+    { label: 'Quitter Lantern', click: () => app.quit() },
+  ]);
+}
+
+function refreshTray() {
+  if (tray && !tray.isDestroyed()) tray.setContextMenu(trayMenu());
+}
+
+// Icône dans la zone de notification : clic pour ouvrir la fenêtre, menu pour le navigateur, la mise à jour, quitter.
 function createTray() {
   let image = nativeImage.createFromPath(TRAY_ICON);
   if (image.isEmpty()) image = nativeImage.createFromPath(ICON);
   if (process.platform !== 'win32' && !image.isEmpty()) image = image.resize({ width: 16, height: 16 });
   tray = new Tray(image);
   tray.setToolTip('Lantern');
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: 'Ouvrir Lantern', click: showWindow },
-      { type: 'separator' },
-      { label: 'Quitter Lantern', click: () => app.quit() },
-    ]),
-  );
+  tray.setContextMenu(trayMenu());
   tray.on('click', showWindow);
   tray.on('double-click', showWindow);
 }
@@ -191,31 +172,8 @@ async function boot() {
     wantWindow = true;
   }
   if (wantWindow) showSplash();
-  const { readSettings, recordUpdate } = await load('src/server/settings.mjs');
-  const { updateLantern, prepare } = await load('src/server/update.mjs');
-
-  if (!process.argv.includes('--skip-update') && (await readSettings()).autoUpdate) {
-    const result = await updateLantern({ log: setSplash, fetchTimeout: 20_000 });
-    await recordUpdate(result).catch(() => {});
-    if (result.depsPending) {
-      setSplash('Installation des nouveaux composants : Lantern va se relancer (une à deux minutes)…');
-      await wait(2500);
-      return finishUpdateAndRelaunch();
-    }
-    // Le code déjà chargé (serveur, fenêtre) a changé : on relance pour utiliser la nouvelle version.
-    if (result.status === 'updated' && (result.needs.server || result.needs.desktop)) return relaunch();
-    if (result.status !== 'up-to-date' && result.status !== 'updated') {
-      setSplash(result.message);
-      await wait(result.status === 'offline' ? 1200 : 3500);
-    }
-  } else {
-    const done = await prepare({ log: setSplash });
-    if (done.depsPending) return finishUpdateAndRelaunch();
-    if (done.error) {
-      setSplash(done.error);
-      await wait(3500);
-    }
-  }
+  const { readSettings, recordState, repairAutostart } = await load('src/server/settings.mjs');
+  const settings = await readSettings();
 
   // Clé de synchronisation de ce PC : chiffrée par Windows (DPAPI, liée à la session de l'utilisateur).
   const { setProtector } = await load('src/server/account.mjs');
@@ -229,11 +187,15 @@ async function boot() {
   const sync = await load('src/server/sync.mjs');
   syncBeforeQuit = sync.syncBeforeQuit;
   // Sortie de veille : les changements des autres PC arrivent sans attendre le prochain passage (cinq minutes).
-  powerMonitor.on('resume', () => sync.syncSoon(3000));
+  powerMonitor.on('resume', () => {
+    sync.syncSoon(3000);
+    updater?.onResume();
+  });
   // Port 0 : le système choisit un port libre, pour ne pas gêner une version navigateur déjà ouverte.
   const started = await startServer(0, {
     mode: 'desktop',
-    restart,
+    updater,
+    openInBrowser: async () => openInBrowser(),
     // Paramètres : choix du dossier Google Drive ou du dossier des données avec la fenêtre de Windows.
     pickFolder: async (purpose) => {
       const result = await dialog.showOpenDialog(win, {
@@ -248,11 +210,10 @@ async function boot() {
       const error = await shell.openPath(dir);
       if (error) throw Object.assign(new Error(`Le dossier n'a pas pu être ouvert : ${error}.`), { status: 500 });
     },
-    onUpdated: (result) => {
-      if (result.depsPending) pendingDeps = true;
-    },
   });
   server = started.server;
+  serverUrl = `http://127.0.0.1:${started.port}`;
+  refreshTray();
 
   win = new BrowserWindow({
     width: 1440,
@@ -292,7 +253,92 @@ async function boot() {
     if (splash && !splash.isDestroyed()) splash.close();
     splash = null;
   });
-  await win.loadURL(`http://127.0.0.1:${started.port}`);
+  await win.loadURL(serverUrl);
+
+  if (updater) {
+    let previous = null;
+    updater.start(settings, {
+      onChange: (status) => {
+        refreshTray();
+        // Résultat d'une recherche (automatique ou demandée) : gardé pour Paramètres.
+        if (previous === 'checking' && ['up-to-date', 'available', 'downloading', 'error'].includes(status.state))
+          recordState({
+            lastCheck: { at: status.at, state: status.state, version: status.version, message: status.message },
+          }).catch(() => {});
+        previous = status.state;
+      },
+      beforeInstall: () => finalSync(),
+    });
+    repairAutostart().catch(() => {});
+    setTimeout(() => removeOldInstall().catch(() => {}), 30_000);
+  } else if (bridge.isOldInstall(ROOT)) {
+    offerInstaller().catch(() => {});
+  }
+}
+
+// Dernière synchronisation des livres avant de quitter (dix secondes au plus), une seule fois.
+async function finalSync() {
+  if (!syncBeforeQuit || syncedBeforeQuit) return;
+  syncedBeforeQuit = true;
+  if (tray) tray.setToolTip('Lantern : envoi des derniers changements…');
+  await syncBeforeQuit(10_000).catch(() => {});
+}
+
+// Application installée : l'ancienne installation renommée par l'installeur (copie Git, 0.11 et avant) est supprimée,
+// sauf si elle contient encore des livres d'une version 0.7 ou plus ancienne (.lantern-livres).
+async function removeOldInstall() {
+  const programs = path.join(
+    process.env.LOCALAPPDATA || path.join(app.getPath('home'), 'AppData', 'Local'),
+    'Programs',
+  );
+  for (const name of await fs.promises.readdir(programs).catch(() => [])) {
+    if (!/^Lantern-ancienne-installation(-\d+)?$/.test(name)) continue;
+    const dir = path.join(programs, name);
+    if (fs.existsSync(path.join(dir, '.lantern-livres'))) continue;
+    await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
+  }
+}
+
+// Ancienne installation : l'installeur de la dernière release est téléchargé (empreinte vérifiée), puis proposé
+// quand la fenêtre est affichée. « Plus tard » : Lantern continue normalement et le propose au prochain lancement.
+async function offerInstaller() {
+  let installer;
+  try {
+    installer = await bridge.downloadInstaller();
+  } catch (err) {
+    console.error(`Lantern : installeur non téléchargé (${err.message}).`);
+    return;
+  }
+  if (!installer) return;
+  if (!win.isVisible()) await new Promise((resolve) => win.once('show', resolve));
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'info',
+    title: 'Lantern',
+    message: `Lantern ${installer.version} s'installe maintenant comme une application Windows`,
+    detail:
+      "L'installeur est prêt. Il remplace l'ancienne installation : son dossier est renommé « Lantern-ancienne-installation », " +
+      'puis supprimé par la nouvelle version une fois lancée. Les livres et les réglages ne bougent pas.\n\n' +
+      'Lantern envoie les derniers changements, se ferme pendant l’installation (moins d’une minute) puis se relance. ' +
+      'Les versions suivantes se téléchargent ensuite toutes seules (Paramètres › Mises à jour).',
+    buttons: ['Installer maintenant', 'Plus tard'],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (response !== 0) return;
+  await finalSync();
+  try {
+    await bridge.runInstaller(installer.file);
+  } catch (err) {
+    dialog.showErrorBox(
+      'Lantern',
+      `L'installeur n'a pas pu être lancé : ${err.message}\n\nIl est ici : ${installer.file}`,
+    );
+    return;
+  }
+  quitting = true;
+  if (server) server.close();
+  app.exit(0);
 }
 
 // Une seule fenêtre Lantern à la fois : un second lancement remet la fenêtre existante au premier plan.
@@ -317,11 +363,7 @@ app.on('before-quit', (event) => {
   quitting = true;
   if (!syncBeforeQuit || syncedBeforeQuit) return;
   event.preventDefault();
-  syncedBeforeQuit = true;
-  if (tray) tray.setToolTip('Lantern : envoi des derniers changements…');
-  syncBeforeQuit(10_000)
-    .catch(() => {})
-    .finally(() => app.quit());
+  finalSync().finally(() => app.quit());
 });
 
 app.on('window-all-closed', () => {

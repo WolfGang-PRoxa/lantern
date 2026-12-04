@@ -6,7 +6,6 @@ import type {
   Account,
   BookStyle,
   BookSummary,
-  GithubAccess,
   LicenseOption,
   Reference,
   Settings,
@@ -14,7 +13,6 @@ import type {
   SyncMode,
   SyncState,
   Trash,
-  UpdateResult,
 } from './types';
 
 // Version des données des livres vue par l'interface (elle change quand des livres arrivent d'un autre PC).
@@ -92,6 +90,10 @@ export const api = {
   settings: () => request<Settings>('/api/settings'),
   saveSettings: (patch: {
     autoUpdate?: boolean;
+    updateInterval?: number;
+    autoDownload?: boolean;
+    installOnQuit?: boolean;
+    showWhatsNew?: boolean;
     autostart?: boolean;
     syncBooks?: boolean;
     syncMode?: SyncMode;
@@ -112,11 +114,12 @@ export const api = {
   setDataFolder: (folder: string | null) => request<Settings>('/api/data-folder', json('PUT', { folder })),
   // Ouvre le dossier des données dans l'explorateur de fichiers.
   openDataFolder: () => request<{ folder: string }>('/api/data-folder/open', json('POST', {})),
-  update: () => request<UpdateResult>('/api/update', json('POST', {})),
-  restart: () => request<{ restarting: boolean }>('/api/restart', json('POST', {})),
-  github: () => request<GithubAccess>('/api/github'),
-  githubSignIn: () => request<GithubAccess>('/api/github/signin', json('POST', {})),
-  githubSignOut: () => request<GithubAccess>('/api/github/signout', json('POST', {})),
+  // Mises à jour (application installée) : chaque appel renvoie les paramètres à jour.
+  checkUpdate: () => request<Settings>('/api/update/check', json('POST', {})),
+  downloadUpdate: () => request<Settings>('/api/update/download', json('POST', {})),
+  installUpdate: () => request<{ installing: boolean }>('/api/update/install', json('POST', {})),
+  whatsNewSeen: () => request<{ seen: string }>('/api/whats-new/seen', json('POST', {})),
+  openInBrowser: () => request<{ opened: boolean }>('/api/open-in-browser', json('POST', {})),
 };
 
 export const mediaUrl = (slug: string, file: string) => `/media/${slug}/${file}`;
