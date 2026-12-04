@@ -334,6 +334,9 @@ async function offerInstaller() {
       'Lantern',
       `L'installeur n'a pas pu être lancé : ${err.message}\n\nIl est ici : ${installer.file}`,
     );
+    // Lantern continue : la synchronisation avant de quitter reste à faire.
+    syncedBeforeQuit = false;
+    if (tray) tray.setToolTip('Lantern');
     return;
   }
   quitting = true;
