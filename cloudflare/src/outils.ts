@@ -52,12 +52,23 @@ async function hmac(secret: string, texte: string): Promise<string> {
   return base64url(new Uint8Array(await crypto.subtle.sign('HMAC', cle, new TextEncoder().encode(texte))));
 }
 
-/** Ce que Lantern confie à GitHub pendant la connexion, et que GitHub rend tel quel au retour. */
+export type Fournisseur = 'github' | 'google';
+export const fournisseurValide = (f: unknown): f is Fournisseur => f === 'github' || f === 'google';
+
+/** Identité de connexion : fournisseur et numéro du compte chez lui (qui ne change jamais), « github:123 ». */
+export const idIdentite = (fournisseur: Fournisseur, id: string | number) => `${fournisseur}:${id}`;
+export const identiteValide = (id: unknown): id is string =>
+  typeof id === 'string' && /^(github:\d{1,20}|google:[\w.-]{1,255})$/.test(id);
+export const fournisseurDe = (identite: string) => identite.split(':')[0] as Fournisseur;
+
+/** Ce que Lantern confie au fournisseur (GitHub ou Google) pendant la connexion, et qu'il rend tel quel au retour. */
 export interface Etat {
+  fournisseur: Fournisseur;
   port: number; // port du serveur local de Lantern (127.0.0.1)
   nonce: string; // secret de la demande, connu seulement du serveur local
   appareil: string; // nom du PC
   expire: number; // ms depuis 1970
+  lien?: number; // « Ajouter un compte… » : compte du PC déjà connecté auquel rattacher l'identité
 }
 
 export async function signerEtat(etat: Etat, secret: string): Promise<string> {
@@ -75,6 +86,10 @@ export async function lireEtat(texte: unknown, secret: string, maintenant = Date
     const etat = JSON.parse(new TextDecoder().decode(deBase64url(corps))) as Etat;
     if (typeof etat.expire !== 'number' || etat.expire < maintenant) return null;
     if (!portValide(etat.port) || !nonceValide(etat.nonce)) return null;
+    // États signés avant la connexion Google (service 1.0) : toujours GitHub.
+    etat.fournisseur ??= 'github';
+    if (!fournisseurValide(etat.fournisseur)) return null;
+    if (etat.lien !== undefined && !Number.isInteger(etat.lien)) return null;
     return etat;
   } catch {
     return null;
@@ -90,4 +105,31 @@ export function nomAppareil(nom: unknown): string {
   // eslint-disable-next-line no-control-regex
   const propre = typeof nom === 'string' ? nom.replace(/[\0-\x1f\x7f]/g, '').trim() : '';
   return (propre || 'PC').slice(0, 60);
+}
+
+/**
+ * Identité lue dans le jeton d'identité (id_token) que Google renvoie à l'échange du code. Le jeton arrive directement
+ * de Google par HTTPS (échange côté serveur) : sa signature n'a pas à être vérifiée (OpenID Connect, § 3.1.3.7), mais
+ * l'émetteur, le destinataire et l'expiration le sont. Renvoie null si le jeton ne convient pas.
+ */
+export function identiteGoogle(
+  jeton: unknown,
+  clientId: string,
+  maintenant = Date.now(),
+): { id: string; nom: string } | null {
+  if (typeof jeton !== 'string') return null;
+  const parties = jeton.split('.');
+  if (parties.length !== 3) return null;
+  try {
+    const infos = JSON.parse(new TextDecoder().decode(deBase64url(parties[1]))) as Record<string, unknown>;
+    if (infos.iss !== 'https://accounts.google.com' && infos.iss !== 'accounts.google.com') return null;
+    const destinataires = Array.isArray(infos.aud) ? infos.aud : [infos.aud];
+    if (!destinataires.includes(clientId)) return null;
+    if (typeof infos.exp !== 'number' || infos.exp * 1000 < maintenant) return null;
+    if (typeof infos.sub !== 'string' || !/^[\w.-]{1,255}$/.test(infos.sub)) return null;
+    const email = typeof infos.email === 'string' && infos.email_verified !== false ? infos.email : '';
+    return { id: infos.sub, nom: email || `Google ${infos.sub.slice(-6)}` };
+  } catch {
+    return null;
+  }
 }

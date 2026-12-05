@@ -1,6 +1,7 @@
 # Service de synchronisation des livres de Lantern : https://lantern.romainpiau.dev
 # Fichiers dans R2 (lantern-livres), comptes, appareils et liste des fichiers dans D1 (lantern-sync).
-# Secrets (jamais dans le dépôt) : wrangler secret put GITHUB_CLIENT_SECRET, puis SECRET_ETAT et ADMIN_JETON.
+# Secrets (jamais dans le dépôt) : wrangler secret put GITHUB_CLIENT_SECRET, GOOGLE_CLIENT_SECRET, SECRET_ETAT et ADMIN_JETON.
+# Base de données : npm run migrer (migrations/) avant de déployer une version qui en ajoute une.
 name = "lantern-sync"
 main = "src/index.ts"
 compatibility_date = "2025-11-01"
@@ -11,6 +12,8 @@ routes = [{ pattern = "lantern.romainpiau.dev", custom_domain = true }]
 [vars]
 # Identifiant public de l'application OAuth GitHub « Lantern » (le secret, lui, est un secret Wrangler).
 GITHUB_CLIENT_ID = "Ov23lino2RKwuhHv70MJ"
+# Identifiant public du client OAuth Web « Lantern sync » (projet Google Cloud « Lantern », lantern-516823).
+GOOGLE_CLIENT_ID = "1062807757308-qi5atlcugfe9enr14qrollbsfb3sajnq.apps.googleusercontent.com"
 # 1 Go par compte, 50 Mo par fichier.
 QUOTA_DEFAUT = "1073741824"
 TAILLE_MAX = "52428800"
