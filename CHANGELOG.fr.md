@@ -6,6 +6,8 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-05
+
 Lantern devient une application Windows ordinaire : un installeur construit avec electron-builder, et des mises à jour téléchargées en arrière-plan depuis les releases GitHub. Git et Node.js ne sont plus nécessaires sur le PC.
 
 ### Ajouts
