@@ -6,6 +6,10 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+### Ajouts
+
+- **Bouton « Soutenir »** (Buy Me a Coffee) en haut à droite. Seul le propriétaire peut le masquer (Paramètres › Soutien) ; le choix est gardé dans `%APPDATA%\WolfGang-PRoxa\soutien.json`, commun à toutes les applications de WolfGang-PRoxa du PC (`src/server/support.mjs`).
+
 ### Améliorations
 
 - Le code de Lantern passe sous licence MIT (`LICENSE`). Les livres gardent leur propre licence ; _Livre_ reste tous droits réservés.

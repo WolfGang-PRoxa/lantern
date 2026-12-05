@@ -6,6 +6,10 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Added
+
+- **"Soutenir" button** (Buy Me a Coffee) at the top right. Only the owner can hide it (Settings › Soutien); the choice is kept in `%APPDATA%\WolfGang-PRoxa\soutien.json`, shared by all of WolfGang-PRoxa's applications on the PC (`src/server/support.mjs`).
+
 ### Changed
 
 - Lantern's code is now under the MIT licence (`LICENSE`). The books keep their own licences; _Livre_ stays all rights reserved.

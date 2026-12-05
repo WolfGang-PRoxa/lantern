@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import type { Account, Settings, SyncMode, SyncState, Trash, UpdateState } from '../types';
+import type { Account, Settings, Support, SyncMode, SyncState, Trash, UpdateState } from '../types';
 
 // onSynced : des livres ont peut-être été reçus, l'application vérifie s'il faut les relire.
 type Props = { onError: (msg: string) => void; onSynced?: () => void };
@@ -294,6 +294,7 @@ export default function SettingsView({ onError, onSynced }: Props) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [saving, setSaving] = useState('');
   const [updating, setUpdating] = useState('');
+  const [support, setSupport] = useState<Support | null>(null);
   const [driveOpen, setDriveOpen] = useState(false);
   const [folder, setFolder] = useState('');
   // Dossier des données (livres) : saisie et déplacement en cours.
@@ -310,8 +311,20 @@ export default function SettingsView({ onError, onSynced }: Props) {
       },
       (e) => onError(e.message),
     );
+    api.support().then(setSupport, () => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const toggleSupport = async (hidden: boolean) => {
+    setSaving('support');
+    try {
+      setSupport(await api.setSupportHidden(hidden));
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setSaving('');
+    }
+  };
 
   // Recherche ou téléchargement en cours : l'état des mises à jour est relu toutes les deux secondes.
   const updateBusy = settings?.updates.state === 'checking' || settings?.updates.state === 'downloading';
@@ -737,6 +750,18 @@ export default function SettingsView({ onError, onSynced }: Props) {
           </div>
         )}
       </section>
+      {support?.canHide && (
+        <section className="settings-card">
+          <h2>Soutien</h2>
+          <Switch
+            label="Masquer le bouton « Soutenir » (Buy Me a Coffee)"
+            hint="Réglage réservé au propriétaire de Lantern. Il vaut pour toutes les applications de WolfGang-PRoxa sur ce PC qui ont ce bouton."
+            checked={support.hidden}
+            disabled={saving === 'support'}
+            onChange={toggleSupport}
+          />
+        </section>
+      )}
     </div>
   );
 }

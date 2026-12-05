@@ -11,6 +11,7 @@ import type {
   Settings,
   Storyboard,
   SyncMode,
+  Support,
   SyncState,
   Trash,
 } from './types';
@@ -119,6 +120,8 @@ export const api = {
   downloadUpdate: () => request<Settings>('/api/update/download', json('POST', {})),
   installUpdate: () => request<{ installing: boolean }>('/api/update/install', json('POST', {})),
   whatsNewSeen: () => request<{ seen: string }>('/api/whats-new/seen', json('POST', {})),
+  support: () => request<Support>('/api/support'),
+  setSupportHidden: (hidden: boolean) => request<Support>('/api/support', json('PUT', { hidden })),
   openInBrowser: () => request<{ opened: boolean }>('/api/open-in-browser', json('POST', {})),
 };
 

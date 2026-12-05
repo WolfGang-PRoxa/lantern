@@ -176,5 +176,8 @@ export type Settings = {
   canOpenInBrowser: boolean;
 };
 
+// Bouton « Buy Me a Coffee » : masquable par le propriétaire seulement.
+export type Support = { url: string; hidden: boolean; canHide: boolean };
+
 // Texte de référence de chaque chapitre (dernière relecture), pour marquer les lignes modifiées depuis.
 export type Reference = { available: boolean; chapters: { title: string; lines: string[] }[] };

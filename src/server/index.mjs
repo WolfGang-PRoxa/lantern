@@ -33,6 +33,7 @@ import {
   UPDATE_INTERVALS,
 } from './settings.mjs';
 import { compareVersions, whatsNewSince } from './changelog.mjs';
+import { supportView, setSupportHidden } from './support.mjs';
 import { readPrefs, updatePrefs } from './prefs.mjs';
 import {
   syncBooks,
@@ -357,6 +358,13 @@ export function createApp(hooks = {}) {
         throw Object.assign(new Error("La mise à jour n'est pas encore téléchargée."), { status: 409 });
       return { installing: true };
     }),
+  );
+  // Bouton « Buy Me a Coffee » : affiché pour tous, masquable par le propriétaire seulement (voir support.mjs).
+  app.get('/api/support', wrap(supportView));
+  app.put(
+    '/api/support',
+    jsonOnly,
+    wrap((req) => setSupportHidden(req.body?.hidden === true)),
   );
   // Nouveautés vues (fenêtre affichée après une mise à jour).
   app.post(

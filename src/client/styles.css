@@ -2902,3 +2902,22 @@ mark.pin {
   height: 6px;
   accent-color: var(--accent);
 }
+
+/* Bouton « Soutenir » (Buy Me a Coffee), dans la barre du haut */
+.support-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.support-button:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}

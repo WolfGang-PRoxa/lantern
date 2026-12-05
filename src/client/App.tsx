@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, setDataGeneration, DATA_CHANGED_EVENT } from './api';
-import type { BibleEntry, Book, BookSummary, Storyboard, SyncState } from './types';
+import type { BibleEntry, Book, BookSummary, Storyboard, Support, SyncState } from './types';
 import Reader from './views/Reader';
 import type { Focus } from './views/Reader';
 import StoryboardView from './views/StoryboardView';
@@ -60,6 +60,11 @@ export default function App() {
 
   // État de la synchronisation, rafraîchi régulièrement et au retour sur la fenêtre.
   const clearFocus = useCallback(() => setFocus(null), []);
+  // Bouton « Buy Me a Coffee » (relu en changeant de vue : il peut avoir été masqué dans Paramètres).
+  const [support, setSupport] = useState<Support | null>(null);
+  useEffect(() => {
+    api.support().then(setSupport, () => {});
+  }, [view]);
   // Livres reçus d'un autre PC (synchronisation) : le numéro de version des données change, tout est relu.
   const [dataVersion, setDataVersion] = useState(0);
   const knownGeneration = useRef(0);
@@ -378,6 +383,17 @@ export default function App() {
             )}
             {SYNC_LABELS[sync.status]}
           </button>
+        )}
+        {support && !support.hidden && (
+          <a
+            className="support-button"
+            href={support.url}
+            target="_blank"
+            rel="noreferrer noopener"
+            title="Soutenir Lantern sur Buy Me a Coffee"
+          >
+            <span aria-hidden>☕</span> Soutenir
+          </a>
         )}
         <button
           className={view === 'parametres' ? 'settings-button active' : 'settings-button'}
