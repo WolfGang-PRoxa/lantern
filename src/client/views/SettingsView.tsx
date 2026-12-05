@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import type { Account, Settings, Support, SyncMode, SyncState, Trash, UpdateState } from '../types';
+import type { Account, Provider, Settings, Support, SyncState, Trash, UpdateState } from '../types';
 
 // onSynced : des livres ont peut-être été reçus, l'application vérifie s'il faut les relire.
 type Props = { onError: (msg: string) => void; onSynced?: () => void };
@@ -67,25 +67,13 @@ function updateLine(u: UpdateState, s: Settings): string {
   }
 }
 
-const SYNC_OK = new Set<SyncState['status']>(['ok', 'idle', 'syncing', 'drive']);
+const SYNC_OK = new Set<SyncState['status']>(['ok', 'idle', 'syncing']);
 
-const SYNC_MODES: { id: SyncMode; label: string; hint: string }[] = [
-  {
-    id: 'cloud',
-    label: 'Avec le service de Lantern (compte GitHub)',
-    hint: "Chaque enregistrement (texte, storyboard, images, bible…) part quelques secondes plus tard et arrive sur tes autres PC connectés au même compte GitHub : au lancement de Lantern, puis toutes les cinq minutes. Les livres sont gardés sur le service de Lantern (lantern.romainpiau.dev), 1 Go par compte. Si un fichier a été modifié sur deux PC à la fois, rien n'est perdu : la version de ce PC est gardée, celle de l'autre PC est mise de côté dans le dossier « conflits ».",
-  },
-  {
-    id: 'drive',
-    label: 'Avec un dossier Google Drive',
-    hint: "Les livres sont rangés dans un dossier de Google Drive sur ce PC ; Google Drive pour ordinateur les fait passer sur les autres PC, sans le service de Lantern. Attention : si le même livre est modifié sur deux PC avant que Drive ait fait passer les changements, c'est Google Drive qui tranche, sans rien demander (en général, le dernier enregistrement l'emporte).",
-  },
-  {
-    id: 'off',
-    label: 'Aucune',
-    hint: "Les livres restent sur ce PC : rien n'est envoyé ni reçu.",
-  },
+const PROVIDERS: { id: Provider; name: string }[] = [
+  { id: 'github', name: 'GitHub' },
+  { id: 'google', name: 'Google' },
 ];
+const providerName = (p?: Provider) => PROVIDERS.find((x) => x.id === p)?.name || 'GitHub';
 
 const formatBytes = (n: number) =>
   n >= 1024 ** 3
@@ -94,7 +82,10 @@ const formatBytes = (n: number) =>
       ? `${(n / 1024 ** 2).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`
       : `${Math.max(1, Math.round(n / 1024))} Ko`;
 
-/** Compte de synchronisation (service de Lantern) : connexion avec GitHub, espace utilisé, PC connectés, corbeille. */
+/**
+ * Compte de synchronisation (service de Lantern) : connexion avec GitHub ou Google, comptes de connexion liés, espace
+ * utilisé, PC connectés, corbeille.
+ */
 function CloudAccount({
   sync,
   onSync,
@@ -107,7 +98,9 @@ function CloudAccount({
   const [account, setAccount] = useState<Account | null>(null);
   const [busy, setBusy] = useState('');
   // Connexion en cours dans le navigateur : le compte est relu toutes les deux secondes jusqu'au retour.
-  const [waiting, setWaiting] = useState(false);
+  // 'signin' : connexion de ce PC ; 'link' : ajout d'un compte Google/GitHub au compte de ce PC.
+  const [waiting, setWaiting] = useState<'' | 'signin' | 'link'>('');
+  const linkedBefore = useRef(0);
   const [trash, setTrash] = useState<Trash | null>(null);
 
   const load = () => api.account().then(setAccount, (e) => onError((e as Error).message));
@@ -126,11 +119,13 @@ function CloudAccount({
     const until = Date.now() + 5 * 60_000;
     const timer = window.setInterval(async () => {
       const a = await api.account().catch(() => null);
-      if (a?.connected) {
+      const done =
+        waiting === 'link' ? a?.connected && (a.identites?.length ?? 0) > linkedBefore.current : a?.connected;
+      if (done && a) {
         setAccount(a);
-        setWaiting(false);
+        setWaiting('');
         api.syncState().then(onSync, () => {});
-      } else if (Date.now() > until) setWaiting(false);
+      } else if (Date.now() > until) setWaiting('');
     }, 2000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -147,12 +142,20 @@ function CloudAccount({
     }
   };
 
-  const signIn = (choose = false) =>
-    run('signin', async () => {
-      const { url } = await api.signIn(choose);
+  const signIn = (provider: Provider) =>
+    run(`signin-${provider}`, async () => {
+      const { url } = await api.signIn(provider);
       window.open(url, '_blank', 'noopener');
-      setWaiting(true);
+      setWaiting('signin');
     });
+  const link = (provider: Provider) =>
+    run(`link-${provider}`, async () => {
+      linkedBefore.current = account?.identites?.length ?? 0;
+      const { url } = await api.link(provider);
+      window.open(url, '_blank', 'noopener');
+      setWaiting('link');
+    });
+  const removeIdentity = (id: string) => run(`identity-${id}`, async () => setAccount(await api.removeIdentity(id)));
   const signOut = () =>
     run('signout', async () => {
       setAccount(await api.signOut());
@@ -177,20 +180,28 @@ function CloudAccount({
           <span className="setting-text">
             <span>{waiting ? 'Connexion en cours : termine-la dans le navigateur…' : "Ce PC n'est pas connecté."}</span>
             <span className="meta">
-              Connecte-toi avec ton compte GitHub, le même sur chacun de tes PC : leurs livres se retrouvent ensemble.
-              La page de GitHub s'ouvre dans le navigateur ; Lantern n'y demande que ton nom de compte, aucun accès à
-              tes dépôts.
+              Connecte-toi avec le même compte GitHub ou Google sur chacun de tes PC : leurs livres se retrouvent
+              ensemble. La page de connexion s'ouvre dans le navigateur ; Lantern n'y demande que ton identité (nom de
+              compte GitHub ou adresse e-mail Google), aucun accès à tes dépôts, à tes e-mails ni à tes fichiers.
             </span>
           </span>
-          <button className="primary" onClick={() => signIn()} disabled={busy === 'signin'}>
-            {waiting ? 'Rouvrir la page de connexion' : 'Se connecter avec GitHub'}
-          </button>
+          <span className="button-group">
+            {PROVIDERS.map((p) => (
+              <button key={p.id} className="primary" onClick={() => signIn(p.id)} disabled={!!busy}>
+                Se connecter avec {p.name}
+              </button>
+            ))}
+          </span>
         </div>
+        {sync.status === 'error' && sync.message && <p className="error-box">{sync.message}</p>}
         {account.message && <p className="error-box">{account.message}</p>}
       </div>
     );
 
   const thisDevice = typeof account.appareil === 'string' ? account.appareil : account.appareil?.id;
+  const identities = account.identites ?? [];
+  // Un seul compte de chaque sorte : on propose d'ajouter celle qui manque.
+  const missing = account.online ? PROVIDERS.filter((p) => !identities.some((i) => i.fournisseur === p.id)) : [];
   const used = account.utilise ?? 0;
   const quota = account.quota ?? 0;
   return (
@@ -203,7 +214,7 @@ function CloudAccount({
               : sync.message || 'Pas encore synchronisé depuis le lancement.'}
           </span>
           <span className="meta">
-            Compte GitHub : <strong>{account.compte?.login}</strong>
+            Compte : <strong>{account.compte?.login}</strong>
             {sync.at && ` · dernière synchronisation le ${formatDate(sync.at)}`}
           </span>
           {account.online === false && account.message && <span className="meta">{account.message}</span>}
@@ -223,6 +234,40 @@ function CloudAccount({
             {formatBytes(used)} utilisés sur {formatBytes(quota)}
           </span>
         </div>
+      )}
+      {identities.length > 0 && (
+        <>
+          <h3>Comptes de connexion</h3>
+          <ul className="device-list">
+            {identities.map((i) => (
+              <li key={i.id}>
+                <span className="setting-text">
+                  <span>{i.nom}</span>
+                  <span className="meta">Compte {providerName(i.fournisseur)}</span>
+                </span>
+                {identities.length > 1 && (
+                  <button className="ghost small" onClick={() => removeIdentity(i.id)} disabled={!!busy}>
+                    Retirer
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="meta">
+            {identities.length > 1
+              ? "Chacun de ces comptes mène à tes livres : sur un autre PC, tu peux te connecter avec l'un ou l'autre."
+              : `Ajoute un compte ${missing.map((p) => p.name).join(' ou ') || 'de plus'} pour pouvoir aussi te connecter avec lui sur tes autres PC.`}
+          </p>
+          {missing.length > 0 && (
+            <div className="button-group">
+              {missing.map((p) => (
+                <button key={p.id} className="ghost" onClick={() => link(p.id)} disabled={!!busy || !!waiting}>
+                  Ajouter un compte {p.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
       )}
       {account.appareils && account.appareils.length > 0 && (
         <>
@@ -251,14 +296,17 @@ function CloudAccount({
         <button className="ghost" onClick={trash ? () => setTrash(null) : showTrash} disabled={busy === 'trash'}>
           {trash ? 'Masquer la corbeille' : 'Corbeille'}
         </button>
-        <button className="ghost" onClick={() => signIn(true)} disabled={!!busy}>
-          Changer de compte
-        </button>
         <button className="ghost" onClick={signOut} disabled={!!busy}>
           Déconnecter ce PC
         </button>
       </div>
-      {waiting && <p className="meta">Connexion en cours : termine-la dans le navigateur…</p>}
+      {waiting && (
+        <p className="meta">
+          {waiting === 'link'
+            ? 'Ajout du compte en cours : termine-le dans le navigateur…'
+            : 'Connexion en cours : termine-la dans le navigateur…'}
+        </p>
+      )}
       {trash && (
         <div className="trash">
           <p className="meta">
@@ -295,8 +343,6 @@ export default function SettingsView({ onError, onSynced }: Props) {
   const [saving, setSaving] = useState('');
   const [updating, setUpdating] = useState('');
   const [support, setSupport] = useState<Support | null>(null);
-  const [driveOpen, setDriveOpen] = useState(false);
-  const [folder, setFolder] = useState('');
   // Dossier des données (livres) : saisie et déplacement en cours.
   const [dataInput, setDataInput] = useState('');
   const [dataOpen, setDataOpen] = useState(false);
@@ -306,7 +352,6 @@ export default function SettingsView({ onError, onSynced }: Props) {
     api.settings().then(
       (s) => {
         setSettings(s);
-        setFolder(s.driveFolder || s.driveSuggestions[0] || '');
         setDataInput(s.dataFolder.folder || '');
       },
       (e) => onError(e.message),
@@ -350,46 +395,21 @@ export default function SettingsView({ onError, onSynced }: Props) {
     return () => window.clearInterval(timer);
   }, []);
 
-  type SettingKey = 'autoUpdate' | 'autoDownload' | 'installOnQuit' | 'showWhatsNew' | 'autostart' | 'syncBooks';
+  type SettingKey = 'autoUpdate' | 'autoDownload' | 'installOnQuit' | 'showWhatsNew' | 'autostart';
   const save = async (key: SettingKey | 'updateInterval', value: boolean | number) => {
     setSaving(key);
     try {
       setSettings(await api.saveSettings({ [key]: value }));
-      if (key === 'syncBooks') onSynced?.();
     } catch (e) {
       onError((e as Error).message);
     } finally {
       setSaving('');
-    }
-  };
-
-  const chooseMode = async (syncMode: SyncMode, driveFolder?: string) => {
-    setSaving('syncMode');
-    try {
-      const s = await api.saveSettings({ syncMode, driveFolder });
-      setSettings(s);
-      if (s.driveFolder) setFolder(s.driveFolder);
-      setDriveOpen(false);
-      onSynced?.();
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setSaving('');
-    }
-  };
-
-  const pickFolder = async () => {
-    try {
-      const { folder: picked } = await api.pickFolder();
-      if (picked) setFolder(picked);
-    } catch (e) {
-      onError((e as Error).message);
     }
   };
 
   const pickDataFolder = async () => {
     try {
-      const { folder: picked } = await api.pickFolder('data');
+      const { folder: picked } = await api.pickFolder();
       if (picked) setDataInput(picked);
     } catch (e) {
       onError((e as Error).message);
@@ -544,90 +564,14 @@ export default function SettingsView({ onError, onSynced }: Props) {
 
       <section className="settings-card">
         <h2>Synchronisation des livres</h2>
-        <div className="sync-modes" role="radiogroup" aria-label="Synchronisation des livres">
-          {SYNC_MODES.map((m) => (
-            <label key={m.id} className={settings.syncMode === m.id ? 'sync-mode active' : 'sync-mode'}>
-              <input
-                type="radio"
-                name="sync-mode"
-                checked={settings.syncMode === m.id}
-                disabled={saving === 'syncMode'}
-                onChange={() => (m.id === 'drive' ? setDriveOpen(true) : chooseMode(m.id))}
-              />
-              <span className="setting-text">
-                <span>{m.label}</span>
-                <span className="meta">{m.hint}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-        {(driveOpen || settings.syncMode === 'drive') && (
-          <div className="drive-folder">
-            <label className="field">
-              Dossier Google Drive où ranger les livres (le même sur chaque PC)
-              <span className="drive-input">
-                <input
-                  value={folder}
-                  onChange={(e) => setFolder(e.target.value)}
-                  placeholder="G:\Mon Drive\Lantern"
-                  spellCheck={false}
-                />
-                {settings.canPickFolder && (
-                  <button className="ghost" onClick={pickFolder} disabled={saving === 'syncMode'}>
-                    Parcourir…
-                  </button>
-                )}
-              </span>
-            </label>
-            {settings.driveSuggestions.length > 0 && (
-              <p className="meta">
-                Trouvé sur ce PC :{' '}
-                {settings.driveSuggestions.map((d) => (
-                  <button key={d} className="link" onClick={() => setFolder(d)}>
-                    {d}
-                  </button>
-                ))}
-              </p>
-            )}
-            <p className="meta">
-              Google Drive pour ordinateur doit être installé et connecté sur chaque PC. Les livres de ce PC qui ne sont
-              pas encore dans le dossier y sont copiés ; ceux qui y sont déjà (venus d'un autre PC) sont gardés tels
-              quels.
-            </p>
-            <p className="drive-warning">
-              Conflits : avec Google Drive, Lantern ne peut pas fusionner deux versions d'un même fichier. Si un livre
-              est modifié sur deux PC avant que Drive ait fait passer les changements, c'est Drive qui tranche (en
-              général, le dernier enregistrement l'emporte et l'autre version est perdue ou gardée à part par Drive).
-              Avec le service de Lantern, les deux versions sont gardées.
-            </p>
-            <div className="button-group">
-              <button
-                className="primary"
-                onClick={() => chooseMode('drive', folder)}
-                disabled={
-                  saving === 'syncMode' ||
-                  !folder.trim() ||
-                  (settings.syncMode === 'drive' && folder.trim() === settings.driveFolder)
-                }
-              >
-                {settings.syncMode === 'drive' ? 'Changer de dossier' : 'Utiliser ce dossier'}
-              </button>
-              {settings.syncMode !== 'drive' && (
-                <button className="ghost" onClick={() => setDriveOpen(false)}>
-                  Annuler
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-        {settings.syncMode === 'cloud' && <CloudAccount sync={settings.sync} onSync={setSync} onError={onError} />}
-        {settings.syncMode === 'drive' && (
-          <div className="setting-row">
-            <span className="setting-text">
-              <span className={SYNC_OK.has(settings.sync.status) ? '' : 'status-bad'}>{settings.sync.message}</span>
-            </span>
-          </div>
-        )}
+        <p className="meta">
+          Chaque enregistrement (texte, storyboard, images, bible…) part quelques secondes plus tard et arrive sur tes
+          autres PC connectés au même compte : au lancement de Lantern, puis toutes les cinq minutes. Les livres sont
+          gardés sur le service de Lantern (lantern.romainpiau.dev), 1 Go par compte. Si un fichier a été modifié sur
+          deux PC à la fois, rien n'est perdu : la version de ce PC est gardée, celle de l'autre PC est mise de côté
+          dans le dossier « conflits ».
+        </p>
+        <CloudAccount sync={settings.sync} onSync={setSync} onError={onError} />
         {settings.sync.conflicts.length > 0 && (
           <div className="update-result warn-box">
             <p>
@@ -660,8 +604,6 @@ export default function SettingsView({ onError, onSynced }: Props) {
             <span className="meta">
               Les livres de ce PC (textes, storyboard, images, bible…) vivent ici, hors du dossier d'installation de
               Lantern : désinstaller ou réinstaller Lantern ne les efface pas.
-              {settings.syncMode === 'drive' &&
-                ' En mode Google Drive, les livres utilisés sont ceux du dossier Google Drive.'}
             </span>
           </span>
           {!dataOpen && (

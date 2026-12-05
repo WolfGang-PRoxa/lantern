@@ -1,21 +1,21 @@
-// Synchronisation des livres entre les PC.
+// Synchronisation des livres entre les PC, par le service de synchronisation de Lantern (Cloudflare,
+// lantern.romainpiau.dev), avec une connexion par compte GitHub ou Google sur chaque PC. Les livres vivent dans le
+// dossier des données (%LOCALAPPDATA%\Lantern\donnees par défaut, voir datafolder.mjs) ; chaque changement part
+// quelques secondes après l'enregistrement, et ceux des autres PC arrivent au lancement, toutes les cinq minutes, au
+// réveil du PC et avant de quitter (cloudsync.mjs).
 //
-// Trois façons, au choix dans Paramètres (settings.syncMode) :
-// - 'cloud' (par défaut) : le service de synchronisation de Lantern (Cloudflare, lantern.romainpiau.dev), avec une
-//   connexion par compte GitHub sur chaque PC. Les livres vivent dans le dossier des données (%LOCALAPPDATA%\Lantern\
-//   donnees par défaut, voir datafolder.mjs) ; chaque changement part quelques secondes après l'enregistrement, et ceux
-//   des autres PC arrivent au lancement, toutes les cinq minutes, au réveil du PC et avant de quitter (cloudsync.mjs).
-// - 'drive' : un dossier Google Drive, que Google Drive pour ordinateur fait passer d'un PC à l'autre.
-// - 'off' : aucune synchronisation.
-// Jusqu'à la version 0.10, les livres passaient par Git (« Commit et push ») : le réglage 'git' vaut désormais 'cloud'.
+// Jusqu'à la version 0.12, Paramètres proposait aussi un dossier Google Drive ('drive') ou aucune synchronisation
+// ('off') : au premier lancement de la 0.13, les livres d'un dossier Google Drive sont recopiés dans le dossier des
+// données (le dossier Drive n'est pas touché), puis le réglage disparaît (voir retireDriveMode). Jusqu'à la version
+// 0.10, les livres passaient par Git.
 import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { ROOT, dataRoot, setDataRoot, inDrive, dataDir, bumpGeneration, dataGeneration } from './paths.mjs';
+import { dataRoot, setDataRoot, dataDir, bumpGeneration, dataGeneration } from './paths.mjs';
 import { exclusive } from './git.mjs';
-import { readSettings } from './settings.mjs';
+import { readSettings, writeSettingsPatch } from './settings.mjs';
 import { prepareDataLocation, locationView, retireGitCopy } from './datafolder.mjs';
 import { readAccount, saveAccount, forgetAccount, publicAccount } from './account.mjs';
 import { createClient, SERVICE_URL } from './cloudapi.mjs';
@@ -26,29 +26,27 @@ export const SYNC_INTERVAL = 5 * MINUTE;
 // Délai entre un enregistrement et son envoi : plusieurs enregistrements rapprochés partent ensemble.
 const AFTER_WRITE = 5000;
 
-const state = { status: 'idle', message: '', at: null, received: 0, sent: 0, conflicts: [], skipped: [] };
+const state = {
+  status: 'idle',
+  message: '',
+  at: null,
+  received: 0,
+  sent: 0,
+  conflicts: [],
+  skipped: [],
+  // Message affiché une fois dans Paramètres (passage d'un dossier Google Drive au service, par exemple).
+  notice: null,
+};
 
 export function syncView() {
   const location = locationView();
   return {
     ...state,
     conflicts: [...new Set([...state.conflicts, ...location.conflicts])],
-    drive: inDrive() ? dataRoot() : null,
     generation: dataGeneration(),
     location,
   };
 }
-
-// Mode choisi dans Paramètres : 'cloud' (par défaut), 'drive' (dossier Google Drive) ou 'off'.
-// 'git' (versions 0.10 et avant) devient 'cloud' ; les versions 0.6.x n'avaient que l'interrupteur syncBooks.
-export const syncModeOf = (settings) =>
-  ['cloud', 'drive', 'off'].includes(settings.syncMode)
-    ? settings.syncMode
-    : settings.syncMode === 'git'
-      ? 'cloud'
-      : settings.syncBooks === false
-        ? 'off'
-        : 'cloud';
 
 const record = (status, message, extra = {}) =>
   Object.assign(state, { status, message, at: new Date().toISOString(), ...extra });
@@ -75,23 +73,19 @@ function describe(r) {
 // (voir /api/books dans index.mjs). Chaque écriture terminée programme un envoi quelques secondes plus tard.
 
 let writing = 0;
-let lastOwnWrite = 0;
 let idleWaiters = [];
 export function beginOwnWrite() {
   writing++;
-  lastOwnWrite = Date.now();
   let ended = false;
   return () => {
     if (ended) return;
     ended = true;
     writing = Math.max(0, writing - 1);
-    lastOwnWrite = Date.now();
     if (!writing) {
       idleWaiters.forEach((r) => r());
       idleWaiters = [];
     }
-    if (inDrive()) rememberDrive().catch(() => {});
-    else syncSoon();
+    syncSoon();
   };
 }
 const writesIdle = () => (writing ? new Promise((r) => idleWaiters.push(r)) : Promise.resolve());
@@ -119,18 +113,17 @@ export function syncSoon(delay = AFTER_WRITE) {
 export function syncBooks({ manual = false } = {}) {
   if (running) return running.then(() => (manual ? syncBooks({ manual }) : syncView()));
   running = (async () => {
-    const settings = await readSettings().catch(() => ({}));
-    if (inDrive()) {
-      record('drive', `Livres dans le dossier ${dataRoot()}, synchronisé par Google Drive.`);
-      return syncView();
-    }
-    if (syncModeOf(settings) === 'off') {
-      record('off', 'Synchronisation désactivée : les livres restent sur ce PC.');
-      return syncView();
+    if (driveBlocked) {
+      // Les livres sont encore dans un dossier Google Drive introuvable : rien n'est envoyé tant qu'ils ne sont pas
+      // recopiés dans le dossier des données (les livres de ce PC pourraient être plus anciens).
+      if (!(await retireDriveMode())) {
+        record('error', driveBlocked);
+        return syncView();
+      }
     }
     const account = await readAccount();
     if (!account) {
-      record('signin', 'Connecte-toi avec GitHub pour synchroniser tes livres entre tes PC.');
+      record('signin', 'Connecte-toi avec GitHub ou Google pour synchroniser tes livres entre tes PC.');
       return syncView();
     }
     if (manual && !dataDir()) await prepareDataLocation();
@@ -185,12 +178,11 @@ export const syncIdle = () => running || Promise.resolve();
 export async function syncBeforeQuit(timeout = 10_000) {
   if (soonTimer) clearTimeout(soonTimer);
   soonTimer = null;
-  if (inDrive() || !(await readAccount())) return;
+  if (driveBlocked || !(await readAccount())) return;
   await Promise.race([syncBooks(), new Promise((r) => setTimeout(r, timeout))]);
 }
 
-// Au lancement, puis toutes les cinq minutes. En mode Google Drive : toutes les dix secondes, Lantern regarde si Drive
-// a apporté des changements.
+// Au lancement, puis toutes les cinq minutes.
 export function startSyncLoop() {
   const tick = () => {
     if (Date.now() - lastRun >= SYNC_INTERVAL - 5000) syncBooks().catch(() => {});
@@ -198,48 +190,87 @@ export function startSyncLoop() {
   setTimeout(tick, 1500);
   const timer = setInterval(tick, SYNC_INTERVAL);
   timer.unref?.();
-  const watch = setInterval(() => watchDrive().catch(() => {}), DRIVE_INTERVAL);
-  watch.unref?.();
   return timer;
 }
 
-// ----- Compte (connexion avec GitHub) -----
+// ----- Compte (connexion avec GitHub ou Google) -----
 
 let localPort = null;
 export function setServerPort(port) {
   localPort = port;
 }
 
+const PROVIDERS = ['github', 'google'];
+export const PROVIDER_NAMES = { github: 'GitHub', google: 'Google' };
+const providerOf = (p) => {
+  if (p === undefined || p === null) return 'github';
+  if (!PROVIDERS.includes(p)) throw Object.assign(new Error('Fournisseur de connexion inconnu.'), { status: 400 });
+  return p;
+};
+
 // Demande de connexion en cours : le nonce n'est connu que de ce serveur local, et le retour doit le rapporter.
+// link : « Ajouter un compte… » (l'identité obtenue est rattachée au compte de ce PC, sans nouvelle clé).
 let pending = null;
 
-/** Adresse à ouvrir dans le navigateur pour se connecter avec GitHub. */
-export function startSignIn({ choose = false } = {}) {
+function newPending(link) {
   if (!localPort) throw Object.assign(new Error('Lantern démarre encore : réessaie dans un instant.'), { status: 409 });
   const nonce = crypto.randomBytes(24).toString('base64url');
-  pending = { nonce, until: Date.now() + 10 * MINUTE };
-  return { url: createClient().signInUrl({ port: localPort, nonce, appareil: os.hostname(), choose }) };
+  pending = { nonce, link, until: Date.now() + 10 * MINUTE };
+  return nonce;
 }
 
-/** Retour du navigateur (/api/compte/retour) : échange le code contre la clé de ce PC, puis synchronise. */
+/** Adresse à ouvrir dans le navigateur pour se connecter avec GitHub ou Google. */
+export function startSignIn({ provider, choose = false } = {}) {
+  const fournisseur = providerOf(provider);
+  const nonce = newPending(false);
+  return {
+    url: createClient().signInUrl({ port: localPort, nonce, appareil: os.hostname(), choose, fournisseur }),
+  };
+}
+
+/** « Ajouter un compte Google/GitHub » : adresse de connexion qui rattache cette identité au compte de ce PC. */
+export async function startLink({ provider } = {}) {
+  const fournisseur = providerOf(provider);
+  const c = await client();
+  const nonce = newPending(true);
+  return c.link({ fournisseur, port: localPort, nonce, appareil: os.hostname() }).catch((e) => {
+    pending = null;
+    throw asHttp(e);
+  });
+}
+
+/**
+ * Retour du navigateur (/api/compte/retour) : échange le code contre la clé de ce PC, puis synchronise. Pour un ajout
+ * de compte, l'échange se fait avec la clé de ce PC et rattache l'identité. Renvoie { compte, linked }.
+ */
 export async function completeSignIn(code, nonce) {
   if (!pending || pending.until < Date.now() || typeof nonce !== 'string' || nonce !== pending.nonce)
     throw Object.assign(new Error('Cette connexion ne vient pas de ce Lantern, ou elle a expiré : relance-la.'), {
       status: 400,
     });
+  const { link } = pending;
   pending = null;
+  if (link) {
+    const r = await (await client()).exchange(String(code || ''), nonce).catch((e) => {
+      throw asHttp(e);
+    });
+    return { compte: r.compte, linked: true };
+  }
   const r = await createClient().exchange(String(code || ''), nonce);
   await saveAccount({ jeton: r.jeton, compte: r.compte, appareil: r.appareil, service: SERVICE_URL });
   syncBooks().catch(() => {});
-  return r.compte;
+  return { compte: r.compte, linked: false };
 }
 
-/** Compte, espace utilisé et PC connectés (lus sur le service ; hors ligne : ce que ce PC sait). */
+/** Compte, identités, espace utilisé et PC connectés (lus sur le service ; hors ligne : ce que ce PC sait). */
 export async function accountView() {
   const account = await readAccount();
   if (!account) return { connected: false, service: SERVICE_URL };
   try {
     const info = await createClient({ jeton: account.jeton }).account();
+    // Le compte de ce PC a été fondu dans un autre (ajout de son identité depuis un autre PC) : ce PC le suit.
+    if (info.compte && info.compte.id !== account.compte?.id)
+      await saveAccount({ ...account, compte: { ...account.compte, ...info.compte } });
     return { connected: true, service: SERVICE_URL, ...publicAccount(account), ...info, online: true };
   } catch (err) {
     if (err.reason === 'signin') {
@@ -248,6 +279,14 @@ export async function accountView() {
     }
     return { connected: true, service: SERVICE_URL, ...publicAccount(account), online: false, message: err.message };
   }
+}
+
+/** Retire une identité (compte GitHub ou Google) du compte ; jamais la dernière. */
+export async function removeIdentity(id) {
+  await (await client()).removeIdentity(id).catch((e) => {
+    throw asHttp(e);
+  });
+  return accountView();
 }
 
 export async function signOut() {
@@ -290,65 +329,13 @@ export async function restoreFromTrash(chemin) {
   return trashView();
 }
 
-// ----- Synchronisation par un dossier Google Drive -----
-// Les livres sont lus et écrits directement dans <dossier>/books/ ; Google Drive pour ordinateur, installé sur
-// chaque PC, se charge de les faire passer de l'un à l'autre. Git ne sert plus pour les livres dans ce mode.
-
-export const DRIVE_INTERVAL = 10_000;
-
-function httpError(status, message) {
-  return Object.assign(new Error(message), { status });
-}
+// ----- Dossier des données, et fin du mode Google Drive -----
 
 const isDir = (dir) =>
   fs.stat(dir).then(
     (st) => st.isDirectory(),
     () => false,
   );
-
-// Dossiers Google Drive probables sur ce PC (Drive pour ordinateur monte « Mon Drive » sur un lecteur, G: d'habitude).
-export async function driveSuggestions() {
-  const home = os.homedir();
-  const candidates = [];
-  if (process.platform === 'win32') {
-    for (const letter of 'GHIJKLMNOPQRSTUVWXYZDEF')
-      for (const name of ['Mon Drive', 'My Drive']) candidates.push(`${letter}:\\${name}`);
-  }
-  for (const name of ['Google Drive/Mon Drive', 'Google Drive/My Drive', 'Mon Drive', 'My Drive', 'Google Drive'])
-    candidates.push(path.join(home, name));
-  const found = [];
-  for (const dir of candidates) if (await isDir(dir)) found.push(path.join(dir, 'Lantern'));
-  return [...new Set(found)].slice(0, 4);
-}
-
-// Vérifie le dossier choisi (absolu, hors du dossier de Lantern, accessible en écriture) et le crée si besoin.
-async function checkDriveFolder(folder) {
-  if (typeof folder !== 'string' || !folder.trim()) throw httpError(400, 'Choisis un dossier.');
-  const dir = path.resolve(folder.trim());
-  if (!path.isAbsolute(folder.trim()))
-    throw httpError(400, 'Indique le chemin complet du dossier (par exemple G:\\Mon Drive\\Lantern).');
-  const rel = path.relative(ROOT, dir);
-  if (!rel || (!rel.startsWith('..') && !path.isAbsolute(rel)))
-    throw httpError(400, 'Ce dossier est dans celui de Lantern : choisis un dossier de Google Drive.');
-  const copy = dataDir();
-  const inCopy = copy && path.relative(copy, dir);
-  if (copy && (!inCopy || (!inCopy.startsWith('..') && !path.isAbsolute(inCopy))))
-    throw httpError(
-      400,
-      `Ce dossier est dans le dossier des données de Lantern (${copy}) : choisis un dossier de Google Drive.`,
-    );
-  if (!(await isDir(path.dirname(dir))))
-    throw httpError(400, `Le dossier ${path.dirname(dir)} est introuvable : Google Drive est-il lancé sur ce PC ?`);
-  try {
-    await fs.mkdir(path.join(dir, 'books'), { recursive: true });
-    const probe = path.join(dir, `.lantern-test-${process.pid}`);
-    await fs.writeFile(probe, 'ok');
-    await fs.rm(probe, { force: true });
-  } catch (err) {
-    throw httpError(400, `Lantern ne peut pas écrire dans ${dir} : ${err.code || err.message}.`);
-  }
-  return dir;
-}
 
 async function slugsIn(dir) {
   const entries = await fs.readdir(path.join(dir, 'books'), { withFileTypes: true }).catch(() => []);
@@ -357,118 +344,90 @@ async function slugsIn(dir) {
     .map((e) => e.name);
 }
 
+// Fichiers d'un dossier (chemin relatif → taille), pour vérifier une copie.
+async function listFiles(dir, base = dir, out = new Map()) {
+  const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const e of entries) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) await listFiles(full, base, out);
+    else if (e.isFile()) out.set(path.relative(base, full), (await fs.stat(full)).size);
+  }
+  return out;
+}
+
+// Raison pour laquelle la synchronisation attend (dossier Google Drive pas encore recopié), ou null.
+let driveBlocked = null;
+
 /**
- * Change l'endroit où vivent les livres selon le mode choisi.
- * - vers Google Drive : les livres de ce PC absents du dossier y sont copiés ; ceux déjà présents (venus d'un autre PC)
- *   sont gardés tels quels. Les livres du dossier des données restent en place, rien n'est effacé.
- * - de Google Drive vers le service (ou aucune synchronisation) : les livres du dossier Google Drive sont recopiés dans
- *   le dossier des données, d'où ils partent vers le service à la synchronisation suivante.
- * Renvoie { copied: [livres copiés] }.
+ * Lantern 0.12 et avant (réglage « Avec un dossier Google Drive ») : les livres du dossier Drive sont recopiés dans le
+ * dossier des données, en remplaçant ceux du PC (c'est Drive qui avait les versions à jour), puis vérifiés. Le dossier
+ * Drive n'est ni modifié ni supprimé. Ensuite le réglage passe au service ; les livres partent à la connexion.
+ * « Aucune » devient le service aussi : rien n'est envoyé tant que le PC n'est pas connecté.
+ * Renvoie true si les livres sont dans le dossier des données (rien à faire, ou copie réussie).
  */
-export function applySyncMode(mode, folder) {
+export function retireDriveMode() {
   return exclusive(async () => {
-    const copied = [];
-    if (mode === 'drive') {
-      const dir = await checkDriveFolder(folder);
-      const from = inDrive() ? null : dataRoot();
-      if (from && from !== dir) {
-        const there = new Set(await slugsIn(dir));
-        for (const slug of await slugsIn(from)) {
-          if (there.has(slug)) continue;
-          await fs.cp(path.join(from, 'books', slug), path.join(dir, 'books', slug), {
-            recursive: true,
-            errorOnExist: false,
-            force: false,
-          });
-          copied.push(slug);
-        }
-      }
-      setDataRoot(dir, 'drive');
-      bumpGeneration();
-      await rememberDrive();
-      record(
-        'drive',
-        `Livres dans le dossier ${dir}, synchronisé par Google Drive.${copied.length ? ` Livres copiés depuis ce PC : ${copied.join(', ')}.` : ''}`,
-      );
-      return { folder: dir, copied };
+    const settings = await readSettings().catch(() => ({}));
+    if (settings.syncMode === 'off' || settings.syncBooks === false || settings.syncMode === 'git')
+      await writeSettingsPatch({ syncMode: 'cloud', syncBooks: true });
+    if (settings.syncMode !== 'drive') {
+      driveBlocked = null;
+      return true;
     }
-    if (inDrive()) {
-      const from = dataRoot();
-      const to = dataDir() || ROOT;
+    const from = settings.driveFolder ? path.resolve(settings.driveFolder) : null;
+    const to = dataDir();
+    if (!to) {
+      driveBlocked =
+        'Le dossier des données est introuvable : les livres du dossier Google Drive ne peuvent pas y être recopiés.';
+      return false;
+    }
+    if (!from || !(await isDir(path.join(from, 'books')))) {
+      if (!from) {
+        await writeSettingsPatch({ syncMode: 'cloud', syncBooks: true, driveFolder: null });
+        driveBlocked = null;
+        return true;
+      }
+      driveBlocked = `Le dossier Google Drive ${from} est introuvable (Google Drive est-il lancé ?). Lantern 0.13 ne se synchronise plus par Google Drive : lance Google Drive pour que Lantern recopie tes livres dans son dossier, puis connecte-toi au service.`;
+      return false;
+    }
+    const copied = [];
+    // L'ancienne version d'un livre du PC est mise de côté dans conflits/ avant d'être remplacée.
+    const backup = path.join(to, 'conflits', `avant-google-drive-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+    try {
       for (const slug of await slugsIn(from)) {
-        await fs.cp(path.join(from, 'books', slug), path.join(to, 'books', slug), { recursive: true, force: true });
+        const src = path.join(from, 'books', slug);
+        const dst = path.join(to, 'books', slug);
+        if (existsSync(dst)) await fs.cp(dst, path.join(backup, slug), { recursive: true, force: true });
+        await fs.cp(src, dst, { recursive: true, force: true });
+        const [a, b] = await Promise.all([listFiles(src), listFiles(dst)]);
+        for (const [rel, size] of a)
+          if (b.get(rel) !== size) throw new Error(`copie incomplète de ${slug}/${rel.split(path.sep).join('/')}`);
         copied.push(slug);
       }
-      setDataRoot(to, 'data');
-      bumpGeneration();
-      record('idle', '');
-      if (mode === 'cloud') syncSoon(500);
+    } catch (err) {
+      driveBlocked = `Les livres du dossier Google Drive ${from} n'ont pas pu être recopiés dans le dossier des données (${err.code || err.message}). Lantern réessaiera au prochain lancement.`;
+      return false;
     }
-    return { folder: null, copied };
+    await writeSettingsPatch({ syncMode: 'cloud', syncBooks: true, driveFolder: null });
+    setDataRoot(to);
+    bumpGeneration();
+    driveBlocked = null;
+    state.notice = `Lantern ne se synchronise plus par Google Drive : ${copied.length ? `tes livres (${copied.join(', ')}) ont été recopiés depuis ${from} dans le dossier des données` : `le dossier ${from} ne contenait aucun livre`}. Le dossier Google Drive n'a pas été modifié : tu pourras le supprimer quand tes livres seront sur le service. Connecte-toi avec GitHub ou Google pour les synchroniser.`;
+    return true;
   });
 }
 
-// À l'ouverture de Lantern : les livres sont-ils dans un dossier Google Drive ?
-// Au passage, le dossier des données est trouvé (ou mis en place, ou repris d'une ancienne copie Git des livres).
+/** Message de Paramètres lu : il ne s'affiche plus. */
+export function dismissNotice() {
+  state.notice = null;
+  return syncView();
+}
+
+// À l'ouverture de Lantern : le dossier des données est trouvé (ou mis en place, ou repris d'une ancienne copie Git
+// des livres), puis les livres d'un ancien dossier Google Drive y sont recopiés.
 export async function initDataLocation() {
   await prepareDataLocation();
-  const settings = await readSettings().catch(() => ({}));
-  if (syncModeOf(settings) !== 'drive' || !settings.driveFolder) return;
-  if (await isDir(path.join(settings.driveFolder, 'books'))) {
-    setDataRoot(path.resolve(settings.driveFolder), 'drive');
-    await rememberDrive();
-    record('drive', `Livres dans le dossier ${settings.driveFolder}, synchronisé par Google Drive.`);
-  } else {
-    // Drive pas encore lancé, ou dossier déplacé : Lantern l'indique et garde les livres du dossier des données.
-    record(
-      'error',
-      `Le dossier Google Drive ${settings.driveFolder} est introuvable (Google Drive est-il lancé ?). Les livres de ce PC sont utilisés en attendant.`,
-    );
-  }
-}
-
-// Empreinte du dossier des livres (taille et date de chaque fichier) : si elle change sans que Lantern ait écrit,
-// c'est que Google Drive a apporté des modifications d'un autre PC, et l'interface recharge les livres.
-async function fingerprint(dir) {
-  const parts = [];
-  const walk = async (d) => {
-    const entries = await fs.readdir(d, { withFileTypes: true }).catch(() => []);
-    for (const e of entries) {
-      if (e.name.startsWith('.') || e.name.startsWith('~')) continue;
-      const full = path.join(d, e.name);
-      if (e.isDirectory()) await walk(full);
-      else {
-        const st = await fs.stat(full).catch(() => null);
-        if (st) parts.push(`${full}|${st.size}|${Math.round(st.mtimeMs)}`);
-      }
-    }
-  };
-  await walk(path.join(dir, 'books'));
-  return parts.sort().join('\n');
-}
-
-let driveBaseline = null;
-async function rememberDrive() {
-  driveBaseline = inDrive() ? await fingerprint(dataRoot()) : null;
-}
-
-// Les écritures de Lantern en cours ou toutes récentes (beginOwnWrite) ne comptent pas comme des changements venus
-// d'un autre PC.
-let watching = false;
-async function watchDrive() {
-  if (!inDrive() || watching) return;
-  watching = true;
-  try {
-    const now = await fingerprint(dataRoot());
-    const own = writing > 0 || Date.now() - lastOwnWrite < 3000;
-    if (driveBaseline != null && now !== driveBaseline && !own) {
-      bumpGeneration();
-      record('drive', `Modifications reçues par Google Drive (dossier ${dataRoot()}).`);
-    }
-    driveBaseline = now;
-  } finally {
-    watching = false;
-  }
+  await retireDriveMode().catch(() => {});
 }
 
 export { dataRoot };

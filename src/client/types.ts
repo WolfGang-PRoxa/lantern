@@ -93,12 +93,10 @@ export type BibleEntry = {
   promptBlock: string;
 };
 
-// Synchronisation des livres entre les PC (voir src/server/sync.mjs) : par le service de Lantern (compte GitHub),
-// par un dossier Google Drive, ou aucune.
-export type SyncMode = 'cloud' | 'drive' | 'off';
-
+// Synchronisation des livres entre les PC (voir src/server/sync.mjs) : par le service de Lantern, avec un compte
+// GitHub ou Google.
 export type SyncState = {
-  status: 'idle' | 'syncing' | 'ok' | 'off' | 'drive' | 'signin' | 'offline' | 'blocked' | 'error';
+  status: 'idle' | 'syncing' | 'ok' | 'signin' | 'offline' | 'blocked' | 'error';
   message: string;
   at: string | null;
   received: number;
@@ -107,19 +105,23 @@ export type SyncState = {
   conflicts: string[];
   // Fichiers dont le nom est refusé par le service.
   skipped: string[];
-  // Dossier Google Drive où sont les livres (mode Google Drive), sinon null.
-  drive: string | null;
+  // Message à afficher une fois (passage d'un ancien dossier Google Drive au service), sinon null.
+  notice: string | null;
   generation: number;
   location?: DataLocation;
 };
 
-// Compte de synchronisation de ce PC (connexion avec GitHub).
+// Compte de synchronisation de ce PC (connexion avec GitHub ou Google).
+export type Provider = 'github' | 'google';
 export type Device = { id: string; nom: string; cree: string; vu: string };
+// Façon de se connecter au compte : un compte GitHub (login) ou un compte Google (adresse e-mail).
+export type Identity = { id: string; fournisseur: Provider; nom: string; cree: string; vu: string };
 export type Account = {
   connected: boolean;
   service: string;
   message?: string;
-  compte?: { id: number; login: string };
+  compte?: { id: number; login: string; fournisseur?: Provider; nom?: string };
+  identites?: Identity[];
   // Identifiant de ce PC parmi les appareils du compte.
   appareil?: string | { id: string; nom: string };
   depuis?: string;
@@ -163,10 +165,6 @@ export type Settings = {
   lastCheck: { at: string; state: UpdateState['state']; version?: string; message?: string } | null;
   // Nouveautés des versions installées depuis la dernière vue (Markdown, CHANGELOG.fr.md).
   whatsNew: { version: string; from: string; notes: string } | null;
-  syncBooks: boolean;
-  syncMode: SyncMode;
-  driveFolder: string | null;
-  driveSuggestions: string[];
   dataFolder: DataLocation;
   canPickFolder: boolean;
   sync: SyncState;

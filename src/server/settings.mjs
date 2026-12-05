@@ -9,8 +9,9 @@ import { ROOT } from './library.mjs';
 // Mises à jour (application installée, voir src/desktop/updater.cjs) : autoUpdate (recherche au lancement, puis toutes
 // les updateInterval heures), autoDownload (téléchargement en arrière-plan), installOnQuit (installation à la fermeture),
 // showWhatsNew (nouveautés affichées après une mise à jour).
-// syncBooks : les livres passent d'un PC à l'autre (voir sync.mjs).
-// syncMode : 'cloud' (service de Lantern), 'drive' (dossier Google Drive driveFolder) ou 'off' (remplace syncBooks).
+// syncBooks, syncMode, driveFolder : réglages de synchronisation de Lantern 0.12 et avant ('cloud', 'drive' avec le
+// dossier Google Drive driveFolder, ou 'off'). Depuis la 0.13 il n'y a plus que le service : ils ne servent qu'au
+// passage d'un dossier Google Drive au service (voir retireDriveMode dans sync.mjs).
 // dataFolder : dossier des données (livres) choisi dans Paramètres ; null = %LOCALAPPDATA%\\Lantern\\donnees.
 const DEFAULTS = {
   autoUpdate: true,

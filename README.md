@@ -37,7 +37,7 @@ Up to version 0.10, the data folder was a Git copy of the books, pushed with "Co
 
 ### Signing in with GitHub
 
-**Book sync** (Settings › Book sync): "Se connecter avec GitHub" opens GitHub's page in the browser; Lantern only asks for the account name, with no access to repositories. Each PC signed in to the same GitHub account shares the same books. The PC's key is kept in `%APPDATA%\Lantern\compte.json`, encrypted by Windows for the user's session.
+**Book sync** (Settings › Book sync): "Se connecter avec GitHub" or "Se connecter avec Google" opens the sign-in page in the browser; Lantern only asks for the account's identity (GitHub name or Google email address), with no access to repositories, emails or files. Each PC signed in to the same account shares the same books. The PC's key is kept in `%APPDATA%\Lantern\compte.json`, encrypted by Windows for the user's session.
 
 ### Updates
 
@@ -53,7 +53,7 @@ The ⚙ button at the top right opens the PC's own settings:
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Updates                            | Automatic check and its frequency, background download, install when closing, what's new; "Rechercher maintenant", "Redémarrer pour installer" |
 | Launch Lantern when Windows starts | Starts Lantern in the background when the session opens; "Open in the browser" shows the same books in the usual browser                       |
-| Book sync                          | With Lantern's service (GitHub account, default), with a Google Drive folder, or none; account, connected PCs, trash                           |
+| Book sync                          | Through Lantern's service, with a GitHub or Google account (both can lead to the same account); connected PCs, trash                           |
 | Books folder                       | This PC's data folder (`%LOCALAPPDATA%\Lantern\donnees` by default); "Open folder" shows it, "Change folder" moves the books there             |
 
 Settings are saved in `%APPDATA%\Lantern\settings.json`.
@@ -121,15 +121,15 @@ Storyboard remarks (`remarks` in `storyboard.json`) can point to the text: `[dis
 
 ## Book sync
 
-Setting **Settings › Book sync**. A PC's books live in its data folder (`%LOCALAPPDATA%\Lantern\donnees` by default, see "Books folder"). Three choices:
+Setting **Settings › Book sync**. A PC's books live in its data folder (`%LOCALAPPDATA%\Lantern\donnees` by default, see "Books folder"). They travel from one PC to another through Lantern's sync service:
 
-- **With Lantern's service** (default): after signing in with GitHub on each PC, every save (text, storyboard, images, bible, style…) leaves a few seconds later for Lantern's sync service (`lantern.romainpiau.dev`, a Cloudflare Worker, code in `cloudflare/`), and the other PCs signed in to the same account receive it when Lantern launches, every five minutes, when the PC wakes up, or with "Synchroniser maintenant". The interface then reloads the books. Before quitting, Lantern sends the last changes (ten seconds at most). The service keeps 1 GB per account.
+- **Sign-in** with a GitHub account or a Google account, the same on each PC. "Ajouter un compte Google" (or GitHub) links the other kind of account to the same Lantern account: you can then sign in with either; "Retirer" removes one (never the last). No automatic merge by email address: a GitHub account and a Google account only lead to the same books once linked.
+- **How it works**: once signed in, every save (text, storyboard, images, bible, style…) leaves a few seconds later for Lantern's sync service (`lantern.romainpiau.dev`, a Cloudflare Worker, code in `cloudflare/`), and the other PCs signed in to the same account receive it when Lantern launches, every five minutes, when the PC wakes up, or with "Synchroniser maintenant". The interface then reloads the books. Before quitting, Lantern sends the last changes (ten seconds at most). The service keeps 1 GB per account.
   - Files go one by one: only what changed travels.
   - **Conflicts**: if the same file was modified on two PCs before either had synced, nothing is lost: this PC's version is kept and sent, the other PC's version is saved in the data folder's `conflits\<date>\` folder, and Lantern says so (notification, and the list in Settings).
   - **Deletion**: a file deleted on one PC is deleted on the others; a file modified on one PC and deleted on another is kept. Deleted files stay 30 days in the **trash** (Settings › Book sync › Corbeille), from which "Récupérer" puts them back on every PC.
   - **Connected PCs**: Settings lists the PCs signed in to the account; "Déconnecter" removes one (its books stay on it, without sync). "Déconnecter ce PC" signs this PC out.
-- **With a Google Drive folder**: books are read and written directly in a Google Drive folder chosen in Settings (for example `G:\Mon Drive\Lantern`, the same on each PC); Google Drive for desktop, installed on each PC, carries them from one to the other. This PC's books missing from the folder are copied there, those already there are kept as they are. Lantern reloads the books when Drive brings changes (checked every ten seconds). Warning: in this mode, if the same book is modified on two PCs before Drive has carried the changes, Google Drive decides (usually, the last save wins), which Settings points out when choosing.
-- **None**: books stay on this PC; nothing is sent or received.
+- **Up to version 0.12**, Settings also offered "With a Google Drive folder" and "None". On the first launch of 0.13, the books of a Google Drive folder are copied into the data folder (this PC's previous version is set aside in `conflits\avant-google-drive-<date>\`), then sent to the service on sign-in; the Google Drive folder is neither modified nor deleted. Without sign-in, nothing is sent.
 
 ## Rules
 

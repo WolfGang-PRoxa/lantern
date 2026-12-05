@@ -6,12 +6,18 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+A single way to sync books, Lantern's service, with a GitHub or Google account.
+
 ### Added
 
+- **Sign-in with Google** besides GitHub (Settings › Book sync): "Se connecter avec GitHub" or "Se connecter avec Google". The service only reads the account's identity (email address for Google) and revokes the access obtained right away.
+- **Sign-in accounts**: one Lantern account can be reached with a GitHub account and a Google account. "Ajouter un compte Google" (or GitHub) links it from a signed-in PC, "Retirer" removes one (never the last). No automatic merge by email address.
 - **"Soutenir" button** (Buy Me a Coffee) at the top right. Only the owner can hide it (Settings › Soutien): the GitHub account WolfGang-PRoxa signed in to the sync service, checked by the service; the choice is kept in `%APPDATA%\WolfGang-PRoxa\soutien.json`, shared by all of WolfGang-PRoxa's applications on the PC (`src/server/support.mjs`).
 
 ### Changed
 
+- The "With a Google Drive folder" and "None" settings are removed: books always sync through Lantern's service, and nothing is sent until the PC is signed in. On the first launch, the books of a Google Drive folder are copied into the data folder and checked (this PC's previous version is set aside in `conflits\avant-google-drive-<date>\`); the Google Drive folder is not touched. A notification explains it.
+- Requires version 1.1.0 of the sync service (`cloudflare/`): `identites` table, Google sign-in, `/privacy` page.
 - Lantern's code is now under the MIT licence (`LICENSE`). The books keep their own licences; _Livre_ stays all rights reserved.
 
 ## [0.12.1] - 2026-12-05

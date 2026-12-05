@@ -6,12 +6,18 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+Une seule synchronisation des livres, le service de Lantern, avec un compte GitHub ou Google.
+
 ### Ajouts
 
+- **Connexion avec Google** en plus de GitHub (Paramètres › Synchronisation des livres) : « Se connecter avec GitHub » ou « Se connecter avec Google ». Le service ne lit que l'identité du compte (adresse e-mail pour Google) et révoque aussitôt l'accès obtenu.
+- **Comptes de connexion** : un même compte Lantern peut être joint par un compte GitHub et par un compte Google. « Ajouter un compte Google » (ou GitHub) le rattache depuis un PC connecté, « Retirer » en enlève un (jamais le dernier). Pas de fusion automatique par adresse e-mail.
 - **Bouton « Soutenir »** (Buy Me a Coffee) en haut à droite. Seul le propriétaire peut le masquer (Paramètres › Soutien) : le compte GitHub WolfGang-PRoxa connecté au service de synchronisation, vérifié par le service ; le choix est gardé dans `%APPDATA%\WolfGang-PRoxa\soutien.json`, commun à toutes les applications de WolfGang-PRoxa du PC (`src/server/support.mjs`).
 
 ### Améliorations
 
+- Les réglages « Avec un dossier Google Drive » et « Aucune » disparaissent : les livres passent toujours par le service de Lantern, et rien n'est envoyé tant que le PC n'est pas connecté. Au premier lancement, les livres d'un dossier Google Drive sont recopiés dans le dossier des données et vérifiés (l'ancienne version de ce PC est mise de côté dans `conflits\avant-google-drive-<date>\`) ; le dossier Google Drive n'est pas touché. Une notification l'explique.
+- Nécessite la version 1.1.0 du service de synchronisation (`cloudflare/`) : table `identites`, connexion Google, page `/privacy`.
 - Le code de Lantern passe sous licence MIT (`LICENSE`). Les livres gardent leur propre licence ; _Livre_ reste tous droits réservés.
 
 ## [0.12.1] - 2026-12-05

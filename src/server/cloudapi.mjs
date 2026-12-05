@@ -1,4 +1,5 @@
 // Client du service de synchronisation de Lantern (Cloudflare Worker, voir cloudflare/src/index.ts).
+// Service 1.1.0 ou plus récent pour la connexion avec Google et les comptes liés.
 // LANTERN_SYNC_URL : autre adresse du service (essais avec « wrangler dev »).
 
 export const SERVICE_URL = (process.env.LANTERN_SYNC_URL || 'https://lantern.romainpiau.dev').replace(/\/+$/, '');
@@ -50,10 +51,14 @@ export function createClient({ jeton = null, base = SERVICE_URL, fetchImpl = glo
 
   return {
     base,
-    signInUrl: ({ port, nonce, appareil, choose = false }) =>
-      `${base}/v1/auth/login?${q({ port: String(port), nonce, appareil, ...(choose ? { choisir: '1' } : {}) })}`,
+    signInUrl: ({ port, nonce, appareil, choose = false, fournisseur = 'github' }) =>
+      `${base}/v1/auth/login?${q({ fournisseur, port: String(port), nonce, appareil, ...(choose ? { choisir: '1' } : {}) })}`,
     exchange: (code, nonce) => json('POST', '/v1/auth/exchange', { code, nonce }),
     account: () => call('GET', '/v1/account'),
+    // « Ajouter un compte… » : { url } de la page de connexion qui rattache l'identité au compte de ce PC.
+    link: ({ fournisseur, port, nonce, appareil }) =>
+      json('POST', '/v1/auth/link', { fournisseur, port, nonce, appareil }),
+    removeIdentity: (id) => call('DELETE', `/v1/identities/${encodeURIComponent(id)}`),
     signOut: () => call('POST', '/v1/auth/logout'),
     removeDevice: (id) => call('DELETE', `/v1/devices/${encodeURIComponent(id)}`),
     changes: (since) => call('GET', `/v1/changes?${q({ depuis: String(since) })}`),

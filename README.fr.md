@@ -37,7 +37,7 @@ Jusqu'à la version 0.10, le dossier des données était une copie Git des livre
 
 ### Connexion à GitHub
 
-**Synchronisation des livres** (Paramètres › Synchronisation des livres) : « Se connecter avec GitHub » ouvre la page de GitHub dans le navigateur ; Lantern n'y demande que le nom du compte, sans aucun accès aux dépôts. Chaque PC connecté au même compte GitHub partage les mêmes livres. La clé du PC est gardée dans `%APPDATA%\Lantern\compte.json`, chiffrée par Windows pour la session de l'utilisateur.
+**Synchronisation des livres** (Paramètres › Synchronisation des livres) : « Se connecter avec GitHub » ou « Se connecter avec Google » ouvre la page de connexion dans le navigateur ; Lantern n'y demande que l'identité du compte (nom GitHub ou adresse e-mail Google), sans aucun accès aux dépôts, aux e-mails ni aux fichiers. Chaque PC connecté au même compte partage les mêmes livres. La clé du PC est gardée dans `%APPDATA%\Lantern\compte.json`, chiffrée par Windows pour la session de l'utilisateur.
 
 ### Mises à jour
 
@@ -53,7 +53,7 @@ Le bouton ⚙ en haut à droite ouvre les paramètres propres au PC :
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Mises à jour                           | Recherche automatique et sa fréquence, téléchargement en arrière-plan, installation à la fermeture, nouveautés ; « Rechercher maintenant », « Redémarrer pour installer » |
 | Lancer Lantern au démarrage de Windows | Démarre Lantern en arrière-plan à l'ouverture de la session ; « Ouvrir dans le navigateur » montre les mêmes livres dans le navigateur habituel                           |
-| Synchronisation des livres             | Avec le service de Lantern (compte GitHub, par défaut), avec un dossier Google Drive, ou aucune ; compte, PC connectés, corbeille                                         |
+| Synchronisation des livres             | Par le service de Lantern, avec un compte GitHub ou Google (les deux peuvent mener au même compte) ; PC connectés, corbeille                                              |
 | Dossier des livres                     | Dossier des données de ce PC (`%LOCALAPPDATA%\Lantern\donnees` par défaut) ; « Ouvrir le dossier » l'affiche, « Changer de dossier » y déplace les livres                 |
 
 Les réglages sont enregistrés dans `%APPDATA%\Lantern\settings.json`.
@@ -121,15 +121,15 @@ Les remarques du storyboard (`remarks` dans `storyboard.json`) peuvent pointer v
 
 ## Synchronisation des livres
 
-Réglage **Paramètres › Synchronisation des livres**. Les livres d'un PC vivent dans son dossier des données (`%LOCALAPPDATA%\Lantern\donnees` par défaut, voir « Dossier des livres »). Trois choix :
+Réglage **Paramètres › Synchronisation des livres**. Les livres d'un PC vivent dans son dossier des données (`%LOCALAPPDATA%\Lantern\donnees` par défaut, voir « Dossier des livres »). Ils passent d'un PC à l'autre par le service de synchronisation de Lantern :
 
-- **Avec le service de Lantern** (par défaut) : une fois connecté avec GitHub sur chaque PC, chaque enregistrement (texte, storyboard, images, bible, style…) part quelques secondes plus tard vers le service de synchronisation de Lantern (`lantern.romainpiau.dev`, un Worker Cloudflare, code dans `cloudflare/`), et les autres PC connectés au même compte le reçoivent au lancement de Lantern, toutes les cinq minutes, à la sortie de veille, ou avec « Synchroniser maintenant ». L'interface recharge alors les livres. Avant de quitter, Lantern envoie les derniers changements (dix secondes au plus). Le service garde 1 Go par compte.
+- **Connexion** avec un compte GitHub ou un compte Google, le même sur chaque PC. « Ajouter un compte Google » (ou GitHub) rattache l'autre sorte de compte au même compte Lantern : on peut ensuite se connecter avec l'un ou l'autre ; « Retirer » en enlève un (jamais le dernier). Pas de fusion automatique par adresse e-mail : un compte GitHub et un compte Google ne mènent aux mêmes livres que si on les a rattachés.
+- **Fonctionnement** : une fois connecté, chaque enregistrement (texte, storyboard, images, bible, style…) part quelques secondes plus tard vers le service de synchronisation de Lantern (`lantern.romainpiau.dev`, un Worker Cloudflare, code dans `cloudflare/`), et les autres PC connectés au même compte le reçoivent au lancement de Lantern, toutes les cinq minutes, à la sortie de veille, ou avec « Synchroniser maintenant ». L'interface recharge alors les livres. Avant de quitter, Lantern envoie les derniers changements (dix secondes au plus). Le service garde 1 Go par compte.
   - Les fichiers passent un par un : seul ce qui a changé circule.
   - **Conflits** : si un même fichier a été modifié sur deux PC avant que l'un d'eux ait synchronisé, rien n'est perdu : la version de ce PC est gardée et envoyée, celle de l'autre PC est enregistrée dans le dossier `conflits\<date>\` du dossier des données, et Lantern le signale (notification, et liste dans Paramètres).
   - **Suppressions** : un fichier supprimé sur un PC l'est sur les autres ; un fichier modifié sur un PC et supprimé sur un autre est gardé. Les fichiers supprimés restent 30 jours dans la **corbeille** (Paramètres › Synchronisation des livres › Corbeille), d'où « Récupérer » les remet en place sur tous les PC.
   - **PC connectés** : Paramètres liste les PC connectés au compte ; « Déconnecter » en retire un (ses livres y restent, sans synchronisation). « Déconnecter ce PC » déconnecte ce PC.
-- **Avec un dossier Google Drive** : les livres sont lus et écrits directement dans un dossier de Google Drive choisi dans Paramètres (par exemple `G:\Mon Drive\Lantern`, le même sur chaque PC) ; Google Drive pour ordinateur, installé sur chaque PC, les fait passer de l'un à l'autre. Les livres de ce PC absents du dossier y sont copiés, ceux qui y sont déjà sont gardés tels quels. Lantern recharge les livres quand Drive apporte des modifications (vérification toutes les dix secondes). Attention : dans ce mode, si un même livre est modifié sur deux PC avant que Drive ait fait passer les changements, c'est Google Drive qui tranche (en général, le dernier enregistrement l'emporte), ce que Paramètres signale au moment du choix.
-- **Aucune** : les livres restent sur ce PC ; rien n'est envoyé ni reçu.
+- **Jusqu'à la version 0.12**, Paramètres proposait aussi « Avec un dossier Google Drive » et « Aucune ». Au premier lancement de la 0.13, les livres d'un dossier Google Drive sont recopiés dans le dossier des données (l'ancienne version de ce PC est mise de côté dans `conflits\avant-google-drive-<date>\`), puis envoyés au service à la connexion ; le dossier Google Drive n'est ni modifié ni supprimé. Sans connexion, rien n'est envoyé.
 
 ## Règles
 

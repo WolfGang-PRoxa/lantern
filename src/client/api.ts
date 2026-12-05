@@ -10,7 +10,7 @@ import type {
   Reference,
   Settings,
   Storyboard,
-  SyncMode,
+  Provider,
   Support,
   SyncState,
   Trash,
@@ -96,21 +96,23 @@ export const api = {
     installOnQuit?: boolean;
     showWhatsNew?: boolean;
     autostart?: boolean;
-    syncBooks?: boolean;
-    syncMode?: SyncMode;
-    driveFolder?: string;
   }) => request<Settings>('/api/settings', json('PUT', patch)),
   syncState: () => request<SyncState>('/api/sync'),
   sync: () => request<SyncState>('/api/sync', json('POST', {})),
   account: () => request<Account>('/api/compte'),
-  signIn: (choose = false) => request<{ url: string }>('/api/compte/connexion', json('POST', { choose })),
+  dismissSyncNotice: () => request<SyncState>('/api/sync/notice', { method: 'DELETE' }),
+  signIn: (provider: Provider, choose = false) =>
+    request<{ url: string }>('/api/compte/connexion', json('POST', { provider, choose })),
+  // « Ajouter un compte Google/GitHub » : page de connexion qui rattache ce compte à celui de ce PC.
+  link: (provider: Provider) => request<{ url: string }>('/api/compte/lien', json('POST', { provider })),
+  removeIdentity: (id: string) =>
+    request<Account>(`/api/compte/identites/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   signOut: () => request<Account>('/api/compte/deconnexion', json('POST', {})),
   removeDevice: (id: string) =>
     request<Account>(`/api/compte/appareils/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   trash: () => request<Trash>('/api/corbeille'),
   restore: (chemin: string) => request<Trash>('/api/corbeille', json('POST', { chemin })),
-  pickFolder: (purpose: 'drive' | 'data' = 'drive') =>
-    request<{ folder: string | null }>('/api/drive/pick', json('POST', { purpose })),
+  pickFolder: () => request<{ folder: string | null }>('/api/folder/pick', json('POST', {})),
   // Déplace les livres vers un autre dossier des données (null : dossier par défaut, %LOCALAPPDATA%\Lantern\donnees).
   setDataFolder: (folder: string | null) => request<Settings>('/api/data-folder', json('PUT', { folder })),
   // Ouvre le dossier des données dans l'explorateur de fichiers.

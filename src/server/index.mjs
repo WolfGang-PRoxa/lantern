@@ -40,15 +40,16 @@ import {
   syncView,
   syncIdle,
   startSyncLoop,
-  syncModeOf,
-  applySyncMode,
-  driveSuggestions,
   initDataLocation,
   beginOwnWrite,
   setServerPort,
   startSignIn,
+  startLink,
   completeSignIn,
   accountView,
+  removeIdentity,
+  dismissNotice,
+  PROVIDER_NAMES,
   signOut,
   removeDevice,
   trashView,
@@ -185,8 +186,12 @@ export function createApp(hooks = {}) {
     jsonOnly,
     wrap(() => syncBooks({ manual: true })),
   );
+  app.delete(
+    '/api/sync/notice',
+    wrap(() => dismissNotice()),
+  );
 
-  // Compte de synchronisation (service de Lantern, connexion avec GitHub dans le navigateur).
+  // Compte de synchronisation (service de Lantern, connexion avec GitHub ou Google dans le navigateur).
   app.get(
     '/api/compte',
     wrap(() => accountView()),
@@ -194,24 +199,41 @@ export function createApp(hooks = {}) {
   app.post(
     '/api/compte/connexion',
     jsonOnly,
-    wrap((req) => startSignIn({ choose: req.body?.choose === true })),
+    wrap((req) => startSignIn({ provider: req.body?.provider, choose: req.body?.choose === true })),
   );
-  // Retour du navigateur après l'autorisation sur GitHub (redirigé par le service vers ce serveur local).
+  // « Ajouter un compte Google/GitHub » au compte de ce PC.
+  app.post(
+    '/api/compte/lien',
+    jsonOnly,
+    wrap((req) => startLink({ provider: req.body?.provider })),
+  );
+  app.delete(
+    '/api/compte/identites/:id',
+    wrap((req) => removeIdentity(req.params.id)),
+  );
+  // Retour du navigateur après l'autorisation sur GitHub ou Google (redirigé par le service vers ce serveur local).
   app.get('/api/compte/retour', async (req, res) => {
     const pageFor = (title, text, ok) =>
       `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Lantern</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1116;color:#dce6ec;font:16px system-ui,'Segoe UI',sans-serif}main{max-width:32rem;padding:24px}h1{color:${ok ? '#e8a948' : '#e57373'};font-size:1.3rem}</style><main><h1>${title}</h1><p>${text}</p></main></html>`;
     const escape = (t) =>
       String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     try {
-      const compte = await completeSignIn(req.query.code, req.query.nonce);
+      const { compte, linked } = await completeSignIn(req.query.code, req.query.nonce);
+      const who = `Compte ${PROVIDER_NAMES[compte.fournisseur] || 'GitHub'} : ${escape(compte.nom || compte.login)}.`;
       res
         .type('html')
         .send(
-          pageFor(
-            'Lantern est connecté',
-            `Compte GitHub : ${escape(compte.login)}. Tes livres se synchronisent ; tu peux fermer cet onglet et revenir dans Lantern.`,
-            true,
-          ),
+          linked
+            ? pageFor(
+                'Compte ajouté',
+                `${who} Tu peux maintenant te connecter à Lantern avec lui sur tes autres PC. Tu peux fermer cet onglet et revenir dans Lantern.`,
+                true,
+              )
+            : pageFor(
+                'Lantern est connecté',
+                `${who} Tes livres se synchronisent ; tu peux fermer cet onglet et revenir dans Lantern.`,
+                true,
+              ),
         );
     } catch (err) {
       res
@@ -254,14 +276,14 @@ export function createApp(hooks = {}) {
     jsonOnly,
     wrap(() => openDataFolder({ opener: hooks.openFolder })),
   );
-  // Choix d'un dossier (Google Drive, dossier des données) avec la fenêtre de Windows (application de bureau seulement).
+  // Choix du dossier des données avec la fenêtre de Windows (application de bureau seulement).
   app.post(
-    '/api/drive/pick',
+    '/api/folder/pick',
     jsonOnly,
-    wrap(async (req) => {
+    wrap(async () => {
       if (typeof hooks.pickFolder !== 'function')
         throw Object.assign(new Error('Indique le chemin du dossier.'), { status: 409 });
-      return { folder: (await hooks.pickFolder(req.body?.purpose === 'data' ? 'data' : 'drive')) || null };
+      return { folder: (await hooks.pickFolder('data')) || null };
     }),
   );
   // Paramètres de ce PC : mises à jour, synchronisation, démarrage avec Windows.
@@ -279,10 +301,6 @@ export function createApp(hooks = {}) {
         : { state: 'unavailable', available: false, message: "Les mises à jour se font dans l'application de bureau." },
       lastCheck: settings.lastCheck || null,
       whatsNew: await whatsNew(settings),
-      syncBooks: settings.syncBooks,
-      syncMode: syncModeOf(settings),
-      driveFolder: settings.driveFolder || null,
-      driveSuggestions: await driveSuggestions(),
       // Dossier des données (copie des livres), hors du dossier de l'installation.
       dataFolder: locationView(),
       canPickFolder: typeof hooks.pickFolder === 'function',
@@ -299,7 +317,7 @@ export function createApp(hooks = {}) {
     jsonOnly,
     wrap(async (req) => {
       const body = req.body || {};
-      const { autostart, syncBooks: sync, syncMode, driveFolder } = body;
+      const { autostart } = body;
       const updates = {};
       for (const key of ['autoUpdate', 'autoDownload', 'installOnQuit', 'showWhatsNew'])
         if (typeof body[key] === 'boolean') updates[key] = body[key];
@@ -308,21 +326,6 @@ export function createApp(hooks = {}) {
         const saved = await writeSettingsPatch(updates);
         updater?.configure(saved);
         if (updates.showWhatsNew === false) await recordState({ seenVersion: VERSION });
-      }
-      if (typeof sync === 'boolean') {
-        await writeSettingsPatch({ syncBooks: sync, syncMode: sync ? 'cloud' : 'off' });
-        await applySyncMode(sync ? 'cloud' : 'off');
-        if (sync) await syncBooks();
-      }
-      if (['cloud', 'drive', 'off'].includes(syncMode)) {
-        // Le dossier est vérifié (et les livres copiés) avant d'enregistrer le choix.
-        const { folder } = await applySyncMode(syncMode, driveFolder);
-        await writeSettingsPatch(
-          syncMode === 'drive'
-            ? { syncMode, driveFolder: folder, syncBooks: true }
-            : { syncMode, syncBooks: syncMode === 'cloud' },
-        );
-        if (syncMode === 'cloud') await syncBooks();
       }
       if (typeof autostart === 'boolean') await setAutostart(autostart);
       return settingsView();

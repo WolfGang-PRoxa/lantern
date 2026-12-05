@@ -515,8 +515,18 @@ async function retirerIdentite(id: string, env: Env, s: Session): Promise<Respon
     return erreur(409, 'C’est la seule façon de se connecter à ce compte : elle ne peut pas être retirée.', {
       code: 'derniere-identite',
     });
-  await env.DB.prepare('DELETE FROM identites WHERE id = ? AND compte = ?').bind(id, s.compte).run();
-  return infosCompte(env, s);
+  const retiree = liste.find((i) => i.id === id);
+  const reste = liste.find((i) => i.id !== id);
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM identites WHERE id = ? AND compte = ?').bind(id, s.compte),
+    // Le nom affiché du compte était celui de l'identité retirée : il prend celui d'une identité restante.
+    env.DB.prepare('UPDATE comptes SET login = ?1 WHERE id = ?2 AND login = ?3').bind(
+      reste?.nom ?? s.login,
+      s.compte,
+      retiree?.nom ?? '',
+    ),
+  ]);
+  return infosCompte(env, { ...s, login: s.login === retiree?.nom ? (reste?.nom ?? s.login) : s.login });
 }
 
 // ----- PC connecté -----

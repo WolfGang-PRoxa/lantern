@@ -1,4 +1,4 @@
-// Compte de synchronisation de ce PC (service Cloudflare de Lantern, connexion avec un compte GitHub).
+// Compte de synchronisation de ce PC (service Cloudflare de Lantern, connexion avec un compte GitHub ou Google).
 // Fichier : %APPDATA%\Lantern\compte.json. La clé du PC y est chiffrée par Windows (safeStorage d'Electron, fourni par
 // l'application de bureau avec setProtector) ; la version navigateur, sans Electron, la garde telle quelle.
 import fs from 'node:fs/promises';
@@ -15,7 +15,7 @@ export function setProtector(p) {
 
 let cache;
 
-/** { jeton, compte: { id, login }, appareil: { id, nom }, service, depuis } ou null. */
+/** { jeton, compte: { id, login, fournisseur?, nom? }, appareil: { id, nom }, service, depuis } ou null. */
 export async function readAccount() {
   if (cache !== undefined) return cache;
   try {

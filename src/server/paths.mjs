@@ -20,16 +20,11 @@ export const DATA_BRANCH = 'lantern-livres';
 let dataFolder = null;
 // Dossier où sont lus et écrits les livres (books/<livre>/…).
 let current = ROOT;
-// 'data' : livres dans le dossier des données (ou l'installation en dernier recours) ; 'drive' : dans un dossier choisi
-// par l'utilisateur et synchronisé par Google Drive pour ordinateur.
-let kind = 'data';
 
-/** Dossier où se trouvent les livres (books/<livre>/…) : dossier des données, dossier Google Drive ou installation. */
+/** Dossier où se trouvent les livres (books/<livre>/…) : dossier des données, ou installation en dernier recours. */
 export const dataRoot = () => current;
-export const inDrive = () => kind === 'drive';
-export function setDataRoot(dir, as = 'data') {
+export function setDataRoot(dir) {
   current = dir;
-  kind = as;
 }
 
 /** Dossier des données en service, ou null. */

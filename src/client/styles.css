@@ -2713,29 +2713,7 @@ mark.pin {
   color: var(--text);
 }
 
-/* Paramètres › Synchronisation des livres */
-.sync-modes {
-  display: grid;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-.sync-mode {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  cursor: pointer;
-}
-.sync-mode.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.sync-mode input {
-  margin-top: 3px;
-  accent-color: var(--accent);
-}
+/* Paramètres › Dossier des livres */
 .drive-folder {
   display: grid;
   gap: 8px;
@@ -2756,15 +2734,6 @@ mark.pin {
 .drive-folder .link {
   margin-right: 10px;
 }
-.drive-warning {
-  margin: 0;
-  padding: 8px 10px;
-  font-size: 13px;
-  border-left: 3px solid var(--accent);
-  background: var(--accent-soft);
-  border-radius: 6px;
-}
-
 /* Paramètres : compte de synchronisation (service de Lantern) */
 .cloud-account {
   display: grid;

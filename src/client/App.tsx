@@ -25,8 +25,6 @@ const SYNC_LABELS: Record<SyncState['status'], string> = {
   idle: 'Synchronisation',
   syncing: 'Synchronisation…',
   ok: 'Synchronisé',
-  off: 'Sans synchronisation',
-  drive: 'Google Drive',
   signin: 'Se connecter',
   offline: 'Hors ligne',
   blocked: 'Synchro bloquée',
@@ -79,6 +77,11 @@ export default function App() {
         if (loc && !locationShown.current && (loc.error || loc.notice)) {
           locationShown.current = true;
           setToast({ kind: loc.error ? 'error' : 'ok', text: (loc.error || loc.notice) as string, id: Date.now() });
+        }
+        // Passage d'un ancien dossier Google Drive au service : signalé une fois, puis oublié.
+        if (s.notice) {
+          setToast({ kind: 'ok', text: s.notice, settings: true, id: Date.now() });
+          api.dismissSyncNotice().catch(() => {});
         }
         // Nouveau conflit (fichier modifié sur deux PC) : signalé une fois.
         const fresh = s.conflicts.filter((c) => !knownConflicts.current?.has(c));
@@ -370,7 +373,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        {sync && sync.status !== 'off' && (
+        {sync && (
           <button
             className={`sync-button s-${sync.status}`}
             onClick={() => setView('parametres')}

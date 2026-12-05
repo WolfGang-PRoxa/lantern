@@ -196,10 +196,10 @@ async function boot() {
     mode: 'desktop',
     updater,
     openInBrowser: async () => openInBrowser(),
-    // Paramètres : choix du dossier Google Drive ou du dossier des données avec la fenêtre de Windows.
-    pickFolder: async (purpose) => {
+    // Paramètres : choix du dossier des données avec la fenêtre de Windows.
+    pickFolder: async () => {
       const result = await dialog.showOpenDialog(win, {
-        title: purpose === 'data' ? 'Dossier des données de Lantern (livres)' : 'Dossier Google Drive pour les livres',
+        title: 'Dossier des données de Lantern (livres)',
         buttonLabel: 'Choisir ce dossier',
         properties: ['openDirectory', 'createDirectory'],
       });

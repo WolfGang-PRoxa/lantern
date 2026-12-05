@@ -7,7 +7,7 @@
 //   <dossier>\books\<livre>\…     les livres (texte, bible, storyboard, images…)
 //   <dossier>\conflits\…          versions mises de côté lors d'un désaccord entre deux PC
 //   <dossier>\.lantern\…          marque du dossier (donnees.json), état de la synchronisation, références de relecture
-// Les livres passent d'un PC à l'autre par le service de synchronisation de Lantern (sync.mjs) ou par Google Drive.
+// Les livres passent d'un PC à l'autre par le service de synchronisation de Lantern (sync.mjs).
 // Désinstaller ou réinstaller Lantern ne fait rien perdre.
 //
 // Migrations au lancement :
@@ -36,7 +36,6 @@ import {
   dataDir,
   setDataDir,
   setDataRoot,
-  inDrive,
   bumpGeneration,
 } from './paths.mjs';
 import { git, tryGit, exclusive, mainBranch } from './git.mjs';
@@ -461,7 +460,7 @@ export function prepareDataLocation() {
     if (fromDocuments.error) {
       setDataDir(fromDocuments.from);
       location.error = fromDocuments.error;
-      if (!inDrive()) setDataRoot(fromDocuments.from);
+      setDataRoot(fromDocuments.from);
       return locationView();
     }
     if (fromDocuments.notice) location.notice = fromDocuments.notice;
@@ -488,7 +487,7 @@ export function prepareDataLocation() {
       setDataDir(legacy ? LEGACY_DATA_DIR : null);
       location.error = `Les livres n'ont pas pu être placés dans ${target} : ${reason}. Rien n'a été supprimé : ils restent pour l'instant dans le dossier de l'installation (${legacy ? LEGACY_DATA_DIR : path.join(ROOT, 'books')}).`;
     }
-    if (!inDrive()) setDataRoot(dataDir() || ROOT);
+    setDataRoot(dataDir() || ROOT);
     return locationView();
   });
 }
@@ -506,7 +505,7 @@ async function checkNewFolder(folder) {
     );
   const settings = await readSettings().catch(() => ({}));
   if (settings.driveFolder && (within(dir, settings.driveFolder) || within(settings.driveFolder, dir)))
-    throw httpError(400, 'Ce dossier est mêlé au dossier Google Drive des livres : choisis-en un autre.');
+    throw httpError(400, 'Ce dossier est mêlé à l’ancien dossier Google Drive des livres : choisis-en un autre.');
   const current = dataDir();
   if (current && current !== LEGACY_DATA_DIR) {
     if (samePath(dir, current)) throw httpError(400, 'Les livres sont déjà dans ce dossier.');
@@ -558,7 +557,7 @@ export async function changeDataFolder(folder, { waitFor = () => Promise.resolve
       }
       const { leftover } = await moveDir(from, dir);
       setDataDir(dir);
-      if (!inDrive()) setDataRoot(dir);
+      setDataRoot(dir);
       bumpGeneration();
       await save();
       Object.assign(location, {
