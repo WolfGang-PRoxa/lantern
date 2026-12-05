@@ -11,6 +11,9 @@
   ReadEnvStr $R0 LOCALAPPDATA
   StrCpy $R1 "$R0\Programs\Lantern"
   ${If} ${FileExists} "$R1\.git\*.*"
+    ; L'installeur peut avoir été lancé depuis l'ancien Lantern, dont il hérite alors le dossier courant : Windows
+    ; refuse de renommer un dossier qui est le dossier courant d'un programme. Il en change d'abord.
+    SetOutPath "$TEMP"
     StrCpy $R2 0
     lantern_old_rename:
     StrCpy $R3 "$R0\Programs\Lantern-ancienne-installation"

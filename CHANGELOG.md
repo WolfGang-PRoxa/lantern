@@ -6,6 +6,12 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-05
+
+### Fixed
+
+- Moving from version 0.11: the installer could not rename the old installation ("encore utilisée et n'a pas pu être renommée") because, launched from the old Lantern with "Installer maintenant", it inherited the old folder as its working directory. The installer now leaves that folder first, and Lantern launches it from its own folder.
+
 ## [0.12.0] - 2026-12-05
 
 Lantern becomes an ordinary Windows application: an installer built with electron-builder, and updates downloaded in the background from GitHub releases. Git and Node.js are no longer needed on the PC.

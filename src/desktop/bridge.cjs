@@ -101,7 +101,8 @@ async function downloadInstaller() {
 /** Lance l'installeur, indépendamment de Lantern qui se ferme aussitôt après. */
 function runInstaller(file) {
   return new Promise((resolve, reject) => {
-    const child = spawn(file, [], { detached: true, stdio: 'ignore' });
+    // Dossier courant : celui de l'installeur, jamais celui de l'ancienne installation qu'il doit renommer.
+    const child = spawn(file, [], { cwd: path.dirname(file), detached: true, stdio: 'ignore' });
     child.once('error', reject);
     child.once('spawn', () => {
       child.unref();
