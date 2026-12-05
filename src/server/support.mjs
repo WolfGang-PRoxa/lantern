@@ -5,7 +5,8 @@
 // - choix « masquer le bouton » dans soutien.json de ce dossier ({ "masque": true }) : masqué dans une application,
 //   le bouton l'est dans toutes celles qui lisent ce fichier ;
 // - le choix ne compte, et le réglage n'apparaît dans Paramètres, que si le propriétaire est reconnu sur ce PC
-//   (ownerCheck) ; pour tout autre utilisateur le bouton reste affiché, même si le fichier existe.
+//   (ownerCheck : compte GitHub du propriétaire connecté, voir isOwnerAccount) ; pour tout autre utilisateur le bouton
+//   reste affiché, même si le fichier existe.
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,7 +30,22 @@ async function readPref() {
   }
 }
 
-// Reconnaissance du propriétaire sur ce PC (à brancher : voir la décision de Romain). Par défaut : personne.
+// Propriétaire : le compte GitHub WolfGang-PRoxa, reconnu par son identifiant numérique (il ne change pas si le login
+// change), tel que le service de synchronisation l'a vérifié par OAuth. Jamais une valeur lue seulement sur le PC.
+export const OWNER_GITHUB_ID = 194086681;
+
+/**
+ * Le compte renvoyé par le service (GET /v1/account) est-il celui du propriétaire ? Il faut une réponse du service
+ * (online), et l'identité GitHub du propriétaire : dans la liste des identités du compte, ou, pour un service sans
+ * identités, le numéro du compte GitHub lui-même. Pas de compte, hors ligne ou connexion Google seule : non.
+ */
+export function isOwnerAccount(info) {
+  if (!info || !info.connected || info.online !== true) return false;
+  if (Array.isArray(info.identites)) return info.identites.some((i) => i?.id === `github:${OWNER_GITHUB_ID}`);
+  return info.compte?.id === OWNER_GITHUB_ID;
+}
+
+// Reconnaissance du propriétaire sur ce PC (branchée par le serveur, voir index.mjs). Par défaut : personne.
 let ownerCheck = async () => false;
 export function setOwnerCheck(fn) {
   ownerCheck = typeof fn === 'function' ? fn : async () => false;

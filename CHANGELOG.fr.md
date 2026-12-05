@@ -8,7 +8,7 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ### Ajouts
 
-- **Bouton « Soutenir »** (Buy Me a Coffee) en haut à droite. Seul le propriétaire peut le masquer (Paramètres › Soutien) ; le choix est gardé dans `%APPDATA%\WolfGang-PRoxa\soutien.json`, commun à toutes les applications de WolfGang-PRoxa du PC (`src/server/support.mjs`).
+- **Bouton « Soutenir »** (Buy Me a Coffee) en haut à droite. Seul le propriétaire peut le masquer (Paramètres › Soutien) : le compte GitHub WolfGang-PRoxa connecté au service de synchronisation, vérifié par le service ; le choix est gardé dans `%APPDATA%\WolfGang-PRoxa\soutien.json`, commun à toutes les applications de WolfGang-PRoxa du PC (`src/server/support.mjs`).
 
 ### Améliorations
 

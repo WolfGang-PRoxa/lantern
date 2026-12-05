@@ -33,7 +33,7 @@ import {
   UPDATE_INTERVALS,
 } from './settings.mjs';
 import { compareVersions, whatsNewSince } from './changelog.mjs';
-import { supportView, setSupportHidden } from './support.mjs';
+import { supportView, setSupportHidden, setOwnerCheck, isOwnerAccount } from './support.mjs';
 import { readPrefs, updatePrefs } from './prefs.mjs';
 import {
   syncBooks,
@@ -360,6 +360,13 @@ export function createApp(hooks = {}) {
     }),
   );
   // Bouton « Buy Me a Coffee » : affiché pour tous, masquable par le propriétaire seulement (voir support.mjs).
+  // Le compte est redemandé au service au plus une fois par minute.
+  let owner = { at: 0, value: false };
+  setOwnerCheck(async () => {
+    if (Date.now() - owner.at < 60_000) return owner.value;
+    owner = { at: Date.now(), value: isOwnerAccount(await accountView()) };
+    return owner.value;
+  });
   app.get('/api/support', wrap(supportView));
   app.put(
     '/api/support',

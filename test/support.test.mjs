@@ -36,3 +36,27 @@ describe('bouton Buy Me a Coffee', () => {
     assert.equal((await supportView()).hidden, false);
   });
 });
+
+describe('reconnaissance du propriétaire', async () => {
+  const { isOwnerAccount, OWNER_GITHUB_ID } = await import('../src/server/support.mjs');
+  it('reconnaît le compte GitHub du propriétaire vérifié par le service', () => {
+    assert.ok(isOwnerAccount({ connected: true, online: true, compte: { id: OWNER_GITHUB_ID } }));
+    assert.ok(
+      isOwnerAccount({
+        connected: true,
+        online: true,
+        compte: { id: 7 },
+        identites: [{ id: 'google:123' }, { id: `github:${OWNER_GITHUB_ID}` }],
+      }),
+    );
+  });
+  it('refuse un autre compte, une connexion Google seule, ou une réponse hors ligne', () => {
+    assert.equal(isOwnerAccount({ connected: true, online: true, compte: { id: 1 } }), false);
+    assert.equal(
+      isOwnerAccount({ connected: true, online: true, compte: { id: 9 }, identites: [{ id: 'google:1' }] }),
+      false,
+    );
+    assert.equal(isOwnerAccount({ connected: true, online: false, compte: { id: OWNER_GITHUB_ID } }), false);
+    assert.equal(isOwnerAccount({ connected: false }), false);
+  });
+});

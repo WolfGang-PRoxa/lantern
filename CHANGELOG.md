@@ -8,7 +8,7 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ### Added
 
-- **"Soutenir" button** (Buy Me a Coffee) at the top right. Only the owner can hide it (Settings › Soutien); the choice is kept in `%APPDATA%\WolfGang-PRoxa\soutien.json`, shared by all of WolfGang-PRoxa's applications on the PC (`src/server/support.mjs`).
+- **"Soutenir" button** (Buy Me a Coffee) at the top right. Only the owner can hide it (Settings › Soutien): the GitHub account WolfGang-PRoxa signed in to the sync service, checked by the service; the choice is kept in `%APPDATA%\WolfGang-PRoxa\soutien.json`, shared by all of WolfGang-PRoxa's applications on the PC (`src/server/support.mjs`).
 
 ### Changed
 
