@@ -6,6 +6,10 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+### Améliorations
+
+- Le code de Lantern passe sous licence MIT (`LICENSE`). Les livres gardent leur propre licence ; _Livre_ reste tous droits réservés.
+
 ## [0.12.1] - 2026-12-05
 
 ### Corrections

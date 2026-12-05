@@ -186,7 +186,7 @@ Ajout d'un livre : bouton **+** en haut de l'application, qui crée `books/<nom>
 
 ## Licence
 
-Le code de Lantern n'est pas open source : dépôt privé, tous droits réservés (`"license": "UNLICENSED"` dans `package.json`). Chaque livre a sa propre licence (voir « Règles ») ; _Livre_ est sous licence tous droits réservés.
+Le code de Lantern est sous [licence MIT](LICENSE) (`"license": "MIT"` dans `package.json`). Les livres n'en font pas partie : chaque livre a sa propre licence (voir « Règles ») ; _Livre_ est sous licence tous droits réservés.
 
 ## Documents
 

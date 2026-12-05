@@ -6,6 +6,10 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Changed
+
+- Lantern's code is now under the MIT licence (`LICENSE`). The books keep their own licences; _Livre_ stays all rights reserved.
+
 ## [0.12.1] - 2026-12-05
 
 ### Fixed

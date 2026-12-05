@@ -186,7 +186,7 @@ Adding a book: **+** button at the top of the application, which creates `books/
 
 ## License
 
-Lantern's code is not open source: private repository, all rights reserved (`"license": "UNLICENSED"` in `package.json`). Each book has its own licence (see "Rules"); _Livre_ is under an all rights reserved licence.
+Lantern's code is under the [MIT licence](LICENSE) (`"license": "MIT"` in `package.json`). The books are not covered by it: each book has its own licence (see "Rules"); _Livre_ is under an all rights reserved licence.
 
 ## Documents
 

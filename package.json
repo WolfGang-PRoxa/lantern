@@ -3,7 +3,7 @@
   "productName": "Lantern",
   "version": "0.12.1",
   "description": "Lantern : du roman au storyboard, puis au film.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "main": "src/desktop/main.cjs",
