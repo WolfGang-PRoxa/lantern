@@ -6,11 +6,19 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-06
+
+An error log, understandable error messages and a way to report a problem.
+
 ### Added
 
 - **Error log** `%APPDATA%\Lantern\logs\lantern.log`: date, level, version and message, about 1 MB × 3 files in rotation; `journal.json` keeps the last 100 entries. It records unexpected errors (application, local server, window), failed syncs and updates, and each launch. Keys, tokens, codes, email addresses and the Windows account name are masked.
 - **Understandable error messages**: what happened and what to do, with "Copier les détails" and "Ouvrir le journal". A display error shows a fallback page with "Recharger" instead of an empty window.
 - **Settings › Aide**: "Signaler un problème" copies the version, the system and the end of the log, then opens a new issue on GitHub; "Ouvrir le journal".
+
+### Changed
+
+- The repository no longer contains any book: books live in each PC's data folder and on the sync service.
 
 ## [0.13.0] - 2026-12-06
 
