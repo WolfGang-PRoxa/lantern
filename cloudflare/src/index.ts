@@ -26,6 +26,7 @@
 // Administrateur (Authorization: Bearer <ADMIN_JETON>) :
 //   GET  /v1/admin/accounts          liste des comptes
 //   POST /v1/admin/accounts/:id      { bloque?: raison | null, quota?: octets | null }
+// GET /                            page d'accueil (présentation de Lantern, page d'accueil de l'écran Google)
 // GET /v1/health                    état du service et fournisseurs de connexion disponibles
 // GET /privacy                      règles de confidentialité (lien de l'écran de consentement Google)
 //
@@ -33,6 +34,7 @@
 // chaque PC et les livres. L'accès obtenu pendant la connexion sert une seule fois, à lire l'identité du compte, puis
 // il est révoqué.
 
+import { pageAccueil } from './accueil.ts';
 import { pageConfidentialite } from './confidentialite.ts';
 import {
   aleatoire,
@@ -70,7 +72,7 @@ export interface Env {
   ESSAI?: string;
 }
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const MINUTE = 60_000;
 const JOUR = 24 * 60 * MINUTE;
 const CORBEILLE_JOURS = 30;
@@ -812,7 +814,8 @@ export default {
     const chemin = url.pathname.replace(/\/+$/, '') || '/';
     try {
       if (chemin === '/privacy' && req.method === 'GET') return pageConfidentialite();
-      if (chemin === '/' || chemin === '/v1/health')
+      if (chemin === '/' && req.method === 'GET') return pageAccueil();
+      if (chemin === '/v1/health')
         return json({ service: 'lantern-sync', version: VERSION, ok: true, fournisseurs: fournisseurs(env) });
       if (chemin === '/v1/auth/login' && req.method === 'GET') return demarrerConnexion(url, env);
       if (chemin === '/v1/auth/callback' && req.method === 'GET') return retourConnexion('github', url, env, ctx);
