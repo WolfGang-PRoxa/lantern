@@ -20,6 +20,8 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const bridge = require('./bridge.cjs');
+// Journal d'erreurs (%APPDATA%\Lantern\logs\lantern.log) : chargé en premier pour noter toute erreur non prévue.
+const journal = require('../server/journal.cjs');
 
 const ROOT = path.resolve(__dirname, '../..');
 const ICON = path.join(__dirname, 'lantern.png');
@@ -27,6 +29,29 @@ const TRAY_ICON = path.join(__dirname, process.platform === 'win32' ? 'lantern.i
 const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 
 app.setName('Lantern');
+
+// Erreur non prévue du processus principal : notée dans le journal ; Lantern continue et prévient une fois.
+let warnedFatal = false;
+journal.captureProcess(process, {
+  onFatal: () => {
+    if (warnedFatal || !app.isReady()) return;
+    warnedFatal = true;
+    dialog
+      .showMessageBox({
+        type: 'error',
+        title: 'Lantern',
+        message: 'Lantern a rencontré une erreur inattendue',
+        detail:
+          'Tes livres déjà enregistrés ne sont pas touchés. Si quelque chose ne répond plus, quitte Lantern (icône de la zone de notification) puis relance-le.\n\n' +
+          `Le détail est noté dans le journal : ${journal.logFile()}\nPour signaler le problème : Paramètres › Aide › Signaler un problème.`,
+        buttons: ['OK', 'Ouvrir le journal'],
+        defaultId: 0,
+        noLink: true,
+      })
+      .then(({ response }) => response === 1 && shell.openPath(journal.logFile()))
+      .catch(() => {});
+  },
+});
 if (process.platform === 'win32') app.setAppUserModelId('Lantern');
 
 let win = null;
@@ -155,8 +180,20 @@ function lockDownSession() {
 }
 
 // Aucune fenêtre ne peut intégrer de <webview> ni ouvrir de fenêtre Electron supplémentaire.
+app.on('child-process-gone', (_e, details) => {
+  if (details.reason !== 'clean-exit') journal.warn(`Processus ${details.type} arrêté (${details.reason}).`);
+});
+
 app.on('web-contents-created', (_event, contents) => {
   contents.on('will-attach-webview', (event) => event.preventDefault());
+  // Fenêtre plantée ou figée : notée dans le journal.
+  contents.on('render-process-gone', (_e, details) =>
+    journal.error(`Fenêtre arrêtée (${details.reason}, code ${details.exitCode}).`),
+  );
+  contents.on('unresponsive', () => journal.warn('La fenêtre ne répond plus.'));
+  contents.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
+    if (isMainFrame && code !== -3) journal.error(`Page non chargée : ${description} (${code}) ${url}`);
+  });
   contents.setWindowOpenHandler(({ url }) => {
     openOutside(url);
     return { action: 'deny' };
@@ -208,7 +245,7 @@ async function boot() {
     // Paramètres : « Ouvrir le dossier » des données dans l'Explorateur.
     openFolder: async (dir) => {
       const error = await shell.openPath(dir);
-      if (error) throw Object.assign(new Error(`Le dossier n'a pas pu être ouvert : ${error}.`), { status: 500 });
+      if (error) throw Object.assign(new Error(`${dir} n'a pas pu être ouvert : ${error}.`), { status: 500 });
     },
   });
   server = started.server;
@@ -306,7 +343,7 @@ async function offerInstaller() {
   try {
     installer = await bridge.downloadInstaller();
   } catch (err) {
-    console.error(`Lantern : installeur non téléchargé (${err.message}).`);
+    journal.warn('Installeur de la nouvelle version non téléchargé :', err);
     return;
   }
   if (!installer) return;
@@ -330,6 +367,7 @@ async function offerInstaller() {
   try {
     await bridge.runInstaller(installer.file);
   } catch (err) {
+    journal.error("L'installeur n'a pas pu être lancé :", err);
     dialog.showErrorBox(
       'Lantern',
       `L'installeur n'a pas pu être lancé : ${err.message}\n\nIl est ici : ${installer.file}`,
@@ -356,7 +394,13 @@ if (!app.requestSingleInstanceLock()) {
     .whenReady()
     .then(boot)
     .catch((err) => {
-      dialog.showErrorBox('Lantern', `Lantern n'a pas pu démarrer :\n${err && err.stack ? err.stack : err}`);
+      journal.error("Lantern n'a pas pu démarrer :", err);
+      dialog.showErrorBox(
+        'Lantern',
+        `Lantern n'a pas pu démarrer : ${(err && err.message) || err}\n\n` +
+          'Relance Lantern. Si le problème revient, signale-le sur https://github.com/WolfGang-PRoxa/lantern/issues ' +
+          `en joignant le journal :\n${journal.logFile()}`,
+      );
       app.exit(1);
     });
 }

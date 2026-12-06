@@ -115,6 +115,41 @@ h2 {
   border-radius: 6px;
   padding: 2px 8px;
 }
+.error {
+  flex-wrap: wrap;
+}
+.error-text {
+  flex: 1 1 280px;
+}
+.error-state {
+  color: var(--muted);
+  font-size: 12px;
+}
+/* Page de secours (erreur d'affichage) */
+.crash {
+  max-width: 560px;
+  margin: 12vh auto 0;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.crash h1 {
+  font-family: var(--serif);
+  font-size: 24px;
+}
+.crash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.crash-actions button:not(.primary) {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 12px;
+}
 
 /* Barre du haut */
 .topbar {

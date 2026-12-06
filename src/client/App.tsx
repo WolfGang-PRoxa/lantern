@@ -12,6 +12,7 @@ import SettingsView from './views/SettingsView';
 import ReadingMode from './views/ReadingMode';
 import { chapterOfLine } from './text';
 import { store } from './store';
+import { ErrorBanner } from './views/ErrorViews';
 
 type View = 'lecture' | 'storyboard' | 'bible' | 'parametres';
 
@@ -408,11 +409,7 @@ export default function App() {
         </button>
       </header>
 
-      {error && (
-        <div className="error" role="alert">
-          {error} <button onClick={() => setError('')}>Fermer</button>
-        </div>
-      )}
+      {error && <ErrorBanner text={error} onClose={() => setError('')} />}
 
       {toast && (
         <div className={`toast ${toast.kind}`} role={toast.kind === 'error' ? 'alert' : 'status'}>

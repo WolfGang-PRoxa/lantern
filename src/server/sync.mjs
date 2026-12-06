@@ -20,6 +20,7 @@ import { prepareDataLocation, locationView, retireGitCopy } from './datafolder.m
 import { readAccount, saveAccount, forgetAccount, publicAccount } from './account.mjs';
 import { createClient, SERVICE_URL } from './cloudapi.mjs';
 import { syncOnce } from './cloudsync.mjs';
+import journal from './journal.cjs';
 
 const MINUTE = 60_000;
 export const SYNC_INTERVAL = 5 * MINUTE;
@@ -48,8 +49,20 @@ export function syncView() {
   };
 }
 
-const record = (status, message, extra = {}) =>
-  Object.assign(state, { status, message, at: new Date().toISOString(), ...extra });
+// Journal : seulement les changements d'état (une erreur qui revient toutes les cinq minutes n'est notée qu'une fois).
+const LOGGED = { error: 'warn', blocked: 'warn', offline: 'info', signin: 'info' };
+let logged = { status: null, message: null };
+function record(status, message, extra = {}) {
+  const level = LOGGED[status];
+  if (level && (status !== logged.status || message !== logged.message)) {
+    journal[level](`Synchronisation : ${message}`);
+    logged = { status, message };
+  } else if (status === 'ok' && logged.status) {
+    if (logged.status !== 'signin') journal.info('Synchronisation rétablie.');
+    logged = { status: null, message: null };
+  }
+  return Object.assign(state, { status, message, at: new Date().toISOString(), ...extra });
+}
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
 
@@ -158,7 +171,10 @@ export function syncBooks({ manual = false } = {}) {
           record('signin', err.message);
         } else if (err.reason === 'blocked') record('blocked', err.message);
         else if (err.reason === 'offline') record('offline', err.message);
-        else record('error', `Synchronisation impossible : ${err.message}`);
+        else {
+          journal.error('Synchronisation interrompue :', err);
+          record('error', `Synchronisation impossible : ${err.message}`);
+        }
       } finally {
         if (changedHere) bumpGeneration();
       }

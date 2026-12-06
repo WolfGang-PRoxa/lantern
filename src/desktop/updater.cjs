@@ -8,6 +8,7 @@
 const { app } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { OWNER, REPO, githubToken } = require('./github.cjs');
+const journal = require('../server/journal.cjs');
 
 const HOUR = 3_600_000;
 // Délai avant la première recherche : le démarrage de Lantern passe avant.
@@ -33,6 +34,12 @@ const available = () => app.isPackaged;
 function setStatus(next) {
   status = { ...next, at: new Date().toISOString() };
   onChange(status);
+}
+
+/** Échec d'une recherche ou d'un téléchargement : noté dans le journal avec le détail, message court dans Paramètres. */
+function fail(error, extra = {}) {
+  journal.warn('Mise à jour :', error);
+  setStatus({ state: 'error', ...extra, message: shortMessage(error) });
 }
 
 /** Message d'erreur lisible : une ligne, sans le détail HTTP. */
@@ -80,8 +87,7 @@ function wire() {
   autoUpdater.on('update-downloaded', (info) => setStatus({ state: 'downloaded', version: info.version }));
   // Erreurs du téléchargement (celles de la recherche sont traitées par check()).
   autoUpdater.on('error', (error) => {
-    if (status.state === 'available' || status.state === 'downloading')
-      setStatus({ state: 'error', version: status.version, message: shortMessage(error) });
+    if (status.state === 'available' || status.state === 'downloading') fail(error, { version: status.version });
   });
 }
 
@@ -137,7 +143,7 @@ function check() {
         else throw error;
       }
     } catch (error) {
-      setStatus({ state: 'error', message: shortMessage(error) });
+      fail(error);
     }
     return status;
   })().finally(() => {
@@ -151,9 +157,7 @@ async function download() {
   if (status.state !== 'available' && status.state !== 'error') return status;
   if (!status.version) return check();
   setStatus({ state: 'downloading', version: status.version, percent: 0 });
-  autoUpdater
-    .downloadUpdate()
-    .catch((error) => setStatus({ state: 'error', version: status.version, message: shortMessage(error) }));
+  autoUpdater.downloadUpdate().catch((error) => fail(error, { version: status.version }));
   return status;
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import type { Account, Provider, Settings, Support, SyncState, Trash, UpdateState } from '../types';
+import { copyText, openLog } from '../errors';
 
 // onSynced : des livres ont peut-être été reçus, l'application vérifie s'il faut les relire.
 type Props = { onError: (msg: string) => void; onSynced?: () => void };
@@ -335,6 +336,58 @@ function CloudAccount({
         </div>
       )}
     </div>
+  );
+}
+
+// Paramètres › Aide : signaler un problème (issue GitHub préparée, détails dans le presse-papiers) et journal.
+function HelpCard({ settings, onError }: { settings: Settings; onError: (message: string) => void }) {
+  const [state, setState] = useState('');
+  const report = async () => {
+    setState('');
+    try {
+      const { text, issueUrl } = await api.report();
+      const copied = await copyText(text);
+      const body = copied
+        ? 'Décris ici ce que tu faisais et ce qui s’est passé.\n\nDétails de Lantern (colle-les ici avec Ctrl+V, puis relis-les avant d’envoyer : la page est publique) :\n\n'
+        : `Décris ici ce que tu faisais et ce qui s’est passé.\n\nLantern ${settings.version}`;
+      const url = `${issueUrl}?title=${encodeURIComponent('Problème : ')}&body=${encodeURIComponent(body)}`;
+      window.open(url, '_blank', 'noopener');
+      setState(
+        copied
+          ? 'Les détails sont copiés : colle-les dans la page GitHub qui vient de s’ouvrir (compte GitHub nécessaire).'
+          : 'La page GitHub est ouverte, mais la copie des détails a été refusée : joins le journal (bouton ci-dessous).',
+      );
+    } catch (e) {
+      onError((e as Error).message);
+    }
+  };
+  const open = () => openLog().catch((e) => onError((e as Error).message));
+  return (
+    <section className="settings-card">
+      <h2>Aide</h2>
+      <div className="setting-row">
+        <span className="setting-text">
+          <span>Signaler un problème</span>
+          <span className="meta">
+            Copie la version, le système et les dernières lignes du journal (sans clé, jeton ni adresse e-mail), puis
+            ouvre une page GitHub pour décrire le problème.
+          </span>
+        </span>
+        <button className="ghost" onClick={report}>
+          Signaler un problème
+        </button>
+      </div>
+      <div className="setting-row">
+        <span className="setting-text">
+          <span>Journal d’erreurs</span>
+          <span className="meta">{settings.logFile}</span>
+        </span>
+        <button className="ghost" onClick={open}>
+          Ouvrir le journal
+        </button>
+      </div>
+      {state && <p className="meta">{state}</p>}
+    </section>
   );
 }
 
@@ -692,6 +745,7 @@ export default function SettingsView({ onError, onSynced }: Props) {
           </div>
         )}
       </section>
+      <HelpCard settings={settings} onError={onError} />
       {support?.canHide && (
         <section className="settings-card">
           <h2>Soutien</h2>

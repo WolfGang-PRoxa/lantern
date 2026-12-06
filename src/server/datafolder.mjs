@@ -41,6 +41,7 @@ import {
 import { git, tryGit, exclusive, mainBranch } from './git.mjs';
 import { seedReferencesFromGit } from './review.mjs';
 import { readSettings, writeSettingsPatch } from './settings.mjs';
+import journal from './journal.cjs';
 
 const MINUTE = 60_000;
 const CONFLICTS = 'conflits';
@@ -460,6 +461,7 @@ export function prepareDataLocation() {
     if (fromDocuments.error) {
       setDataDir(fromDocuments.from);
       location.error = fromDocuments.error;
+      journal.error('Dossier des données :', fromDocuments.error);
       setDataRoot(fromDocuments.from);
       return locationView();
     }
@@ -486,6 +488,7 @@ export function prepareDataLocation() {
       const reason = (err.stderr || err.message || '').trim().split('\n').filter(Boolean).pop() || 'erreur inconnue';
       setDataDir(legacy ? LEGACY_DATA_DIR : null);
       location.error = `Les livres n'ont pas pu être placés dans ${target} : ${reason}. Rien n'a été supprimé : ils restent pour l'instant dans le dossier de l'installation (${legacy ? LEGACY_DATA_DIR : path.join(ROOT, 'books')}).`;
+      journal.error(`Dossier des données ${target} :`, err);
     }
     setDataRoot(dataDir() || ROOT);
     return locationView();
@@ -585,18 +588,27 @@ export async function changeDataFolder(folder, { waitFor = () => Promise.resolve
 export async function openDataFolder({ opener } = {}) {
   const dir = dataDir() || location.folder;
   if (!dir || !existsSync(dir)) throw httpError(404, "Le dossier des livres n'existe pas encore.");
-  if (typeof opener === 'function') {
-    await opener(dir);
-    return { folder: dir };
-  }
+  if (typeof opener === 'function') await opener(dir);
+  else await openWithSystem(dir);
+  return { folder: dir };
+}
+
+/** Ouvre un dossier dans l'Explorateur (ou un fichier avec son programme habituel), sans Electron. */
+export function openWithSystem(target) {
   const command = process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open';
-  await new Promise((resolve, reject) => {
-    const child = spawn(command, [dir], { detached: true, stdio: 'ignore', windowsHide: false });
-    child.once('error', (err) => reject(httpError(500, `Le dossier n'a pas pu être ouvert : ${err.message}.`)));
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, [target], { detached: true, stdio: 'ignore', windowsHide: false });
+    child.once('error', (err) =>
+      reject(
+        httpError(
+          500,
+          `${target} n'a pas pu être ouvert (${err.code || err.message}) : ouvre-le depuis l'Explorateur.`,
+        ),
+      ),
+    );
     child.once('spawn', () => {
       child.unref();
       resolve();
     });
   });
-  return { folder: dir };
 }

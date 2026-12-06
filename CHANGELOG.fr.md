@@ -6,6 +6,12 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+### Ajouts
+
+- **Journal d'erreurs** `%APPDATA%\Lantern\logs\lantern.log` : date, niveau, version et message, environ 1 Mo × 3 fichiers en rotation ; `journal.json` garde les 100 dernières entrées. Y sont notées les erreurs non prévues (application, serveur local, fenêtre), les synchronisations et mises à jour en échec, et chaque lancement. Clés, jetons, codes, adresses e-mail et nom du compte Windows sont masqués.
+- **Messages d'erreur compréhensibles** : ce qui s'est passé et quoi faire, avec « Copier les détails » et « Ouvrir le journal ». Une erreur d'affichage montre une page de secours avec « Recharger » au lieu d'une fenêtre vide.
+- **Paramètres › Aide** : « Signaler un problème » copie la version, le système et la fin du journal, puis ouvre une nouvelle issue sur GitHub ; « Ouvrir le journal ».
+
 ## [0.13.0] - 2026-12-06
 
 Une seule synchronisation des livres, le service de Lantern, avec un compte GitHub ou Google.

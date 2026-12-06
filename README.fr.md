@@ -55,8 +55,15 @@ Le bouton ⚙ en haut à droite ouvre les paramètres propres au PC :
 | Lancer Lantern au démarrage de Windows | Démarre Lantern en arrière-plan à l'ouverture de la session ; « Ouvrir dans le navigateur » montre les mêmes livres dans le navigateur habituel                           |
 | Synchronisation des livres             | Par le service de Lantern, avec un compte GitHub ou Google (les deux peuvent mener au même compte) ; PC connectés, corbeille                                              |
 | Dossier des livres                     | Dossier des données de ce PC (`%LOCALAPPDATA%\Lantern\donnees` par défaut) ; « Ouvrir le dossier » l'affiche, « Changer de dossier » y déplace les livres                 |
+| Aide                                   | « Signaler un problème » copie la version, le système et la fin du journal d'erreurs, puis ouvre une nouvelle issue GitHub ; « Ouvrir le journal »                        |
 
 Les réglages sont enregistrés dans `%APPDATA%\Lantern\settings.json`.
+
+### Journal d'erreurs
+
+Lantern note ses erreurs dans `%APPDATA%\Lantern\logs\lantern.log` : date, niveau (ERREUR, AVERTISSEMENT, INFO), version et message, environ 1 Mo par fichier, trois fichiers en rotation (`lantern.log`, `lantern.1.log`, `lantern.2.log`). `%APPDATA%\Lantern\journal.json` garde les 100 dernières entrées. Y sont notées les erreurs non prévues de l'application, du serveur local et de la fenêtre, les synchronisations et mises à jour en échec, et le début de chaque lancement. Clés, jetons, codes de connexion, adresses e-mail et nom du compte Windows sont masqués avant l'écriture (`src/server/journal.cjs`).
+
+Quand quelque chose échoue, le message dit ce qui s'est passé et quoi faire ; « Copier les détails » copie le détail technique et « Ouvrir le journal » ouvre le journal. Pour signaler un problème : Paramètres › Aide › « Signaler un problème » (compte GitHub nécessaire ; relire le texte collé avant d'envoyer, l'issue est publique).
 
 ### Désinstallation
 
@@ -171,7 +178,7 @@ La version a une seule source, `version` dans `package.json` (format `X.Y.Z`). P
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `books/livre/`               | Le roman (`livre.txt`), sa licence (`LICENSE.md`), sa bible (`bible/`) et son storyboard (`storyboard.json`)                       |
 | `src/client/`                     | L'interface (React)                                                                                                                     |
-| `src/server/`                     | Le serveur local : lecture et écriture des livres, synchronisation, paramètres                                                          |
+| `src/server/`                     | Le serveur local : lecture et écriture des livres, synchronisation, paramètres, journal d'erreurs (`journal.cjs`)                       |
 | `cloudflare/`                     | Le service de synchronisation de Lantern (Worker Cloudflare, D1, R2) : voir [cloudflare/README.fr.md](cloudflare/README.fr.md)          |
 | `src/desktop/`                    | L'application de bureau (Electron) : fenêtre, zone de notification, mises à jour (`updater.cjs`), passage depuis la 0.11 (`bridge.cjs`) |
 | `build/`                          | Ajouts à l'installeur Windows (`installer.nsh` : passage depuis l'ancienne installation, désinstallation)                               |

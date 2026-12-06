@@ -172,6 +172,8 @@ export type Settings = {
   version: string;
   mode: 'desktop' | 'browser';
   canOpenInBrowser: boolean;
+  // Journal d'erreurs de ce PC (%APPDATA%\\Lantern\\logs\\lantern.log).
+  logFile: string;
 };
 
 // Bouton « Buy Me a Coffee » : masquable par le propriétaire seulement.

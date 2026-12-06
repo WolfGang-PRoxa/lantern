@@ -4,6 +4,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { settingsDir } from './settings.mjs';
+import journal from './journal.cjs';
 
 const file = () => path.join(settingsDir(), 'affichage.json');
 const KEY = /^lantern\.[\w.-]{1,120}$/;
@@ -40,7 +41,7 @@ export async function updatePrefs(body) {
       await fs.writeFile(tmp, JSON.stringify(prefs), 'utf-8');
       await fs.rename(tmp, file());
     })
-    .catch((e) => console.error('Préférences non enregistrées :', e.message));
+    .catch((e) => journal.warn('Préférences non enregistrées :', e));
   await writing;
   return { ok: true };
 }

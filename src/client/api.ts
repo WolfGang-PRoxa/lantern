@@ -15,6 +15,7 @@ import type {
   SyncState,
   Trash,
 } from './types';
+import { noteFailure } from './errors';
 
 // Version des données des livres vue par l'interface (elle change quand des livres arrivent d'un autre PC).
 // Envoyée avec chaque écriture : le serveur refuse d'écrire par-dessus des données plus récentes.
@@ -31,11 +32,25 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
       ...init,
       headers: { ...(init?.headers as Record<string, string>), 'X-Lantern-Data': String(dataGeneration) },
     };
-  const res = await fetch(url, init);
+  let res: Response;
+  try {
+    res = await fetch(url, init);
+  } catch (e) {
+    // Serveur local arrêté (Lantern fermé pendant que la page reste ouverte dans le navigateur, par exemple).
+    const message = 'Lantern ne répond pas : il a peut-être été fermé. Relance Lantern, puis réessaie.';
+    noteFailure(message, `${method} ${url} : ${(e as Error).message}`);
+    throw new Error(message, { cause: e });
+  }
   const data = await res.json().catch(() => ({}));
   if (res.status === 409 && data.code === 'DATA_CHANGED') window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
-  if (!res.ok)
-    throw Object.assign(new Error(data.error || `Erreur ${res.status}`), { code: data.code as string | undefined });
+  if (!res.ok) {
+    const message = data.error || `Lantern a refusé la demande (erreur ${res.status}).`;
+    noteFailure(
+      message,
+      data.details || `${method} ${url.split('?')[0]} : ${res.status}${data.code ? ` ${data.code}` : ''}`,
+    );
+    throw Object.assign(new Error(message), { code: data.code as string | undefined });
+  }
   return data as T;
 }
 
@@ -89,6 +104,7 @@ export const api = {
   reference: (slug: string) => request<Reference>(`/api/books/${slug}/reference`),
   markReviewed: (slug: string) => request<Reference>(`/api/books/${slug}/reference`, json('POST', {})),
   settings: () => request<Settings>('/api/settings'),
+  report: () => request<{ text: string; issueUrl: string; logFile: string }>('/api/report'),
   saveSettings: (patch: {
     autoUpdate?: boolean;
     updateInterval?: number;

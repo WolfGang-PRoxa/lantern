@@ -55,8 +55,15 @@ The ⚙ button at the top right opens the PC's own settings:
 | Launch Lantern when Windows starts | Starts Lantern in the background when the session opens; "Open in the browser" shows the same books in the usual browser                       |
 | Book sync                          | Through Lantern's service, with a GitHub or Google account (both can lead to the same account); connected PCs, trash                           |
 | Books folder                       | This PC's data folder (`%LOCALAPPDATA%\Lantern\donnees` by default); "Open folder" shows it, "Change folder" moves the books there             |
+| Help                               | "Signaler un problème" copies the version, the system and the end of the error log, then opens a new GitHub issue; "Ouvrir le journal"         |
 
 Settings are saved in `%APPDATA%\Lantern\settings.json`.
+
+### Error log
+
+Lantern writes its errors to `%APPDATA%\Lantern\logs\lantern.log`: date, level (ERREUR, AVERTISSEMENT, INFO), version and message, about 1 MB per file, three files in rotation (`lantern.log`, `lantern.1.log`, `lantern.2.log`). `%APPDATA%\Lantern\journal.json` keeps the last 100 entries. It records unexpected errors of the application, the local server and the window, failed syncs and updates, and the start of each launch. Keys, tokens, sign-in codes, email addresses and the Windows account name are masked before writing (`src/server/journal.cjs`).
+
+When something fails, the message says what happened and what to do; "Copier les détails" copies the technical detail and "Ouvrir le journal" opens the log. To report a problem: Settings › Aide › "Signaler un problème" (a GitHub account is needed; check the pasted text before sending, the issue is public).
 
 ### Uninstalling
 
@@ -171,7 +178,7 @@ The version has a single source, `version` in `package.json` (format `X.Y.Z`). T
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `books/livre/`               | The novel (`livre.txt`), its licence (`LICENSE.md`), its bible (`bible/`) and its storyboard (`storyboard.json`) |
 | `src/client/`                     | The interface (React)                                                                                                 |
-| `src/server/`                     | The local server: reading and writing books, book sync, settings                                                      |
+| `src/server/`                     | The local server: reading and writing books, book sync, settings, error log (`journal.cjs`)                           |
 | `cloudflare/`                     | Lantern's sync service (Cloudflare Worker, D1, R2): see [cloudflare/README.md](cloudflare/README.md)                  |
 | `src/desktop/`                    | The desktop application (Electron): window, notification area, updates (`updater.cjs`), move from 0.11 (`bridge.cjs`) |
 | `build/`                          | Additions to the Windows installer (`installer.nsh`: moving from the old installation, uninstalling)                  |

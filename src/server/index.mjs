@@ -1,6 +1,7 @@
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 import {
   ROOT,
   listBooks,
@@ -56,7 +57,11 @@ import {
   restoreFromTrash,
 } from './sync.mjs';
 import { dataGeneration } from './paths.mjs';
-import { changeDataFolder, dataIdle, locationView, openDataFolder } from './datafolder.mjs';
+import { changeDataFolder, dataIdle, locationView, openDataFolder, openWithSystem } from './datafolder.mjs';
+import journal from './journal.cjs';
+
+// Signalement d'un problème : nouvelle issue sur le dépôt de Lantern (public).
+const ISSUE_URL = 'https://github.com/WolfGang-PRoxa/lantern/issues/new';
 
 // Version de Lantern (package.json de l'installation).
 export const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf-8')).version;
@@ -308,6 +313,7 @@ export function createApp(hooks = {}) {
       autostart,
       version: VERSION,
       mode,
+      logFile: journal.logFile(),
       canOpenInBrowser: typeof hooks.openInBrowser === 'function',
     };
   };
@@ -384,6 +390,37 @@ export function createApp(hooks = {}) {
       await recordState({ seenVersion: VERSION });
       return { seen: VERSION };
     }),
+  );
+  // Journal d'erreurs : erreurs de la fenêtre (au plus 30 par minute), ouverture du journal, signalement d'un problème.
+  let windowLog = { at: 0, count: 0 };
+  app.post(
+    '/api/log',
+    jsonOnly,
+    wrap((req) => {
+      const body = req.body || {};
+      if (Date.now() - windowLog.at > 60_000) windowLog = { at: Date.now(), count: 0 };
+      if (++windowLog.count > 30) return { logged: false };
+      const level = body.level === 'avertissement' ? 'warn' : 'error';
+      const text = (value) => (typeof value === 'string' ? value.slice(0, 8000) : '');
+      journal[level](`Fenêtre : ${text(body.message) || 'erreur sans message'}`, text(body.detail));
+      return { logged: true };
+    }),
+  );
+  app.post(
+    '/api/log/open',
+    jsonOnly,
+    wrap(async () => {
+      const file = journal.logFile();
+      if (!fs.existsSync(file)) journal.info('Journal ouvert depuis Lantern.');
+      const target = fs.existsSync(file) ? file : journal.logsDir();
+      if (typeof hooks.openFolder === 'function') await hooks.openFolder(target);
+      else await openWithSystem(target);
+      return { file };
+    }),
+  );
+  app.get(
+    '/api/report',
+    wrap(() => ({ text: journal.report({ mode }), issueUrl: ISSUE_URL, logFile: journal.logFile() })),
   );
   // Application de bureau : l'interface s'ouvre aussi dans le navigateur habituel.
   app.post(
@@ -525,22 +562,55 @@ export function createApp(hooks = {}) {
   }
 
   // Express reconnaît un gestionnaire d'erreurs à ses quatre paramètres : `next` doit rester.
+  // Les erreurs prévues (avec un statut) ont déjà un message pour l'utilisateur ; les autres reçoivent un message
+  // compréhensible, et leur détail technique (sans secret) est noté dans le journal et renvoyé dans `details`.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   app.use((err, req, res, next) => {
-    const status = err.status || (err.code === 'ENOENT' ? 404 : 500);
-    if (status === 500) console.error(err);
+    const status = err.status || err.statusCode || (err.code === 'ENOENT' ? 404 : 500);
+    const where = `${req.method} ${req.path}`;
+    const technical = !err.status && !err.statusCode;
+    if (status >= 500) journal.error(`${where} :`, err);
     res.status(status).json({
-      error: err.message || 'Erreur inconnue',
+      error: technical ? friendlyMessage(err) : err.message || 'Erreur inconnue',
       code: typeof err.code === 'string' ? err.code : undefined,
       committed: err.committed,
+      details:
+        technical || status >= 500
+          ? journal.redact(`${where} : ${err.code ? `${err.code} ` : ''}${err.message}`)
+          : undefined,
     });
   });
 
   return app;
 }
 
+// Message pour l'utilisateur d'une erreur non prévue (fichier, disque…) : ce qui s'est passé et quoi faire.
+const FRIENDLY = {
+  ENOENT: 'Ce fichier est introuvable : il a peut-être été déplacé ou supprimé en dehors de Lantern.',
+  ENOSPC:
+    "Le disque est plein : libère de la place, puis réessaie. Rien n'a été perdu de ce qui était déjà enregistré.",
+  EACCES:
+    "Lantern n'a pas le droit d'écrire ici (fichier en lecture seule ou dossier protégé). Vérifie les droits du dossier des données, puis réessaie.",
+  EBUSY: 'Un fichier est utilisé par un autre programme : ferme-le, puis réessaie.',
+  EMFILE: 'Trop de fichiers sont ouverts en même temps : réessaie dans un instant.',
+};
+FRIENDLY.EPERM = FRIENDLY.EACCES;
+FRIENDLY.ENOTEMPTY = FRIENDLY.EBUSY;
+export function friendlyMessage(err) {
+  if (err?.type === 'entity.too.large') return 'Ce fichier est trop gros pour être envoyé à Lantern.';
+  if (err?.type === 'entity.parse.failed')
+    return "Lantern n'a pas compris la requête : recharge la page, puis réessaie.";
+  return (
+    FRIENDLY[err?.code] ||
+    "Une erreur inattendue s'est produite. Elle est notée dans le journal : réessaie, et si elle revient, signale-la (Paramètres › Aide)."
+  );
+}
+
 // Démarre le serveur sur 127.0.0.1 (accessible seulement depuis ton PC). Renvoie le port utilisé.
 export async function startServer(port = 4317, hooks = {}) {
+  journal.info(
+    `Lantern ${VERSION} démarre (${hooks.mode === 'desktop' ? 'application' : 'navigateur'}, ${os.type()} ${os.release()}, Node ${process.versions.node}${process.versions.electron ? `, Electron ${process.versions.electron}` : ''}).`,
+  );
   await initDataLocation().catch(() => {});
   await initSeenVersion().catch(() => {});
   return new Promise((resolve, reject) => {
