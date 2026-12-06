@@ -4,7 +4,7 @@
 
 All notable changes to Lantern are documented here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.13.0] - 2026-12-06
 
 A single way to sync books, Lantern's service, with a GitHub or Google account.
 
