@@ -4,8 +4,6 @@
 
 Lantern transforme un roman en pré-production de film : lecture du texte, découpage en scènes et en plans, bible des personnages, puis tri des images générées pour chaque plan. À terme, les plans pourront être exportés vers un modèle de génération vidéo.
 
-Le premier livre travaillé est _Livre_.
-
 ## Installation (Windows)
 
 L'installeur (`Lantern-Setup-<version>.exe`, construit avec electron-builder) installe Lantern pour l'utilisateur, sans droits administrateur, dans `%LOCALAPPDATA%\Programs\Lantern`, crée les raccourcis « Lantern » sur le Bureau et dans le menu Démarrer, puis ouvre Lantern. Il n'a besoin ni de Git ni de Node.js. Lantern apparaît ensuite dans les applications installées de Windows, d'où il se désinstalle.
@@ -140,7 +138,7 @@ Réglage **Paramètres › Synchronisation des livres**. Les livres d'un PC vive
 
 ## Règles
 
-- **Chaque livre a sa licence**, choisie depuis le badge à côté du titre dans l'application. Elle est enregistrée dans `book.json` et rédigée dans le fichier `LICENSE.md` du livre. _Livre_ est sous licence **tous droits réservés** ([books/livre/LICENSE.md](books/livre/LICENSE.md)).
+- **Chaque livre a sa licence**, choisie depuis le badge à côté du titre dans l'application. Elle est enregistrée dans `book.json` et rédigée dans le fichier `LICENSE.md` du livre.
 - **Le texte du roman n'est modifié que par son auteur**, depuis la vue Édition. Lantern ne réécrit jamais le roman de lui-même.
 - Les images déposées sur les plans (`books/<livre>/images/`) font partie des données du livre : elles se synchronisent avec le reste du livre et apparaissent ainsi sur les autres PC. Une image peut être rejetée (masquée, mais gardée) ou supprimée définitivement (avec le service de Lantern, elle reste 30 jours dans la corbeille).
 
@@ -176,7 +174,6 @@ La version a une seule source, `version` dans `package.json` (format `X.Y.Z`). P
 
 | Dossier                           | Contenu                                                                                                                                 |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `books/livre/`               | Le roman (`livre.txt`), sa licence (`LICENSE.md`), sa bible (`bible/`) et son storyboard (`storyboard.json`)                       |
 | `src/client/`                     | L'interface (React)                                                                                                                     |
 | `src/server/`                     | Le serveur local : lecture et écriture des livres, synchronisation, paramètres, journal d'erreurs (`journal.cjs`)                       |
 | `cloudflare/`                     | Le service de synchronisation de Lantern (Worker Cloudflare, D1, R2) : voir [cloudflare/README.fr.md](cloudflare/README.fr.md)          |
@@ -187,15 +184,13 @@ La version a une seule source, `version` dans `package.json` (format `X.Y.Z`). P
 | `.github/workflows/`              | Intégration continue (`ci.yml`) et publication des versions (`release.yml`)                                                             |
 | `CHANGELOG.md`, `CHANGELOG.fr.md` | Historique des versions (anglais, français)                                                                                             |
 | `%LOCALAPPDATA%\Lantern\donnees\` | Sur chaque PC (hors dépôt et hors installation) : dossier des données, les livres synchronisés entre les PC de l’utilisateur            |
-| `docs/`                           | Notes de conception                                                                                                                     |
 
-Ajout d'un livre : bouton **+** en haut de l'application, qui crée `books/<nom>/` avec `book.json` (titre, auteur, fiche, fichier texte) et le texte ; le nom du dossier reste le même si le titre change ensuite. La licence se choisit ensuite depuis le badge à côté du titre.
+Ajout d'un livre : bouton **+** en haut de l'application, qui crée `books/<nom>/` dans le dossier des données avec `book.json` (titre, auteur, fiche, fichier texte) et le texte ; le nom du dossier reste le même si le titre change ensuite. La licence se choisit ensuite depuis le badge à côté du titre.
 
 ## Licence
 
-Le code de Lantern est sous [licence MIT](LICENSE) (`"license": "MIT"` dans `package.json`). Les livres n'en font pas partie : chaque livre a sa propre licence (voir « Règles ») ; _Livre_ est sous licence tous droits réservés.
+Le code de Lantern est sous [licence MIT](LICENSE) (`"license": "MIT"` dans `package.json`). Les livres n'en font pas partie : chaque livre a sa propre licence (voir « Règles »).
 
 ## Documents
 
 - [Document de cadrage](https://claude.ai/artifact/G8AU52nRAeS1BYExwsi77h)
-- [Phase 0 : test de cohérence des personnages](docs/phase-0.md)

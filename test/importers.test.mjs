@@ -64,7 +64,7 @@ describe('readImport', () => {
         '<w:document><w:body>' +
         '<w:p><w:r><w:t>Chapitre 1</w:t></w:r></w:p>' +
         '<w:p><w:r><w:t xml:space="preserve">Il lut </w:t></w:r>' +
-        '<w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve">Livre </w:t></w:r>' +
+        '<w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve">Les Misérables </w:t></w:r>' +
         '<w:r><w:t>d&apos;une traite.</w:t></w:r></w:p>' +
         '<w:p/>' +
         '</w:body></w:document>',
@@ -72,7 +72,7 @@ describe('readImport', () => {
         '<cp:coreProperties><dc:title>Mon roman</dc:title><dc:creator>A. Auteur</dc:creator></cp:coreProperties>',
     });
     const result = readImport(buffer, 'roman.docx');
-    assert.equal(result.text, "Chapitre 1\nIl lut *Livre* d'une traite.");
+    assert.equal(result.text, "Chapitre 1\nIl lut *Les Misérables* d'une traite.");
     assert.equal(result.title, 'Mon roman');
     assert.equal(result.author, 'A. Auteur');
   });

@@ -1,6 +1,6 @@
 import type { BibleEntry } from './types';
 
-// Remplace les jetons [STYLE], [Personnage]… par les blocs descriptifs de la bible.
+// Remplace les jetons [STYLE], [PERSONNAGE]… par les blocs descriptifs de la bible.
 export function resolvePrompt(prompt: string, bible: BibleEntry[]): string {
   return prompt.replace(/\[([A-Z0-9_]+)\]/g, (match, token: string) => {
     const entry = bible.find((e) => e.token === token);

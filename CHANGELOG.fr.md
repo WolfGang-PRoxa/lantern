@@ -26,7 +26,7 @@ Une seule synchronisation des livres, le service de Lantern, avec un compte GitH
 
 - Les réglages « Avec un dossier Google Drive » et « Aucune » disparaissent : les livres passent toujours par le service de Lantern, et rien n'est envoyé tant que le PC n'est pas connecté. Au premier lancement, les livres d'un dossier Google Drive sont recopiés dans le dossier des données et vérifiés (l'ancienne version de ce PC est mise de côté dans `conflits\avant-google-drive-<date>\`) ; le dossier Google Drive n'est pas touché. Une notification l'explique.
 - Nécessite la version 1.1.0 du service de synchronisation (`cloudflare/`) : table `identites`, connexion Google, page `/privacy`.
-- Le code de Lantern passe sous licence MIT (`LICENSE`). Les livres gardent leur propre licence ; _Livre_ reste tous droits réservés.
+- Le code de Lantern passe sous licence MIT (`LICENSE`). Les livres gardent leur propre licence.
 
 ## [0.12.1] - 2026-12-05
 
@@ -271,7 +271,7 @@ Ajout de livres depuis l'application : import d'un fichier ou nouveau livre, ave
 
 ## [0.2.7] - 2026-11-04
 
-Storyboard de Livre découpé jusqu'à la fin du chapitre 4, et nouveaux personnages dans la bible.
+Storyboard du premier livre découpé jusqu'à la fin du chapitre 4, et nouveaux personnages dans la bible.
 
 ### Ajouts
 

@@ -22,5 +22,5 @@ SOFTWARE.
 
 ---
 
-This licence covers Lantern's code. It does not cover the books in `books/`: each book has its own licence in
-its folder (`books/<book>/LICENSE.md`). "Livre" is © 2026 Romain, all rights reserved.
+This licence covers Lantern's code. It does not cover the books written with Lantern: each book has its own licence
+in its folder (`books/<book>/LICENSE.md`).

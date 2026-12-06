@@ -26,7 +26,7 @@ A single way to sync books, Lantern's service, with a GitHub or Google account.
 
 - The "With a Google Drive folder" and "None" settings are removed: books always sync through Lantern's service, and nothing is sent until the PC is signed in. On the first launch, the books of a Google Drive folder are copied into the data folder and checked (this PC's previous version is set aside in `conflits\avant-google-drive-<date>\`); the Google Drive folder is not touched. A notification explains it.
 - Requires version 1.1.0 of the sync service (`cloudflare/`): `identites` table, Google sign-in, `/privacy` page.
-- Lantern's code is now under the MIT licence (`LICENSE`). The books keep their own licences; _Livre_ stays all rights reserved.
+- Lantern's code is now under the MIT licence (`LICENSE`). The books keep their own licences.
 
 ## [0.12.1] - 2026-12-05
 
@@ -271,7 +271,7 @@ Adding books from the application: import a file or start a new book, with a boo
 
 ## [0.2.7] - 2026-11-04
 
-Livre's storyboard broken down to the end of chapter 4, and new characters in the bible.
+The first book's storyboard broken down to the end of chapter 4, and new characters in the bible.
 
 ### Added
 

@@ -4,8 +4,6 @@
 
 Lantern turns a novel into film pre-production: reading the text, breaking it down into scenes and shots, a character bible, then sorting the images generated for each shot. Eventually, shots will be exportable to a video generation model.
 
-The first book worked on is _Livre_.
-
 ## Installation (Windows)
 
 The installer (`Lantern-Setup-<version>.exe`, built with electron-builder) installs Lantern for the current user, without administrator rights, in `%LOCALAPPDATA%\Programs\Lantern`, creates "Lantern" shortcuts on the Desktop and in the Start menu, then opens Lantern. It needs neither Git nor Node.js. Lantern then appears in Windows' installed apps, from which it can be uninstalled.
@@ -140,7 +138,7 @@ Setting **Settings › Book sync**. A PC's books live in its data folder (`%LOCA
 
 ## Rules
 
-- **Each book has its own licence**, chosen from the badge next to the title in the application. It is saved in `book.json` and written out in the book's `LICENSE.md` file. _Livre_ is under an **all rights reserved** licence ([books/livre/LICENSE.md](books/livre/LICENSE.md)).
+- **Each book has its own licence**, chosen from the badge next to the title in the application. It is saved in `book.json` and written out in the book's `LICENSE.md` file.
 - **The novel's text is only modified by its author**, from the Édition view. Lantern never rewrites the novel by itself.
 - Images dropped on shots (`books/<book>/images/`) are part of the book's data: they are synced with the rest of the book and so appear on the other PCs. An image can be rejected (hidden, but kept) or permanently deleted (with Lantern's service, it stays 30 days in the trash).
 
@@ -176,7 +174,6 @@ The version has a single source, `version` in `package.json` (format `X.Y.Z`). T
 
 | Folder                            | Contents                                                                                                              |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `books/livre/`               | The novel (`livre.txt`), its licence (`LICENSE.md`), its bible (`bible/`) and its storyboard (`storyboard.json`) |
 | `src/client/`                     | The interface (React)                                                                                                 |
 | `src/server/`                     | The local server: reading and writing books, book sync, settings, error log (`journal.cjs`)                           |
 | `cloudflare/`                     | Lantern's sync service (Cloudflare Worker, D1, R2): see [cloudflare/README.md](cloudflare/README.md)                  |
@@ -187,15 +184,13 @@ The version has a single source, `version` in `package.json` (format `X.Y.Z`). T
 | `.github/workflows/`              | Continuous integration (`ci.yml`) and version publishing (`release.yml`)                                              |
 | `CHANGELOG.md`, `CHANGELOG.fr.md` | Version history (English, French)                                                                                     |
 | `%LOCALAPPDATA%\Lantern\donnees\` | On each PC (outside the repository and the installation): data folder, the books synced between the user's PCs        |
-| `docs/`                           | Design notes                                                                                                          |
 
-Adding a book: **+** button at the top of the application, which creates `books/<name>/` with `book.json` (title, author, book sheet, text file) and the text; the folder name stays the same if the title changes later. The licence is then chosen from the badge next to the title.
+Adding a book: **+** button at the top of the application, which creates `books/<name>/` in the data folder with `book.json` (title, author, book sheet, text file) and the text; the folder name stays the same if the title changes later. The licence is then chosen from the badge next to the title.
 
 ## License
 
-Lantern's code is under the [MIT licence](LICENSE) (`"license": "MIT"` in `package.json`). The books are not covered by it: each book has its own licence (see "Rules"); _Livre_ is under an all rights reserved licence.
+Lantern's code is under the [MIT licence](LICENSE) (`"license": "MIT"` in `package.json`). The books are not covered by it: each book has its own licence (see "Rules").
 
 ## Documents
 
 - [Framing document](https://claude.ai/artifact/G8AU52nRAeS1BYExwsi77h)
-- [Phase 0: character consistency test](docs/phase-0.md)
