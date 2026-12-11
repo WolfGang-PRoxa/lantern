@@ -56,6 +56,7 @@
       "dist/**/*",
       "src/server/**/*",
       "src/desktop/**/*",
+      "src/locales/**/*",
       "package.json",
       "CHANGELOG.md",
       "CHANGELOG.fr.md"
