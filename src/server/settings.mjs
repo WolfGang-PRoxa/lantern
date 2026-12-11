@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { ROOT } from './library.mjs';
+import i18n from './i18n.cjs';
 
 // Mises à jour (application installée, voir src/desktop/updater.cjs) : autoUpdate (recherche au lancement, puis toutes
 // les updateInterval heures), autoDownload (téléchargement en arrière-plan), installOnQuit (installation à la fermeture),
@@ -23,6 +24,8 @@ const DEFAULTS = {
   syncMode: null,
   driveFolder: null,
   dataFolder: null,
+  // Langue de l'interface ('en' ou 'fr') ; null tant qu'elle n'a pas été choisie (voir initLanguage).
+  language: null,
 };
 export const UPDATE_INTERVALS = [1, 3, 6, 12, 24];
 
@@ -62,6 +65,39 @@ export async function writeSettingsPatch(patch) {
   return { ...DEFAULTS, ...data };
 }
 
+// ----- Langue de l'interface -----
+
+/** { language, chosen } : la langue affichée, et si elle a été choisie (sinon c'est celle du système). */
+export async function languageView() {
+  const saved = (await readRaw()).language;
+  return { language: i18n.isLanguage(saved) ? saved : i18n.language(), chosen: i18n.isLanguage(saved) };
+}
+
+/** Enregistre la langue choisie (Paramètres, ou fenêtre du premier lancement) et l'applique partout. */
+export async function saveLanguage(language) {
+  if (!i18n.isLanguage(language))
+    throw Object.assign(new Error(i18n.t('server.invalidLanguage', { language: String(language) })), { status: 400 });
+  const data = await readRaw();
+  data.language = language;
+  await writeRaw(data);
+  i18n.setLanguage(language);
+  return languageView();
+}
+
+/**
+ * Au lancement : un Lantern installé avant la 0.15 (réglages ou préférences déjà présents) garde le français sans rien
+ * demander ; une nouvelle installation enregistre `language: null`, et la fenêtre de choix s'ouvre jusqu'au choix,
+ * même si Lantern est quitté avant.
+ */
+export async function initLanguage() {
+  const data = await readRaw();
+  if (!('language' in data) || (data.language !== null && !i18n.isLanguage(data.language))) {
+    data.language = i18n.savedLanguage();
+    await writeRaw(data);
+  }
+  i18n.setLanguage(data.language);
+}
+
 // Valeurs tenues par Lantern lui-même (pas des choix de l'utilisateur) : dernière recherche de mise à jour
 // (lastCheck), dernière version dont les nouveautés ont été vues (seenVersion).
 export async function recordState(patch) {
@@ -92,10 +128,9 @@ export function autostartCommand(root = ROOT) {
 
 export async function getAutostart() {
   if (process.platform !== 'win32')
-    return { available: false, enabled: false, reason: 'Disponible seulement sous Windows.' };
+    return { available: false, enabled: false, reason: i18n.t('settings.autostart.windowsOnly') };
   const command = autostartCommand();
-  if (!command)
-    return { available: false, enabled: false, reason: "Disponible seulement dans l'application de bureau." };
+  if (!command) return { available: false, enabled: false, reason: i18n.t('settings.autostart.desktopOnly') };
   try {
     const out = await reg(['query', RUN_KEY, '/v', RUN_NAME]);
     return { available: true, enabled: true, current: out.includes(command) };

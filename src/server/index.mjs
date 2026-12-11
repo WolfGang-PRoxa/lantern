@@ -32,6 +32,9 @@ import {
   getAutostart,
   setAutostart,
   UPDATE_INTERVALS,
+  languageView,
+  saveLanguage,
+  initLanguage,
 } from './settings.mjs';
 import { compareVersions, whatsNewSince } from './changelog.mjs';
 import { supportView, setSupportHidden, setOwnerCheck, isOwnerAccount } from './support.mjs';
@@ -59,6 +62,9 @@ import {
 import { dataGeneration } from './paths.mjs';
 import { changeDataFolder, dataIdle, locationView, openDataFolder, openWithSystem } from './datafolder.mjs';
 import journal from './journal.cjs';
+import i18n from './i18n.cjs';
+
+const { t } = i18n;
 
 // Signalement d'un problème : nouvelle issue sur le dépôt de Lantern (public).
 const ISSUE_URL = 'https://github.com/WolfGang-PRoxa/lantern/issues/new';
@@ -70,7 +76,7 @@ export const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'
 async function whatsNew(settings) {
   if (!settings.showWhatsNew || !settings.seenVersion || compareVersions(settings.seenVersion, VERSION) >= 0)
     return null;
-  const notes = await whatsNewSince(settings.seenVersion, VERSION);
+  const notes = await whatsNewSince(settings.seenVersion, VERSION, i18n.language());
   return notes ? { version: VERSION, from: settings.seenVersion, notes } : null;
 }
 
@@ -105,10 +111,11 @@ const hostnameOf = (value) => {
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export function localOnly(req, res, next) {
-  if (!LOCAL_HOSTS.has(hostnameOf(req.headers.host || ''))) return res.status(403).type('text').send('Accès refusé.');
+  if (!LOCAL_HOSTS.has(hostnameOf(req.headers.host || '')))
+    return res.status(403).type('text').send(t('server.accessDenied'));
   const origin = req.headers.origin;
   if (!SAFE_METHODS.has(req.method) && origin !== undefined && !LOCAL_HOSTS.has(hostnameOf(origin)))
-    return res.status(403).json({ error: 'Requête refusée : elle ne vient pas de Lantern.' });
+    return res.status(403).json({ error: t('server.foreignRequest') });
   next();
 }
 
@@ -154,7 +161,7 @@ export function createApp(hooks = {}) {
     const seen = Number(req.headers['x-lantern-data']);
     if (seen && seen !== dataGeneration())
       return res.status(409).json({
-        error: "Des modifications venues d'un autre PC viennent d'arriver : les livres sont rechargés.",
+        error: t('server.dataChanged'),
         code: 'DATA_CHANGED',
       });
     const done = beginOwnWrite();
@@ -169,7 +176,7 @@ export function createApp(hooks = {}) {
 
   // Écritures : seules les requêtes JSON envoyées par l'interface sont acceptées (une page web tierce ne peut pas en forger).
   const jsonOnly = (req, res, next) =>
-    req.is('application/json') ? next() : res.status(415).json({ error: 'Requête JSON attendue.' });
+    req.is('application/json') ? next() : res.status(415).json({ error: t('server.jsonExpected') });
   // Nouveau livre : vierge, ou à partir du texte d'un fichier importé (lu d'abord par /api/import).
   app.post(
     '/api/books',
@@ -219,32 +226,29 @@ export function createApp(hooks = {}) {
   // Retour du navigateur après l'autorisation sur GitHub ou Google (redirigé par le service vers ce serveur local).
   app.get('/api/compte/retour', async (req, res) => {
     const pageFor = (title, text, ok) =>
-      `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Lantern</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1116;color:#dce6ec;font:16px system-ui,'Segoe UI',sans-serif}main{max-width:32rem;padding:24px}h1{color:${ok ? '#e8a948' : '#e57373'};font-size:1.3rem}</style><main><h1>${title}</h1><p>${text}</p></main></html>`;
+      `<!doctype html><html lang="${i18n.language()}"><meta charset="utf-8"><title>Lantern</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1116;color:#dce6ec;font:16px system-ui,'Segoe UI',sans-serif}main{max-width:32rem;padding:24px}h1{color:${ok ? '#e8a948' : '#e57373'};font-size:1.3rem}</style><main><h1>${title}</h1><p>${text}</p></main></html>`;
     const escape = (t) =>
       String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     try {
       const { compte, linked } = await completeSignIn(req.query.code, req.query.nonce);
-      const who = `Compte ${PROVIDER_NAMES[compte.fournisseur] || 'GitHub'} : ${escape(compte.nom || compte.login)}.`;
+      const vars = {
+        provider: PROVIDER_NAMES[compte.fournisseur] || 'GitHub',
+        name: escape(compte.nom || compte.login),
+      };
       res
         .type('html')
         .send(
           linked
-            ? pageFor(
-                'Compte ajouté',
-                `${who} Tu peux maintenant te connecter à Lantern avec lui sur tes autres PC. Tu peux fermer cet onglet et revenir dans Lantern.`,
-                true,
-              )
-            : pageFor(
-                'Lantern est connecté',
-                `${who} Tes livres se synchronisent ; tu peux fermer cet onglet et revenir dans Lantern.`,
-                true,
-              ),
+            ? pageFor(t('signin.page.linked.title'), t('signin.page.linked.text', vars), true)
+            : pageFor(t('signin.page.connected.title'), t('signin.page.connected.text', vars), true),
         );
     } catch (err) {
       res
         .status(err.status || 400)
         .type('html')
-        .send(pageFor('Connexion impossible', `${escape(err.message)} Reviens dans Lantern pour réessayer.`, false));
+        .send(
+          pageFor(t('signin.page.failed.title'), t('signin.page.failed.text', { error: escape(err.message) }), false),
+        );
     }
   });
   app.post(
@@ -287,7 +291,7 @@ export function createApp(hooks = {}) {
     jsonOnly,
     wrap(async () => {
       if (typeof hooks.pickFolder !== 'function')
-        throw Object.assign(new Error('Indique le chemin du dossier.'), { status: 409 });
+        throw Object.assign(new Error(t('server.folderPath')), { status: 409 });
       return { folder: (await hooks.pickFolder('data')) || null };
     }),
   );
@@ -303,7 +307,7 @@ export function createApp(hooks = {}) {
       showWhatsNew: settings.showWhatsNew,
       updates: updater
         ? updater.status()
-        : { state: 'unavailable', available: false, message: "Les mises à jour se font dans l'application de bureau." },
+        : { state: 'unavailable', available: false, message: t('server.updatesDesktopOnly') },
       lastCheck: settings.lastCheck || null,
       whatsNew: await whatsNew(settings),
       // Dossier des données (copie des livres), hors du dossier de l'installation.
@@ -318,6 +322,16 @@ export function createApp(hooks = {}) {
     };
   };
   app.get('/api/settings', wrap(settingsView));
+  // Langue de l'interface : { language, chosen } ; PUT { language } l'enregistre (menus de l'icône compris).
+  app.get(
+    '/api/language',
+    wrap(() => languageView()),
+  );
+  app.put(
+    '/api/language',
+    jsonOnly,
+    wrap((req) => saveLanguage(req.body?.language)),
+  );
   app.put(
     '/api/settings',
     jsonOnly,
@@ -339,8 +353,7 @@ export function createApp(hooks = {}) {
   );
   // Mises à jour (application installée) : rechercher, télécharger, redémarrer pour installer.
   const needUpdater = () => {
-    if (!updater)
-      throw Object.assign(new Error("Les mises à jour se font dans l'application de bureau."), { status: 409 });
+    if (!updater) throw Object.assign(new Error(t('server.updatesDesktopOnly')), { status: 409 });
     return updater;
   };
   app.post(
@@ -364,7 +377,7 @@ export function createApp(hooks = {}) {
     jsonOnly,
     wrap(async () => {
       if (!(await needUpdater().install()))
-        throw Object.assign(new Error("La mise à jour n'est pas encore téléchargée."), { status: 409 });
+        throw Object.assign(new Error(t('server.updateNotDownloaded')), { status: 409 });
       return { installing: true };
     }),
   );
@@ -402,7 +415,7 @@ export function createApp(hooks = {}) {
       if (++windowLog.count > 30) return { logged: false };
       const level = body.level === 'avertissement' ? 'warn' : 'error';
       const text = (value) => (typeof value === 'string' ? value.slice(0, 8000) : '');
-      journal[level](`Fenêtre : ${text(body.message) || 'erreur sans message'}`, text(body.detail));
+      journal[level](t('log.window', { message: text(body.message) || t('log.noMessage') }), text(body.detail));
       return { logged: true };
     }),
   );
@@ -411,7 +424,7 @@ export function createApp(hooks = {}) {
     jsonOnly,
     wrap(async () => {
       const file = journal.logFile();
-      if (!fs.existsSync(file)) journal.info('Journal ouvert depuis Lantern.');
+      if (!fs.existsSync(file)) journal.info(t('log.opened'));
       const target = fs.existsSync(file) ? file : journal.logsDir();
       if (typeof hooks.openFolder === 'function') await hooks.openFolder(target);
       else await openWithSystem(target);
@@ -428,7 +441,7 @@ export function createApp(hooks = {}) {
     jsonOnly,
     wrap(async () => {
       if (typeof hooks.openInBrowser !== 'function')
-        throw Object.assign(new Error('Lantern est déjà ouvert dans le navigateur.'), { status: 409 });
+        throw Object.assign(new Error(t('server.alreadyInBrowser')), { status: 409 });
       await hooks.openInBrowser();
       return { opened: true };
     }),
@@ -558,7 +571,7 @@ export function createApp(hooks = {}) {
     app.use(express.static(dist));
     app.get(/^(?!\/api|\/media|\/decor).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
   } else {
-    app.get('/', (req, res) => res.type('text').send("L'interface n'est pas construite. Lance « npm start »."));
+    app.get('/', (req, res) => res.type('text').send(t('server.notBuilt')));
   }
 
   // Express reconnaît un gestionnaire d'erreurs à ses quatre paramètres : `next` doit rester.
@@ -571,7 +584,7 @@ export function createApp(hooks = {}) {
     const technical = !err.status && !err.statusCode;
     if (status >= 500) journal.error(`${where} :`, err);
     res.status(status).json({
-      error: technical ? friendlyMessage(err) : err.message || 'Erreur inconnue',
+      error: technical ? friendlyMessage(err) : err.message || t('server.unknownError'),
       code: typeof err.code === 'string' ? err.code : undefined,
       committed: err.committed,
       details:
@@ -585,31 +598,31 @@ export function createApp(hooks = {}) {
 }
 
 // Message pour l'utilisateur d'une erreur non prévue (fichier, disque…) : ce qui s'est passé et quoi faire.
+// Clés des messages dans les dictionnaires (friendly.<code>).
 const FRIENDLY = {
-  ENOENT: 'Ce fichier est introuvable : il a peut-être été déplacé ou supprimé en dehors de Lantern.',
-  ENOSPC:
-    "Le disque est plein : libère de la place, puis réessaie. Rien n'a été perdu de ce qui était déjà enregistré.",
-  EACCES:
-    "Lantern n'a pas le droit d'écrire ici (fichier en lecture seule ou dossier protégé). Vérifie les droits du dossier des données, puis réessaie.",
-  EBUSY: 'Un fichier est utilisé par un autre programme : ferme-le, puis réessaie.',
-  EMFILE: 'Trop de fichiers sont ouverts en même temps : réessaie dans un instant.',
+  ENOENT: 'ENOENT',
+  ENOSPC: 'ENOSPC',
+  EACCES: 'EACCES',
+  EPERM: 'EACCES',
+  EBUSY: 'EBUSY',
+  ENOTEMPTY: 'EBUSY',
+  EMFILE: 'EMFILE',
 };
-FRIENDLY.EPERM = FRIENDLY.EACCES;
-FRIENDLY.ENOTEMPTY = FRIENDLY.EBUSY;
 export function friendlyMessage(err) {
-  if (err?.type === 'entity.too.large') return 'Ce fichier est trop gros pour être envoyé à Lantern.';
-  if (err?.type === 'entity.parse.failed')
-    return "Lantern n'a pas compris la requête : recharge la page, puis réessaie.";
-  return (
-    FRIENDLY[err?.code] ||
-    "Une erreur inattendue s'est produite. Elle est notée dans le journal : réessaie, et si elle revient, signale-la (Paramètres › Aide)."
-  );
+  if (err?.type === 'entity.too.large') return t('friendly.tooLarge');
+  if (err?.type === 'entity.parse.failed') return t('friendly.parse');
+  return FRIENDLY[err?.code] ? t(`friendly.${FRIENDLY[err.code]}`) : t('friendly.unexpected');
 }
 
 // Démarre le serveur sur 127.0.0.1 (accessible seulement depuis ton PC). Renvoie le port utilisé.
 export async function startServer(port = 4317, hooks = {}) {
+  await initLanguage().catch((err) => journal.warn(t('log.languageNotRead'), err));
   journal.info(
-    `Lantern ${VERSION} démarre (${hooks.mode === 'desktop' ? 'application' : 'navigateur'}, ${os.type()} ${os.release()}, Node ${process.versions.node}${process.versions.electron ? `, Electron ${process.versions.electron}` : ''}).`,
+    t('log.starting', {
+      version: VERSION,
+      mode: t(hooks.mode === 'desktop' ? 'log.mode.desktop' : 'log.mode.browser'),
+      system: `${os.type()} ${os.release()}, Node ${process.versions.node}${process.versions.electron ? `, Electron ${process.versions.electron}` : ''}`,
+    }),
   );
   await initDataLocation().catch(() => {});
   await initSeenVersion().catch(() => {});

@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { OWNER, REPO, githubToken, ymlField: field } = require('./github.cjs');
+const { t } = require('../server/i18n.cjs');
 
 const programsDir = () =>
   path.join(process.env.LOCALAPPDATA || path.join(app.getPath('home'), 'AppData', 'Local'), 'Programs');
@@ -42,7 +43,7 @@ async function get(url, { token, accept = 'application/vnd.github+json' } = {}) 
       headers: { Accept: accept, 'User-Agent': 'Lantern' },
       signal: AbortSignal.timeout(10 * 60_000),
     });
-  if (!res.ok) throw Object.assign(new Error(`GitHub a répondu ${res.status}`), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(t('github.status', { status: res.status })), { status: res.status });
   return res;
 }
 
@@ -65,7 +66,7 @@ async function downloadInstaller() {
   } catch (err) {
     if (err.status !== 404) throw err;
     token = await githubToken();
-    if (!token) throw new Error('aucun compte GitHub enregistré pour Git sur ce PC', { cause: err });
+    if (!token) throw new Error(t('github.noToken'), { cause: err });
     res = await get(`${API}/releases/latest`, { token });
   }
   const release = await res.json();
@@ -78,7 +79,7 @@ async function downloadInstaller() {
   const sha512 = field(yml, 'sha512');
   const exe = assets.find((a) => a.name === name);
   if (!version || !name || !sha512 || !exe || !/^Lantern-Setup-[\d.]+\.exe$/.test(name))
-    throw new Error('la release ne contient pas d’installeur valide');
+    throw new Error(t('bridge.noInstaller'));
 
   const file = path.join(app.getPath('temp'), name);
   if (fs.existsSync(file) && (await sha512Of(file)) === sha512) return { version, file };
@@ -92,7 +93,7 @@ async function downloadInstaller() {
   }
   if ((await sha512Of(part)) !== sha512) {
     fs.rmSync(part, { force: true });
-    throw new Error('l’installeur téléchargé ne correspond pas à son empreinte');
+    throw new Error(t('bridge.hashMismatch'));
   }
   fs.renameSync(part, file);
   return { version, file };

@@ -18,6 +18,7 @@ import { exclusive } from './git.mjs';
 import { readSettings, writeSettingsPatch } from './settings.mjs';
 import { prepareDataLocation, locationView, retireGitCopy } from './datafolder.mjs';
 import { readAccount, saveAccount, forgetAccount, publicAccount } from './account.mjs';
+import i18n from './i18n.cjs';
 import { createClient, SERVICE_URL } from './cloudapi.mjs';
 import { syncOnce } from './cloudsync.mjs';
 import journal from './journal.cjs';
@@ -55,29 +56,27 @@ let logged = { status: null, message: null };
 function record(status, message, extra = {}) {
   const level = LOGGED[status];
   if (level && (status !== logged.status || message !== logged.message)) {
-    journal[level](`Synchronisation : ${message}`);
+    journal[level](t('log.sync', { message }));
     logged = { status, message };
   } else if (status === 'ok' && logged.status) {
-    if (logged.status !== 'signin') journal.info('Synchronisation rétablie.');
+    if (logged.status !== 'signin') journal.info(t('log.syncRestored'));
     logged = { status: null, message: null };
   }
   return Object.assign(state, { status, message, at: new Date().toISOString(), ...extra });
 }
 
-const plural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+const { t } = i18n;
 
 function describe(r) {
   const here = r.received + r.removedHere;
   const there = r.sent + r.removedThere;
   const parts = [];
-  if (here) parts.push(`${plural(here, 'fichier')} reçu${here > 1 ? 's' : ''}`);
-  if (there) parts.push(`${plural(there, 'fichier')} envoyé${there > 1 ? 's' : ''}`);
-  let text = parts.length ? `${parts.join(', ')}.` : 'Les livres sont à jour.';
-  if (r.conflicts.length)
-    text += ` ${plural(r.conflicts.length, 'fichier')} modifié${r.conflicts.length > 1 ? 's' : ''} sur deux PC : la version de l'autre PC est gardée dans le dossier « conflits ».`;
-  if (r.errors.length) text += ` ${plural(r.errors.length, 'fichier')} n'a pas pu passer : ${r.errors[0].message}`;
-  if (r.skipped.length)
-    text += ` ${plural(r.skipped.length, 'fichier')} ignoré${r.skipped.length > 1 ? 's' : ''} (nom refusé : ${r.skipped[0]}).`;
+  if (here) parts.push(t('sync.received', { count: here }));
+  if (there) parts.push(t('sync.sent', { count: there }));
+  let text = parts.length ? `${parts.join(', ')}.` : t('sync.upToDate');
+  if (r.conflicts.length) text += ` ${t('sync.conflicts', { count: r.conflicts.length })}`;
+  if (r.errors.length) text += ` ${t('sync.errors', { count: r.errors.length, error: r.errors[0].message })}`;
+  if (r.skipped.length) text += ` ${t('sync.skipped', { count: r.skipped.length, name: r.skipped[0] })}`;
   return text;
 }
 
@@ -136,16 +135,16 @@ export function syncBooks({ manual = false } = {}) {
     }
     const account = await readAccount();
     if (!account) {
-      record('signin', 'Connecte-toi avec GitHub ou Google pour synchroniser tes livres entre tes PC.');
+      record('signin', t('sync.signin'));
       return syncView();
     }
     if (manual && !dataDir()) await prepareDataLocation();
     const root = dataDir();
     if (!root) {
-      record('error', locationView().error || 'Le dossier des livres est introuvable : synchronisation impossible.');
+      record('error', locationView().error || t('sync.noFolder'));
       return syncView();
     }
-    record('syncing', 'Synchronisation…', { at: state.at });
+    record('syncing', t('app.sync.syncing'), { at: state.at });
     await writesIdle();
     await exclusive(async () => {
       let changedHere = false;
@@ -172,8 +171,8 @@ export function syncBooks({ manual = false } = {}) {
         } else if (err.reason === 'blocked') record('blocked', err.message);
         else if (err.reason === 'offline') record('offline', err.message);
         else {
-          journal.error('Synchronisation interrompue :', err);
-          record('error', `Synchronisation impossible : ${err.message}`);
+          journal.error(t('log.syncInterrupted'), err);
+          record('error', t('sync.failed', { error: err.message }));
         }
       } finally {
         if (changedHere) bumpGeneration();
@@ -220,7 +219,7 @@ const PROVIDERS = ['github', 'google'];
 export const PROVIDER_NAMES = { github: 'GitHub', google: 'Google' };
 const providerOf = (p) => {
   if (p === undefined || p === null) return 'github';
-  if (!PROVIDERS.includes(p)) throw Object.assign(new Error('Fournisseur de connexion inconnu.'), { status: 400 });
+  if (!PROVIDERS.includes(p)) throw Object.assign(new Error(t('sync.unknownProvider')), { status: 400 });
   return p;
 };
 
@@ -229,7 +228,7 @@ const providerOf = (p) => {
 let pending = null;
 
 function newPending(link) {
-  if (!localPort) throw Object.assign(new Error('Lantern démarre encore : réessaie dans un instant.'), { status: 409 });
+  if (!localPort) throw Object.assign(new Error(t('sync.starting')), { status: 409 });
   const nonce = crypto.randomBytes(24).toString('base64url');
   pending = { nonce, link, until: Date.now() + 10 * MINUTE };
   return nonce;
@@ -261,9 +260,7 @@ export async function startLink({ provider } = {}) {
  */
 export async function completeSignIn(code, nonce) {
   if (!pending || pending.until < Date.now() || typeof nonce !== 'string' || nonce !== pending.nonce)
-    throw Object.assign(new Error('Cette connexion ne vient pas de ce Lantern, ou elle a expiré : relance-la.'), {
-      status: 400,
-    });
+    throw Object.assign(new Error(t('sync.signinExpired')), { status: 400 });
   const { link } = pending;
   pending = null;
   if (link) {
@@ -312,13 +309,13 @@ export async function signOut() {
       .signOut()
       .catch(() => {});
   await forgetAccount();
-  record('signin', 'Ce PC est déconnecté : les livres restent sur ce PC, sans synchronisation.');
+  record('signin', t('sync.signedOut'));
   return accountView();
 }
 
 async function client() {
   const account = await readAccount();
-  if (!account) throw Object.assign(new Error('Pas connecté à la synchronisation.'), { status: 409 });
+  if (!account) throw Object.assign(new Error(t('sync.notConnected')), { status: 409 });
   return createClient({ jeton: account.jeton });
 }
 
@@ -393,8 +390,7 @@ export function retireDriveMode() {
     const from = settings.driveFolder ? path.resolve(settings.driveFolder) : null;
     const to = dataDir();
     if (!to) {
-      driveBlocked =
-        'Le dossier des données est introuvable : les livres du dossier Google Drive ne peuvent pas y être recopiés.';
+      driveBlocked = t('drive.noDataFolder');
       return false;
     }
     if (!from || !(await isDir(path.join(from, 'books')))) {
@@ -403,7 +399,7 @@ export function retireDriveMode() {
         driveBlocked = null;
         return true;
       }
-      driveBlocked = `Le dossier Google Drive ${from} est introuvable (Google Drive est-il lancé ?). Lantern 0.13 ne se synchronise plus par Google Drive : lance Google Drive pour que Lantern recopie tes livres dans son dossier, puis connecte-toi au service.`;
+      driveBlocked = t('drive.missing', { from });
       return false;
     }
     const copied = [];
@@ -417,18 +413,19 @@ export function retireDriveMode() {
         await fs.cp(src, dst, { recursive: true, force: true });
         const [a, b] = await Promise.all([listFiles(src), listFiles(dst)]);
         for (const [rel, size] of a)
-          if (b.get(rel) !== size) throw new Error(`copie incomplète de ${slug}/${rel.split(path.sep).join('/')}`);
+          if (b.get(rel) !== size)
+            throw new Error(t('drive.incomplete', { file: `${slug}/${rel.split(path.sep).join('/')}` }));
         copied.push(slug);
       }
     } catch (err) {
-      driveBlocked = `Les livres du dossier Google Drive ${from} n'ont pas pu être recopiés dans le dossier des données (${err.code || err.message}). Lantern réessaiera au prochain lancement.`;
+      driveBlocked = t('drive.copyFailed', { from, error: err.code || err.message });
       return false;
     }
     await writeSettingsPatch({ syncMode: 'cloud', syncBooks: true, driveFolder: null });
     setDataRoot(to);
     bumpGeneration();
     driveBlocked = null;
-    state.notice = `Lantern ne se synchronise plus par Google Drive : ${copied.length ? `tes livres (${copied.join(', ')}) ont été recopiés depuis ${from} dans le dossier des données` : `le dossier ${from} ne contenait aucun livre`}. Le dossier Google Drive n'a pas été modifié : tu pourras le supprimer quand tes livres seront sur le service. Connecte-toi avec GitHub ou Google pour les synchroniser.`;
+    state.notice = copied.length ? t('drive.copied', { books: copied.join(', '), from }) : t('drive.empty', { from });
     return true;
   });
 }

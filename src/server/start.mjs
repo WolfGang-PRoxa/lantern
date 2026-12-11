@@ -2,6 +2,9 @@
 // L'application installée a son propre serveur (src/desktop/main.cjs) et l'ouvre aussi dans le navigateur
 // (icône de la zone de notification › « Ouvrir dans le navigateur »).
 import { exec } from 'node:child_process';
+import i18n from './i18n.cjs';
+
+const { t } = i18n;
 
 const port = Number(process.env.LANTERN_PORT) || 4317;
 const argv = process.argv.slice(2);
@@ -13,8 +16,8 @@ const hooks = { mode: 'browser' };
 startServer(port, hooks)
   .then((started) => {
     const url = `http://localhost:${started.port}`;
-    console.log(`Lantern est lancé : ${url}`);
-    console.log('Fermer cette fenêtre (ou Ctrl+C) arrête Lantern.');
+    console.log(t('start.running', { url }));
+    console.log(t('start.stop'));
     if (argv.includes('--open')) {
       const cmd =
         process.platform === 'win32'
@@ -27,9 +30,7 @@ startServer(port, hooks)
   })
   .catch((err) => {
     if (err.code === 'EADDRINUSE') {
-      console.error(
-        `Le port ${port} est déjà utilisé : Lantern est peut-être déjà ouvert sur http://localhost:${port}`,
-      );
+      console.error(t('start.portInUse', { port }));
     } else {
       console.error(err);
     }

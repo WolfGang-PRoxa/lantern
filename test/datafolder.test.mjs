@@ -7,9 +7,13 @@ import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { defaultDataFolder, prepareDataLocation, retireGitCopy } from '../src/server/datafolder.mjs';
+
+// Les messages attendus ci-dessous sont ceux de l'interface en français.
+createRequire(import.meta.url)('../src/server/i18n.cjs').setLanguage('fr');
 
 const ENV_KEYS = ['LANTERN_SETTINGS_DIR', 'LANTERN_DOCUMENTS_DIR', 'LANTERN_DATA_DIR', 'LOCALAPPDATA', 'XDG_DATA_HOME'];
 const savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));

@@ -51,11 +51,14 @@ function title(section) {
   return `Version ${section.version}${date ? ` (${date})` : ''}`;
 }
 
-/** Nouveautés depuis `from` jusqu'à `to`, en Markdown (changelog français de l'installation). */
-export async function whatsNewSince(from, to, root = ROOT) {
+/**
+ * Nouveautés depuis `from` jusqu'à `to`, en Markdown, dans la langue de l'interface : CHANGELOG.fr.md en français,
+ * CHANGELOG.md (anglais) sinon.
+ */
+export async function whatsNewSince(from, to, language = 'en', root = ROOT) {
   let changelog;
   try {
-    changelog = await readFile(path.join(root, 'CHANGELOG.fr.md'), 'utf-8');
+    changelog = await readFile(path.join(root, language === 'fr' ? 'CHANGELOG.fr.md' : 'CHANGELOG.md'), 'utf-8');
   } catch {
     return null;
   }

@@ -14,6 +14,9 @@ import fs from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
+import i18n from './i18n.cjs';
+
+const { t } = i18n;
 
 export const STATE_DIR = '.lantern';
 const STATE_FILE = 'synchro.json';
@@ -212,7 +215,7 @@ export async function syncOnce({
         touchHere();
         if (remote) {
           const buf = await client.download(remote);
-          if (hashBuffer(buf) !== remote) throw new Error('contenu reçu altéré');
+          if (hashBuffer(buf) !== remote) throw new Error(t('sync.corrupted'));
           state.fichiers[chemin] = { empreinte: remote, ...(await writeAtomic(file, buf)) };
           result.received++;
         } else {
@@ -266,7 +269,12 @@ export async function syncOnce({
   result.pending = result.errors.length + (result.retry ? 1 : 0);
   await writeState(root, state);
   log(
-    `Synchronisation : ${result.received} reçu(s), ${result.sent} envoyé(s), ${result.removedHere + result.removedThere} supprimé(s), ${result.conflicts.length} conflit(s).`,
+    t('log.syncSummary', {
+      received: result.received,
+      sent: result.sent,
+      removed: result.removedHere + result.removedThere,
+      conflicts: result.conflicts.length,
+    }),
   );
   return result;
 }

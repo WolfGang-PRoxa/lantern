@@ -9,6 +9,7 @@ const { app } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const { OWNER, REPO, githubToken } = require('./github.cjs');
 const journal = require('../server/journal.cjs');
+const { t } = require('../server/i18n.cjs');
 
 const HOUR = 3_600_000;
 // Délai avant la première recherche : le démarrage de Lantern passe avant.
@@ -16,7 +17,7 @@ const FIRST_CHECK = 15_000;
 // En sortie de veille, pas de nouvelle recherche si la dernière date de moins d'une demi-heure.
 const RESUME_GAP = HOUR / 2;
 const INTERVALS = [1, 3, 6, 12, 24];
-const UNAVAILABLE = 'Les mises à jour ne concernent que Lantern installé avec son installeur.';
+const unavailable = () => t('updater.unavailable');
 
 let status = { state: 'idle' };
 let options = { autoUpdate: true, updateInterval: 6, autoDownload: true, installOnQuit: true };
@@ -38,18 +39,17 @@ function setStatus(next) {
 
 /** Échec d'une recherche ou d'un téléchargement : noté dans le journal avec le détail, message court dans Paramètres. */
 function fail(error, extra = {}) {
-  journal.warn('Mise à jour :', error);
+  journal.warn(t('log.update'), error);
   setStatus({ state: 'error', ...extra, message: shortMessage(error) });
 }
 
 /** Message d'erreur lisible : une ligne, sans le détail HTTP. */
 function shortMessage(error) {
-  const text = String(error?.message || error || 'erreur inconnue');
+  const text = String(error?.message || error || t('common.unknownError'));
   if (/ERR_UPDATER_CHANNEL_FILE_NOT_FOUND|ERR_UPDATER_LATEST_VERSION_NOT_FOUND|\b404\b/.test(text))
-    return 'aucune version installable n’a été trouvée sur GitHub.';
-  if (/\b401\b|\b403\b/.test(text)) return 'GitHub a refusé l’accès aux releases de Lantern.';
-  if (/ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|net::ERR_/i.test(text))
-    return 'GitHub est injoignable (connexion Internet ?).';
+    return t('updater.notFound');
+  if (/\b401\b|\b403\b/.test(text)) return t('updater.refused');
+  if (/ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|net::ERR_/i.test(text)) return t('updater.offline');
   const line = text.split('\n')[0].trim();
   return line.length > 160 ? `${line.slice(0, 157)}…` : line;
 }
@@ -117,7 +117,7 @@ function configure(settings) {
 /** Recherche une mise à jour (et la télécharge si autoDownload). Renvoie l'état à la fin de la recherche. */
 function check() {
   if (!available()) {
-    setStatus({ state: 'unavailable', message: UNAVAILABLE });
+    setStatus({ state: 'unavailable', message: unavailable() });
     return Promise.resolve(status);
   }
   if (['downloading', 'downloaded'].includes(status.state)) return Promise.resolve(status);
@@ -132,7 +132,7 @@ function check() {
       const run = async () => {
         const result = await autoUpdater.checkForUpdates();
         // Pas de résultat : electron-updater ne gère pas ce type d'installation (hors installeur Windows).
-        if (!result) setStatus({ state: 'unavailable', message: UNAVAILABLE });
+        if (!result) setStatus({ state: 'unavailable', message: unavailable() });
         result?.downloadPromise?.catch(() => {});
       };
       try {
@@ -178,7 +178,7 @@ function start(settings, hooks = {}) {
   beforeInstall = hooks.beforeInstall || beforeInstall;
   configure(settings);
   if (!available()) {
-    status = { state: 'unavailable', message: UNAVAILABLE };
+    status = { state: 'unavailable', message: unavailable() };
     return;
   }
   if (options.autoUpdate) setTimeout(() => check().catch(() => {}), FIRST_CHECK);

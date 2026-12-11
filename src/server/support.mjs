@@ -10,6 +10,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import i18n from './i18n.cjs';
 
 export const SUPPORT_URL = 'https://buymeacoffee.com/wolfgang_proxa';
 
@@ -61,8 +62,7 @@ export async function supportView() {
 
 /** Masque ou réaffiche le bouton (propriétaire seulement), pour toutes les applications de ce PC. */
 export async function setSupportHidden(hidden) {
-  if (!(await isOwner()))
-    throw Object.assign(new Error('Seul le propriétaire de Lantern peut masquer ce bouton.'), { status: 403 });
+  if (!(await isOwner())) throw Object.assign(new Error(i18n.t('support.ownerOnly')), { status: 403 });
   const pref = await readPref();
   await fs.mkdir(publisherDir(), { recursive: true });
   const tmp = `${prefFile()}.tmp`;

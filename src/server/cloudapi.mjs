@@ -2,6 +2,10 @@
 // Service 1.1.0 ou plus récent pour la connexion avec Google et les comptes liés.
 // LANTERN_SYNC_URL : autre adresse du service (essais avec « wrangler dev »).
 
+import i18n from './i18n.cjs';
+
+const { t } = i18n;
+
 export const SERVICE_URL = (process.env.LANTERN_SYNC_URL || 'https://lantern.romainpiau.dev').replace(/\/+$/, '');
 const TIMEOUT = 60_000;
 
@@ -35,12 +39,20 @@ export function createClient({ jeton = null, base = SERVICE_URL, fetchImpl = glo
         signal: AbortSignal.timeout(timeout),
       });
     } catch {
-      throw new ServiceError('offline', 'Le service de synchronisation ne répond pas (connexion Internet ?).');
+      throw new ServiceError('offline', t('cloud.error.offline'));
     }
     if (res.ok) return raw ? Buffer.from(await res.arrayBuffer()) : res.json();
     const data = await res.json().catch(() => ({}));
     const reason = REASONS[data.code] || (res.status >= 500 ? 'offline' : 'error');
-    throw new ServiceError(reason, data.erreur || `Erreur du service de synchronisation (${res.status}).`, {
+    // Les messages du service sont en français : dans une autre langue, Lantern donne le sien pour chaque cas connu.
+    const known = reason !== 'error' && reason !== 'offline';
+    const message =
+      i18n.language() === 'fr' && data.erreur
+        ? data.erreur
+        : known
+          ? t(`cloud.error.${reason}`)
+          : t('cloud.error.other', { status: res.status });
+    throw new ServiceError(reason, message, {
       status: res.status,
       current: data.actuelle,
     });

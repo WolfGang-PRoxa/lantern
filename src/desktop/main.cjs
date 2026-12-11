@@ -22,6 +22,10 @@ const { pathToFileURL } = require('node:url');
 const bridge = require('./bridge.cjs');
 // Journal d'erreurs (%APPDATA%\Lantern\logs\lantern.log) : chargé en premier pour noter toute erreur non prévue.
 const journal = require('../server/journal.cjs');
+// Langue de l'interface (menus de l'icône, boîtes de dialogue) : la même que celle de la fenêtre.
+const i18n = require('../server/i18n.cjs');
+
+const { t } = i18n;
 
 const ROOT = path.resolve(__dirname, '../..');
 const ICON = path.join(__dirname, 'lantern.png');
@@ -40,11 +44,9 @@ journal.captureProcess(process, {
       .showMessageBox({
         type: 'error',
         title: 'Lantern',
-        message: 'Lantern a rencontré une erreur inattendue',
-        detail:
-          'Tes livres déjà enregistrés ne sont pas touchés. Si quelque chose ne répond plus, quitte Lantern (icône de la zone de notification) puis relance-le.\n\n' +
-          `Le détail est noté dans le journal : ${journal.logFile()}\nPour signaler le problème : Paramètres › Aide › Signaler un problème.`,
-        buttons: ['OK', 'Ouvrir le journal'],
+        message: t('desktop.fatal.title'),
+        detail: t('desktop.fatal.detail', { log: journal.logFile() }),
+        buttons: ['OK', t('errors.openLog')],
         defaultId: 0,
         noLink: true,
       })
@@ -74,7 +76,7 @@ const SPLASH = `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;height:100%;background:#0b1116;color:#dce6ec;font:14px system-ui,'Segoe UI',sans-serif;-webkit-app-region:drag}
 body{display:flex;flex-direction:column;justify-content:center;padding:0 28px;gap:8px}
 b{font-size:18px;letter-spacing:.04em;display:flex;align-items:center;gap:10px}b img{width:32px;height:32px}#s{color:#8ea2ae}
-</style><b><img src="ICON" alt=""> Lantern</b><div id="s">Démarrage…</div>`;
+</style><b><img src="ICON" alt=""> Lantern</b><div id="s">STARTING</div>`;
 
 function showSplash() {
   splash = new BrowserWindow({
@@ -92,7 +94,8 @@ function showSplash() {
   } catch {
     // Sans icône, la fenêtre de démarrage reste lisible.
   }
-  splash.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(SPLASH.replace('ICON', icon))}`);
+  const html = SPLASH.replace('ICON', icon).replace('STARTING', t('desktop.starting'));
+  splash.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
   splash.once('ready-to-show', () => splash && splash.show());
 }
 
@@ -118,25 +121,27 @@ function openInBrowser() {
 function trayMenu() {
   const update = updater ? updater.status() : null;
   return Menu.buildFromTemplate([
-    { label: 'Ouvrir Lantern', click: showWindow },
-    { label: 'Ouvrir dans le navigateur', click: openInBrowser, enabled: Boolean(serverUrl) },
+    { label: t('desktop.tray.open'), click: showWindow },
+    { label: t('settings.startup.browser.open'), click: openInBrowser, enabled: Boolean(serverUrl) },
     ...(update && update.state === 'downloaded'
       ? [
           { type: 'separator' },
           {
-            label: `Redémarrer pour installer la version ${update.version}`,
+            label: t('desktop.tray.restart', { version: update.version }),
             click: () => updater.install().catch(() => {}),
           },
         ]
       : []),
     { type: 'separator' },
-    { label: 'Quitter Lantern', click: () => app.quit() },
+    { label: t('desktop.tray.quit'), click: () => app.quit() },
   ]);
 }
 
 function refreshTray() {
   if (tray && !tray.isDestroyed()) tray.setContextMenu(trayMenu());
 }
+// Langue changée dans Paramètres : le menu de l'icône suit.
+i18n.onChange(refreshTray);
 
 // Icône dans la zone de notification : clic pour ouvrir la fenêtre, menu pour le navigateur, la mise à jour, quitter.
 function createTray() {
@@ -181,18 +186,19 @@ function lockDownSession() {
 
 // Aucune fenêtre ne peut intégrer de <webview> ni ouvrir de fenêtre Electron supplémentaire.
 app.on('child-process-gone', (_e, details) => {
-  if (details.reason !== 'clean-exit') journal.warn(`Processus ${details.type} arrêté (${details.reason}).`);
+  if (details.reason !== 'clean-exit')
+    journal.warn(t('log.processGone', { type: details.type, reason: details.reason }));
 });
 
 app.on('web-contents-created', (_event, contents) => {
   contents.on('will-attach-webview', (event) => event.preventDefault());
   // Fenêtre plantée ou figée : notée dans le journal.
   contents.on('render-process-gone', (_e, details) =>
-    journal.error(`Fenêtre arrêtée (${details.reason}, code ${details.exitCode}).`),
+    journal.error(t('log.windowGone', { reason: details.reason, code: details.exitCode })),
   );
-  contents.on('unresponsive', () => journal.warn('La fenêtre ne répond plus.'));
+  contents.on('unresponsive', () => journal.warn(t('log.unresponsive')));
   contents.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
-    if (isMainFrame && code !== -3) journal.error(`Page non chargée : ${description} (${code}) ${url}`);
+    if (isMainFrame && code !== -3) journal.error(t('log.pageNotLoaded', { description, code, url }));
   });
   contents.setWindowOpenHandler(({ url }) => {
     openOutside(url);
@@ -236,8 +242,8 @@ async function boot() {
     // Paramètres : choix du dossier des données avec la fenêtre de Windows.
     pickFolder: async () => {
       const result = await dialog.showOpenDialog(win, {
-        title: 'Dossier des données de Lantern (livres)',
-        buttonLabel: 'Choisir ce dossier',
+        title: t('desktop.pickFolder.title'),
+        buttonLabel: t('desktop.pickFolder.button'),
         properties: ['openDirectory', 'createDirectory'],
       });
       return result.canceled ? null : result.filePaths[0];
@@ -245,7 +251,7 @@ async function boot() {
     // Paramètres : « Ouvrir le dossier » des données dans l'Explorateur.
     openFolder: async (dir) => {
       const error = await shell.openPath(dir);
-      if (error) throw Object.assign(new Error(`${dir} n'a pas pu être ouvert : ${error}.`), { status: 500 });
+      if (error) throw Object.assign(new Error(t('desktop.openFailed', { dir, error })), { status: 500 });
     },
   });
   server = started.server;
@@ -317,7 +323,7 @@ async function boot() {
 async function finalSync() {
   if (!syncBeforeQuit || syncedBeforeQuit) return;
   syncedBeforeQuit = true;
-  if (tray) tray.setToolTip('Lantern : envoi des derniers changements…');
+  if (tray) tray.setToolTip(t('desktop.tray.sending'));
   await syncBeforeQuit(10_000).catch(() => {});
 }
 
@@ -343,7 +349,7 @@ async function offerInstaller() {
   try {
     installer = await bridge.downloadInstaller();
   } catch (err) {
-    journal.warn('Installeur de la nouvelle version non téléchargé :', err);
+    journal.warn(t('log.installerNotDownloaded'), err);
     return;
   }
   if (!installer) return;
@@ -351,13 +357,9 @@ async function offerInstaller() {
   const { response } = await dialog.showMessageBox(win, {
     type: 'info',
     title: 'Lantern',
-    message: `Lantern ${installer.version} s'installe maintenant comme une application Windows`,
-    detail:
-      "L'installeur est prêt. Il remplace l'ancienne installation : son dossier est renommé « Lantern-ancienne-installation », " +
-      'puis supprimé par la nouvelle version une fois lancée. Les livres et les réglages ne bougent pas.\n\n' +
-      'Lantern envoie les derniers changements, se ferme pendant l’installation (moins d’une minute) puis se relance. ' +
-      'Les versions suivantes se téléchargent ensuite toutes seules (Paramètres › Mises à jour).',
-    buttons: ['Installer maintenant', 'Plus tard'],
+    message: t('desktop.installer.title', { version: installer.version }),
+    detail: t('desktop.installer.detail'),
+    buttons: [t('desktop.installer.now'), t('desktop.installer.later')],
     defaultId: 0,
     cancelId: 1,
     noLink: true,
@@ -367,11 +369,8 @@ async function offerInstaller() {
   try {
     await bridge.runInstaller(installer.file);
   } catch (err) {
-    journal.error("L'installeur n'a pas pu être lancé :", err);
-    dialog.showErrorBox(
-      'Lantern',
-      `L'installeur n'a pas pu être lancé : ${err.message}\n\nIl est ici : ${installer.file}`,
-    );
+    journal.error(t('log.installerNotStarted'), err);
+    dialog.showErrorBox('Lantern', t('desktop.installer.failed', { error: err.message, file: installer.file }));
     // Lantern continue : la synchronisation avant de quitter reste à faire.
     syncedBeforeQuit = false;
     if (tray) tray.setToolTip('Lantern');
@@ -394,12 +393,10 @@ if (!app.requestSingleInstanceLock()) {
     .whenReady()
     .then(boot)
     .catch((err) => {
-      journal.error("Lantern n'a pas pu démarrer :", err);
+      journal.error(t('log.startFailed'), err);
       dialog.showErrorBox(
         'Lantern',
-        `Lantern n'a pas pu démarrer : ${(err && err.message) || err}\n\n` +
-          'Relance Lantern. Si le problème revient, signale-le sur https://github.com/WolfGang-PRoxa/lantern/issues ' +
-          `en joignant le journal :\n${journal.logFile()}`,
+        t('desktop.startFailed', { error: (err && err.message) || err, log: journal.logFile() }),
       );
       app.exit(1);
     });

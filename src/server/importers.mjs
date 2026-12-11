@@ -2,6 +2,9 @@
 // Le texte est repris tel quel ; seule la mise en forme est convertie (italique → *texte*, comme dans Lantern).
 import path from 'node:path';
 import zlib from 'node:zlib';
+import i18n from './i18n.cjs';
+
+const { t } = i18n;
 
 export const IMPORT_EXTENSIONS = ['.txt', '.md', '.markdown', '.docx', '.odt'];
 
@@ -33,7 +36,7 @@ function readZip(buffer) {
       break;
     }
   }
-  if (eocd < 0) throw fail('Fichier illisible : ce n’est pas un document Word ou LibreOffice valide.');
+  if (eocd < 0) throw fail(t('import.unreadable'));
   const count = buffer.readUInt16LE(eocd + 10);
   let p = buffer.readUInt32LE(eocd + 16);
   const entries = new Map();
@@ -59,12 +62,11 @@ function readZip(buffer) {
       try {
         return zlib.inflateRawSync(data, { maxOutputLength: MAX_ENTRY }).toString('utf-8');
       } catch (err) {
-        if (err.code === 'ERR_BUFFER_TOO_LARGE' || err.code === 'ERR_OUT_OF_RANGE')
-          throw fail('Document trop volumineux une fois décompressé.', 413);
-        throw fail('Document illisible : contenu compressé invalide.');
+        if (err.code === 'ERR_BUFFER_TOO_LARGE' || err.code === 'ERR_OUT_OF_RANGE') throw fail(t('import.tooBig'), 413);
+        throw fail(t('import.badCompression'));
       }
     }
-    throw fail('Compression non prise en charge dans ce document.');
+    throw fail(t('import.unsupportedCompression'));
   };
 }
 
@@ -171,8 +173,8 @@ function readOdt(buffer) {
 /** Lit un fichier importé : { text, title, author } (titre et auteur seulement s'ils figurent dans le document). */
 export function readImport(buffer, filename) {
   const ext = path.extname(filename || '').toLowerCase();
-  if (!IMPORT_EXTENSIONS.includes(ext)) throw fail(`Format non pris en charge (${IMPORT_EXTENSIONS.join(', ')}).`, 415);
-  if (!buffer?.length) throw fail('Le fichier est vide.');
+  if (!IMPORT_EXTENSIONS.includes(ext)) throw fail(t('import.format', { formats: IMPORT_EXTENSIONS.join(', ') }), 415);
+  if (!buffer?.length) throw fail(t('import.empty'));
   let result;
   if (ext === '.docx') result = readDocx(buffer);
   else if (ext === '.odt') result = readOdt(buffer);

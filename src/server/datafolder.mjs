@@ -42,6 +42,9 @@ import { git, tryGit, exclusive, mainBranch } from './git.mjs';
 import { seedReferencesFromGit } from './review.mjs';
 import { readSettings, writeSettingsPatch } from './settings.mjs';
 import journal from './journal.cjs';
+import i18n from './i18n.cjs';
+
+const { t } = i18n;
 
 const MINUTE = 60_000;
 const CONFLICTS = 'conflits';
@@ -203,16 +206,16 @@ async function listing(dir, skip = () => false) {
 // Première différence entre deux listes, ou null si elles sont identiques.
 function difference(a, b) {
   for (const [k, v] of a) {
-    if (!b.has(k)) return `${k} manque dans la copie`;
-    if (b.get(k) !== v) return `${k} n'a pas la même taille`;
+    if (!b.has(k)) return t('data.diff.missing', { file: k });
+    if (b.get(k) !== v) return t('data.diff.size', { file: k });
   }
-  for (const k of b.keys()) if (!a.has(k)) return `${k} est en trop dans la copie`;
+  for (const k of b.keys()) if (!a.has(k)) return t('data.diff.extra', { file: k });
   return null;
 }
 
 async function verifySame(from, to, skip) {
   const diff = difference(await listing(from, skip), await listing(to, skip));
-  if (diff) throw new Error(`la copie ne correspond pas à l'original (${diff})`);
+  if (diff) throw new Error(t('data.diff', { diff }));
 }
 
 // Copie un dossier puis vérifie la copie (même liste de fichiers, mêmes tailles).
@@ -331,8 +334,7 @@ const leftoverDirs = async () =>
 async function migrateLegacy(target) {
   const old = LEGACY_DATA_DIR;
   const sha = await git(['rev-parse', 'HEAD'], { cwd: old }).then((o) => o.trim());
-  if (await tryGit(['ls-files', '--unmerged'], { cwd: old }))
-    throw new Error("une fusion est en cours dans l'ancienne copie des livres");
+  if (await tryGit(['ls-files', '--unmerged'], { cwd: old })) throw new Error(t('data.mergeInProgressOld'));
   const branch = await mainBranch();
   const remote = `refs/remotes/origin/${branch}`;
   const hasRemote = !!(await tryGit(['rev-parse', '--verify', '--quiet', remote], { cwd: ROOT }));
@@ -350,7 +352,7 @@ async function migrateLegacy(target) {
     if (existsSync(path.join(old, 'books'))) await copyVerified(path.join(old, 'books'), path.join(staging, 'books'));
     await tryGit(['update-index', '-q', '--refresh'], { cwd: staging });
     const head = await tryGit(['rev-parse', 'HEAD'], { cwd: staging });
-    if (head !== sha) throw new Error('le dernier commit de la copie ne correspond pas');
+    if (head !== sha) throw new Error(t('data.commitMismatch'));
     if (existsSync(LEGACY_CONFLICTS_DIR)) await copyVerified(LEGACY_CONFLICTS_DIR, path.join(staging, CONFLICTS));
     for (const dir of leftovers)
       await copyVerified(
@@ -393,12 +395,9 @@ async function removeLegacy(leftovers = []) {
 async function dropStaleLegacy(target) {
   const moved = await tryGit(['config', '--get', 'lantern.migre-depuis'], { cwd: target });
   const head = await tryGit(['rev-parse', 'HEAD'], { cwd: LEGACY_DATA_DIR });
-  if (!moved || moved !== head)
-    return `L'ancien dossier des livres ${LEGACY_DATA_DIR} est toujours là : il n'est plus utilisé, mais il n'a pas été supprimé car il a changé après le déplacement.`;
+  if (!moved || moved !== head) return t('data.legacy.changed', { folder: LEGACY_DATA_DIR });
   const leftover = await removeLegacy(await leftoverDirs());
-  return leftover
-    ? `L'ancien dossier des livres ${leftover} n'a pas pu être supprimé (fichier ouvert ?). Il n'est plus utilisé.`
-    : null;
+  return leftover ? t('data.legacy.notDeleted', { folder: leftover }) : null;
 }
 
 // ----- Migration depuis Documents (0.10) -----
@@ -418,22 +417,23 @@ async function moveFromDocuments(target) {
     const state = await inspect(target);
     if (state === 'ours') {
       return {
-        notice: `L'ancien dossier des livres ${from} est toujours là, à côté de ${target} : il n'est plus utilisé, mais il n'a pas été supprimé. Le supprimer à la main une fois vérifié que rien n'y manque.`,
+        notice: t('data.documents.stillThere', { from, target }),
       };
     }
-    if (state === 'other') throw new Error(`le dossier ${target} existe déjà et contient d'autres fichiers`);
-    if (await tryGit(['ls-files', '--unmerged'], { cwd: from }))
-      throw new Error('une fusion est en cours dans la copie des livres');
+    if (state === 'other') throw new Error(t('data.targetNotEmpty', { target }));
+    if (await tryGit(['ls-files', '--unmerged'], { cwd: from })) throw new Error(t('data.mergeInProgress'));
     const { leftover } = await moveDir(from, target);
     bumpGeneration();
     return {
-      notice: `Les livres ont été déplacés de ${from} vers ${target} (le dossier Documents n'est plus utilisé).${leftover ? ` L'ancien dossier ${leftover} n'a pas pu être entièrement supprimé (fichier ouvert ?) : il n'est plus utilisé.` : ''}`,
+      notice:
+        t('data.documents.moved', { from, target }) + (leftover ? ` ${t('data.leftover', { folder: leftover })}` : ''),
     };
   } catch (err) {
-    const reason = (err.stderr || err.message || '').trim().split('\n').filter(Boolean).pop() || 'erreur inconnue';
+    const reason =
+      (err.stderr || err.message || '').trim().split('\n').filter(Boolean).pop() || t('common.unknownError');
     return {
       from,
-      error: `Les livres n'ont pas pu être déplacés de ${from} vers ${target} : ${reason}. Rien n'a été supprimé : ils restent pour l'instant dans ${from}. Un autre dossier peut être choisi ci-dessous.`,
+      error: t('data.documents.failed', { from, target, reason }),
     };
   }
 }
@@ -461,7 +461,7 @@ export function prepareDataLocation() {
     if (fromDocuments.error) {
       setDataDir(fromDocuments.from);
       location.error = fromDocuments.error;
-      journal.error('Dossier des données :', fromDocuments.error);
+      journal.error(t('log.dataFolder'), fromDocuments.error);
       setDataRoot(fromDocuments.from);
       return locationView();
     }
@@ -472,23 +472,27 @@ export function prepareDataLocation() {
         setDataDir(target);
         if (legacy) location.notice = (await dropStaleLegacy(target).catch(() => null)) || location.notice;
       } else if (state === 'other') {
-        throw new Error(
-          `le dossier ${target} existe déjà et contient d'autres fichiers. Choisir un autre dossier pour les livres dans Paramètres`,
-        );
+        throw new Error(`${t('data.targetNotEmpty', { target })}. ${t('data.chooseOther')}`);
       } else if (legacy) {
         const leftover = await migrateLegacy(target);
         setDataDir(target);
-        location.notice = `Les livres ont été déplacés dans ${target}, hors du dossier d'installation de Lantern.${leftover ? ` L'ancien dossier ${leftover} n'a pas pu être supprimé (fichier ouvert ?) ; il n'est plus utilisé.` : ''}`;
+        location.notice =
+          t('data.legacy.moved', { target }) + (leftover ? ` ${t('data.leftover', { folder: leftover })}` : '');
       } else {
         await createEmpty(target);
         setDataDir(target);
       }
       await adoptDataFolder(target);
     } catch (err) {
-      const reason = (err.stderr || err.message || '').trim().split('\n').filter(Boolean).pop() || 'erreur inconnue';
+      const reason =
+        (err.stderr || err.message || '').trim().split('\n').filter(Boolean).pop() || t('common.unknownError');
       setDataDir(legacy ? LEGACY_DATA_DIR : null);
-      location.error = `Les livres n'ont pas pu être placés dans ${target} : ${reason}. Rien n'a été supprimé : ils restent pour l'instant dans le dossier de l'installation (${legacy ? LEGACY_DATA_DIR : path.join(ROOT, 'books')}).`;
-      journal.error(`Dossier des données ${target} :`, err);
+      location.error = t('data.legacy.failed', {
+        target,
+        reason,
+        folder: legacy ? LEGACY_DATA_DIR : path.join(ROOT, 'books'),
+      });
+      journal.error(t('log.dataFolderTarget', { target }), err);
     }
     setDataRoot(dataDir() || ROOT);
     return locationView();
@@ -497,44 +501,30 @@ export function prepareDataLocation() {
 
 // Vérifie le dossier choisi dans Paramètres pour les données.
 async function checkNewFolder(folder) {
-  if (typeof folder !== 'string' || !folder.trim()) throw httpError(400, 'Choisis un dossier.');
-  if (!path.isAbsolute(folder.trim()))
-    throw httpError(400, 'Indique le chemin complet du dossier (par exemple D:\\Lantern).');
+  if (typeof folder !== 'string' || !folder.trim()) throw httpError(400, t('data.check.choose'));
+  if (!path.isAbsolute(folder.trim())) throw httpError(400, t('data.check.absolute'));
   const dir = path.resolve(folder.trim());
-  if (within(dir, ROOT))
-    throw httpError(
-      400,
-      "Ce dossier est dans celui de l'installation de Lantern, que la désinstallation efface : choisis-en un autre.",
-    );
+  if (within(dir, ROOT)) throw httpError(400, t('data.check.insideInstall'));
   const settings = await readSettings().catch(() => ({}));
   if (settings.driveFolder && (within(dir, settings.driveFolder) || within(settings.driveFolder, dir)))
-    throw httpError(400, 'Ce dossier est mêlé à l’ancien dossier Google Drive des livres : choisis-en un autre.');
+    throw httpError(400, t('data.check.drive'));
   const current = dataDir();
   if (current && current !== LEGACY_DATA_DIR) {
-    if (samePath(dir, current)) throw httpError(400, 'Les livres sont déjà dans ce dossier.');
-    if (within(dir, current))
-      throw httpError(400, 'Ce dossier est à l’intérieur du dossier actuel des livres : choisis-en un autre.');
+    if (samePath(dir, current)) throw httpError(400, t('data.check.same'));
+    if (within(dir, current)) throw httpError(400, t('data.check.insideCurrent'));
   }
   const state = await inspect(dir).catch((err) => {
-    throw httpError(400, `Dossier inaccessible : ${err.code || err.message}.`);
+    throw httpError(400, t('data.check.inaccessible', { error: err.code || err.message }));
   });
-  if (state === 'ours')
-    throw httpError(
-      400,
-      `Le dossier ${dir} contient déjà une copie des livres de Lantern : choisis un dossier vide ou qui n'existe pas encore.`,
-    );
-  if (state === 'other')
-    throw httpError(
-      400,
-      `Le dossier ${dir} n'est pas vide : choisis un dossier vide ou qui n'existe pas encore (Lantern le crée).`,
-    );
+  if (state === 'ours') throw httpError(400, t('data.check.alreadyOurs', { dir }));
+  if (state === 'other') throw httpError(400, t('data.check.notEmpty', { dir }));
   try {
     await fs.mkdir(path.dirname(dir), { recursive: true });
     const probe = path.join(path.dirname(dir), `.lantern-test-${process.pid}`);
     await fs.writeFile(probe, 'ok');
     await fs.rm(probe, { force: true });
   } catch (err) {
-    throw httpError(400, `Lantern ne peut pas écrire dans ${path.dirname(dir)} : ${err.code || err.message}.`);
+    throw httpError(400, t('data.check.notWritable', { dir: path.dirname(dir), error: err.code || err.message }));
   }
   return dir;
 }
@@ -566,9 +556,7 @@ export async function changeDataFolder(folder, { waitFor = () => Promise.resolve
       Object.assign(location, {
         folder: dir,
         error: null,
-        notice: leftover
-          ? `Les livres sont maintenant dans ${dir}. L'ancien dossier ${leftover} n'a pas pu être entièrement supprimé (fichier ouvert ?) : il n'est plus utilisé.`
-          : `Les livres sont maintenant dans ${dir}.`,
+        notice: t('data.moved', { dir }) + (leftover ? ` ${t('data.leftover', { folder: leftover })}` : ''),
       });
       return { retry: false };
     }).then(async ({ retry }) => {
@@ -587,7 +575,7 @@ export async function changeDataFolder(folder, { waitFor = () => Promise.resolve
 /** Ouvre le dossier des données en service dans l'explorateur de fichiers (Paramètres › « Ouvrir le dossier »). */
 export async function openDataFolder({ opener } = {}) {
   const dir = dataDir() || location.folder;
-  if (!dir || !existsSync(dir)) throw httpError(404, "Le dossier des livres n'existe pas encore.");
+  if (!dir || !existsSync(dir)) throw httpError(404, t('data.notYet'));
   if (typeof opener === 'function') await opener(dir);
   else await openWithSystem(dir);
   return { folder: dir };
@@ -599,12 +587,7 @@ export function openWithSystem(target) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, [target], { detached: true, stdio: 'ignore', windowsHide: false });
     child.once('error', (err) =>
-      reject(
-        httpError(
-          500,
-          `${target} n'a pas pu être ouvert (${err.code || err.message}) : ouvre-le depuis l'Explorateur.`,
-        ),
-      ),
+      reject(httpError(500, t('data.openFailed', { target, error: err.code || err.message }))),
     );
     child.once('spawn', () => {
       child.unref();

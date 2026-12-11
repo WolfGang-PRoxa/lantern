@@ -1,6 +1,7 @@
 // Journal d'erreurs de Lantern (standard « Erreurs et logs ») : %APPDATA%\Lantern\logs\lantern.log sous Windows,
 // ~/.config/lantern/logs/lantern.log ailleurs (dossier des réglages, voir settingsDir dans settings.mjs).
-// Une ligne par entrée : date et heure locales, niveau (ERREUR, AVERTISSEMENT, INFO), version de Lantern, message.
+// Une ligne par entrée : date et heure locales, niveau (ERROR, WARNING, INFO en anglais ; ERREUR, AVERTISSEMENT, INFO en
+// français), version de Lantern, message. Le journal est écrit dans la langue de l'interface (i18n.cjs).
 // Environ 1 Mo par fichier, trois fichiers en rotation (lantern.log, lantern.1.log, lantern.2.log). journal.json, dans
 // le dossier des réglages, garde les 100 dernières entrées. Rien de secret n'y entre : clés, jetons, codes, en-têtes
 // d'autorisation, adresses e-mail et nom du compte Windows dans les chemins sont masqués avant l'écriture.
@@ -8,13 +9,15 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const i18n = require('./i18n.cjs');
 
 const MAX_SIZE = 1024 * 1024;
 const FILES = 3;
 const JSON_ENTRIES = 100;
 const JSON_MESSAGE = 2000;
 const MAX_LINE = 16 * 1024;
-const LEVELS = { erreur: 'ERREUR', avertissement: 'AVERTISSEMENT', info: 'INFO' };
+// Niveaux : clés log.level.<niveau> des dictionnaires.
+const LEVELS = { erreur: 'log.level.error', avertissement: 'log.level.warning', info: 'log.level.info' };
 
 let version = null;
 function appVersion() {
@@ -68,7 +71,8 @@ const PATTERNS = [
 function redact(text) {
   let out = String(text ?? '');
   for (const [re, by] of PATTERNS) out = out.replace(re, by);
-  return out;
+  // Marques dans la langue du journal.
+  return out.replaceAll(HIDDEN, i18n.t('log.hidden')).replaceAll('[utilisateur]', i18n.t('log.user'));
 }
 
 // ----- Écriture -----
@@ -78,7 +82,7 @@ function describe(value) {
   if (value instanceof Error) {
     let text = value.stack || `${value.name}: ${value.message}`;
     if (value.code && !text.includes(String(value.code))) text += ` (${value.code})`;
-    if (value.cause) text += `\nCause : ${describe(value.cause)}`;
+    if (value.cause) text += `\n${i18n.t('log.cause', { cause: describe(value.cause) })}`;
     return text;
   }
   if (typeof value === 'string') return value;
@@ -144,11 +148,11 @@ function write(level, message, detail) {
     const now = new Date();
     const more = describe(detail);
     let text = redact(more ? `${message} ${more}` : String(message)).replace(/\r/g, '');
-    if (text.length > MAX_LINE) text = `${text.slice(0, MAX_LINE)}… (coupé)`;
+    if (text.length > MAX_LINE) text = `${text.slice(0, MAX_LINE)}… ${i18n.t('log.cut')}`;
     const key = `${level}|${text}`;
     if (key === last.key && now - last.at < 5000) return;
     last = { key, at: now.getTime() };
-    const line = `${stamp(now)} [${LEVELS[level]}] ${appVersion()} ${text.replace(/\n/g, '\n    ')}\n`;
+    const line = `${stamp(now)} [${i18n.t(LEVELS[level])}] ${appVersion()} ${text.replace(/\n/g, '\n    ')}\n`;
     if (echo) (level === 'info' ? console.log : console.error)(line.trimEnd());
     fs.mkdirSync(logsDir(), { recursive: true });
     rotate(Buffer.byteLength(line));
@@ -181,14 +185,15 @@ function report({ mode } = {}) {
   const v = process.versions;
   const system = `${os.type()} ${os.release()} (${os.arch()})`;
   const lines = tail(200);
+  const t = i18n.t;
   return [
-    `Lantern ${appVersion()}${mode ? ` (${mode === 'desktop' ? 'application' : 'navigateur'})` : ''}`,
-    `Système : ${system}`,
+    `Lantern ${appVersion()}${mode ? ` (${t(mode === 'desktop' ? 'log.mode.desktop' : 'log.mode.browser')})` : ''}`,
+    t('log.report.system', { system }),
     v.electron ? `Electron ${v.electron}, Node ${v.node}` : `Node ${v.node}`,
     '',
-    `Journal (${lines.length} dernières lignes) :`,
+    t('log.report.lines', { count: lines.length }),
     '```',
-    ...(lines.length ? lines : ['(vide)']),
+    ...(lines.length ? lines : [t('log.report.empty')]),
     '```',
   ].join('\n');
 }
@@ -196,10 +201,10 @@ function report({ mode } = {}) {
 /** Erreurs non prévues du processus : écrites dans le journal. `onFatal` décide de la suite (quitter, prévenir…). */
 function captureProcess(proc = process, { onFatal } = {}) {
   proc.on('uncaughtException', (err) => {
-    error('Erreur non prévue :', err);
+    error(i18n.t('log.uncaught'), err);
     if (onFatal) onFatal(err);
   });
-  proc.on('unhandledRejection', (reason) => warn('Promesse rejetée sans traitement :', reason));
+  proc.on('unhandledRejection', (reason) => warn(i18n.t('log.unhandledRejection', { error: '' }).trim(), reason));
 }
 
 module.exports = {

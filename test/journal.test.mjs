@@ -10,6 +10,8 @@ import { createApp, friendlyMessage } from '../src/server/index.mjs';
 
 const require = createRequire(import.meta.url);
 const journal = require('../src/server/journal.cjs');
+// Les messages attendus ci-dessous sont ceux de l'interface en français.
+require('../src/server/i18n.cjs').setLanguage('fr');
 
 const saved = process.env.LANTERN_SETTINGS_DIR;
 let tmp;
