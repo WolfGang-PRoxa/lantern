@@ -6,6 +6,18 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+The interface in English by default, French still available.
+
+### Added
+
+- **Interface language**: English or French. A new installation asks on first launch, with the system's language preselected; the choice can be changed in Settings › General › Language and applies right away to the window, the tray menu, update messages, the startup screen and the error log. A Lantern installed before 0.15 stays in French without asking.
+- English chapter headings ("Chapter 3") are recognised like French ones. A new book takes the interface's language, which sets the word used for new chapters ("Chapter 2" or "Chapitre 2"); the text of books is never translated.
+
+### Changed
+
+- Dates and sizes follow the interface language (British format in English). "What's new" reads `CHANGELOG.md` in English, `CHANGELOG.fr.md` in French.
+- Interface texts move to `src/locales/en.json` and `src/locales/fr.json`, shared by the window, the local server and the desktop app.
+
 ## [0.14.0] - 2026-12-06
 
 An error log, understandable error messages and a way to report a problem.

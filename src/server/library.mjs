@@ -3,7 +3,10 @@
 // Le texte n'est réécrit que lorsque l'auteur enregistre une modification dans l'éditeur.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { LICENSES, findLicense, licenseText } from './licenses.mjs';
+import { licenses, findLicense, licenseText } from './licenses.mjs';
+import i18n from './i18n.cjs';
+
+const { t } = i18n;
 import { ROOT, dataRoot } from './paths.mjs';
 
 export { ROOT };
@@ -14,7 +17,7 @@ const SAFE_ID = /^[a-z0-9][a-z0-9_-]*$/i;
 
 export function assertSafeId(id) {
   if (typeof id !== 'string' || !SAFE_ID.test(id)) {
-    const err = new Error(`Identifiant invalide : ${id}`);
+    const err = new Error(t('server.invalidId', { id }));
     err.status = 400;
     throw err;
   }
@@ -50,15 +53,15 @@ export async function listBooks() {
       // Dossier sans book.json : ignoré.
     }
   }
-  return books.sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+  return books.sort((a, b) => a.title.localeCompare(b.title, i18n.locale()));
 }
 
 // Titre affiché : un livre commencé sans titre s'appelle « Sans titre » en attendant.
-const titleOf = (meta) => (meta.title?.trim() ? { title: meta.title } : { title: 'Sans titre', untitled: true });
+const titleOf = (meta) => (meta.title?.trim() ? { title: meta.title } : { title: t('book.untitled'), untitled: true });
 
 // Titres reconnus comme débuts de chapitre : « Prologue », « Chapitre 3 : … »… ou n'importe quel titre écrit sur une
 // ligne qui commence par « # » (un titre choisi librement en renommant un chapitre, par exemple « # Le départ »).
-const HEADING = /^\s*(Exposition|Prologue|[ÉE]pilogue|Chap(?:itre)?\.?\s*\d+)\b/i;
+const HEADING = /^\s*(Exposition|Prologue|[ÉE]pilogue|Chap(?:itre|ter)?\.?\s*\d+)\b/i;
 const FREE_HEADING = /^#[ \t]+(\S.*)$/;
 
 const cleanHeading = (title) => title.trim().replace(/\s*:\s*$/, '');
@@ -82,7 +85,14 @@ export function splitChapters(lines) {
   // Texte sans titre de chapitre (livre importé ou tout juste commencé) : tout le texte forme un seul bloc modifiable.
   if (!chapters.length)
     return [
-      { index: 0, title: 'Texte', headingLine: 0, startLine: 1, endLine: Math.max(1, lines.length), implicit: true },
+      {
+        index: 0,
+        title: t('chapter.implicit'),
+        headingLine: 0,
+        startLine: 1,
+        endLine: Math.max(1, lines.length),
+        implicit: true,
+      },
     ];
   return chapters.map((c, i) => ({
     index: i,
@@ -123,6 +133,8 @@ export async function getBook(slug) {
     ...meta,
     ...titleOf(meta),
     author: meta.author || '',
+    // Langue du texte du livre (vérification orthographique, titres des nouveaux chapitres, LICENSE.md).
+    language: meta.language || 'fr',
     details: cleanDetails(meta.details),
     style: cleanStyle(meta.style),
     license: describeLicense(meta.license),
@@ -179,12 +191,13 @@ async function freeSlug(title) {
  * Le dossier garde son nom même si le titre change ensuite.
  */
 export async function createBook({ title, author, details, text, language } = {}) {
-  const t = cleanLine(title);
-  const slug = await freeSlug(t);
+  const cleanTitle = cleanLine(title);
+  const slug = await freeSlug(cleanTitle);
   const dir = path.join(booksDir(), slug);
   await fs.mkdir(dir, { recursive: true });
-  const body = typeof text === 'string' && text.trim() ? text.replace(/\r\n?/g, '\n') : 'Chapitre 1\n\n';
-  const meta = { title: t, author: cleanLine(author), language: cleanLine(language, 10) || 'fr', text: `${slug}.txt` };
+  const lang = cleanLine(language, 10) || i18n.language();
+  const body = typeof text === 'string' && text.trim() ? text.replace(/\r\n?/g, '\n') : `${chapterWord(lang)} 1\n\n`;
+  const meta = { title: cleanTitle, author: cleanLine(author), language: lang, text: `${slug}.txt` };
   const d = cleanDetails(details);
   if (Object.keys(d).length) meta.details = d;
   await fs.writeFile(path.join(dir, meta.text), body.endsWith('\n') ? body : body + '\n', 'utf-8');
@@ -207,33 +220,37 @@ export async function saveDetails(slug, { title, author, details } = {}) {
   return getBook(slug);
 }
 
+// Mot des titres de chapitre ajoutés par Lantern, dans la langue du livre : « Chapitre 3 » ou « Chapter 3 ».
+// Les deux sont reconnus quelle que soit la langue (HEADING).
+const chapterWord = (lang) => (/^en\b/i.test(lang || '') ? 'Chapter' : 'Chapitre');
+
 /**
- * Ajoute un chapitre vide « Chapitre N » à la fin du texte.
+ * Ajoute un chapitre vide « Chapitre N » (« Chapter N » pour un livre en anglais) à la fin du texte.
  * Si le texte n'a encore aucun titre de chapitre, ce qui est déjà écrit devient le chapitre 1.
  */
 export async function addChapter(slug) {
-  const t = await readText(slug);
-  const chapters = splitChapters(t.lines);
-  const lines = [...t.lines];
+  const doc = await readText(slug);
+  const chapters = splitChapters(doc.lines);
+  const lines = [...doc.lines];
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   // Numéro suivant : après le plus grand « Chapitre N », et après le nombre de chapitres hors prologue et
   // épilogue (des chapitres renommés librement n'ont plus de numéro).
-  const numbers = chapters.map((c) => Number(c.title.match(/^chap(?:itre)?\.?\s*(\d+)/i)?.[1] || 0));
+  const numbers = chapters.map((c) => Number(c.title.match(/^chap(?:itre|ter)?\.?\s*(\d+)/i)?.[1] || 0));
   const counted = chapters.filter((c) => !c.implicit && !/^(Exposition|Prologue|[ÉE]pilogue)\b/i.test(c.title)).length;
   let n = Math.max(0, counted, ...numbers) + 1;
   if (chapters[0].implicit) {
     if (lines.length) {
-      lines.unshift('Chapitre 1', '');
+      lines.unshift(`${chapterWord(doc.meta.language)} 1`, '');
       n = 2;
     } else n = 1;
   }
   if (lines.length) lines.push('');
-  lines.push(`Chapitre ${n}`, '');
-  await fs.writeFile(t.file, lines.join(t.eol) + t.eol, 'utf-8');
+  lines.push(`${chapterWord(doc.meta.language)} ${n}`, '');
+  await fs.writeFile(doc.file, lines.join(doc.eol) + doc.eol, 'utf-8');
   return getBook(slug);
 }
 
-export const listLicenses = () => LICENSES;
+export const listLicenses = () => licenses();
 
 // Associe une licence à un livre : enregistrée dans book.json et rédigée dans LICENSE.md.
 export async function saveLicense(slug, { id, holder, year }) {
@@ -242,11 +259,11 @@ export async function saveLicense(slug, { id, holder, year }) {
   const meta = await readJson(metaFile);
   const y = String(year || new Date().getFullYear()).trim();
   if (!/^\d{4}(-\d{4})?$/.test(y)) {
-    const err = new Error('Année invalide (ex. 2026 ou 2025-2026)');
+    const err = new Error(t('server.invalidYear'));
     err.status = 400;
     throw err;
   }
-  const text = licenseText({ id, holder, year: y }, meta.title);
+  const text = licenseText({ id, holder, year: y }, meta.title, meta.language || 'fr');
   await fs.writeFile(path.join(dir, 'LICENSE.md'), text, 'utf-8');
   meta.license = { id, holder: String(holder).trim(), year: y, file: 'LICENSE.md' };
   await writeJson(metaFile, meta);
@@ -256,51 +273,50 @@ export async function saveLicense(slug, { id, holder, year }) {
 // Renomme un chapitre : seule sa ligne de titre change, le corps du chapitre et le nombre de lignes restent les mêmes
 // (les numéros de ligne du storyboard ne bougent donc pas). `original` doit être le titre actuel.
 export async function renameChapter(slug, index, { original, title } = {}) {
-  const t = await readText(slug);
-  const chapter = splitChapters(t.lines)[index];
+  const doc = await readText(slug);
+  const chapter = splitChapters(doc.lines)[index];
   const fail = (status, message) => Object.assign(new Error(message), { status });
-  if (!chapter) throw fail(404, 'Chapitre introuvable');
-  if (chapter.implicit) throw fail(400, "Ce texte n'a pas encore de chapitre : ajoute-en un avant de le renommer.");
-  if (typeof title !== 'string') throw fail(400, 'Titre manquant');
-  if (chapter.title !== original)
-    throw fail(409, 'Le titre de ce chapitre a changé depuis son ouverture. Recharge la page avant de le renommer.');
+  if (!chapter) throw fail(404, t('server.chapterNotFound'));
+  if (chapter.implicit) throw fail(400, t('server.rename.noChapter'));
+  if (typeof title !== 'string') throw fail(400, t('server.rename.missing'));
+  if (chapter.title !== original) throw fail(409, t('server.rename.changed'));
   const wanted = cleanHeading(
     title
       .replace(/[\r\n\t]+/g, ' ')
       .replace(/^\s*#+\s*/, '')
       .replace(/\s{2,}/g, ' '),
   );
-  if (!wanted) throw fail(400, 'Le titre du chapitre ne peut pas être vide.');
-  if (wanted.length > 200) throw fail(400, 'Titre trop long (200 caractères au plus).');
+  if (!wanted) throw fail(400, t('server.rename.empty'));
+  if (wanted.length > 200) throw fail(400, t('server.rename.tooLong'));
   if (wanted === chapter.title) return getBook(slug);
-  const lines = [...t.lines];
+  const lines = [...doc.lines];
   lines[chapter.headingLine - 1] = headingFor(wanted);
-  await fs.writeFile(t.file, lines.join(t.eol) + (t.endsWithEol ? t.eol : ''), 'utf-8');
+  await fs.writeFile(doc.file, lines.join(doc.eol) + (doc.endsWithEol ? doc.eol : ''), 'utf-8');
   return getBook(slug);
 }
 
 // Remplace le corps d'un chapitre par le texte saisi par l'auteur.
 // `original` doit correspondre au texte actuel, sinon on refuse (le fichier a changé ailleurs).
 export async function saveChapter(slug, index, { original, text }) {
-  const t = await readText(slug);
-  const chapter = splitChapters(t.lines)[index];
+  const doc = await readText(slug);
+  const chapter = splitChapters(doc.lines)[index];
   if (!chapter) {
-    const err = new Error('Chapitre introuvable');
+    const err = new Error(t('server.chapterNotFound'));
     err.status = 404;
     throw err;
   }
-  const current = t.lines.slice(chapter.startLine - 1, chapter.endLine).join('\n');
+  const current = doc.lines.slice(chapter.startLine - 1, chapter.endLine).join('\n');
   if (current !== original) {
-    const err = new Error('Le texte a changé depuis son ouverture. Recharge la page avant de modifier.');
+    const err = new Error(t('server.textChanged'));
     err.status = 409;
     throw err;
   }
   const next = [
-    ...t.lines.slice(0, chapter.startLine - 1),
+    ...doc.lines.slice(0, chapter.startLine - 1),
     ...text.replace(/\r\n/g, '\n').split('\n'),
-    ...t.lines.slice(chapter.endLine),
+    ...doc.lines.slice(chapter.endLine),
   ];
-  await fs.writeFile(t.file, next.join(t.eol) + (t.endsWithEol ? t.eol : ''), 'utf-8');
+  await fs.writeFile(doc.file, next.join(doc.eol) + (doc.endsWithEol ? doc.eol : ''), 'utf-8');
   return getBook(slug);
 }
 
@@ -317,7 +333,7 @@ function parseFrontMatter(src) {
 
 // Le bloc descriptif à injecter dans les prompts : premier bloc de code après un titre « Bloc à coller ».
 function extractPromptBlock(body) {
-  const m = body.match(/^#+[^\n]*Bloc à coller[^\n]*\n[\s\S]*?```[^\n]*\n([\s\S]*?)\n```/m);
+  const m = body.match(/^#+[^\n]*(?:Bloc à coller|Block to paste)[^\n]*\n[\s\S]*?```[^\n]*\n([\s\S]*?)\n```/m);
   return m ? m[1].trim() : '';
 }
 
@@ -355,7 +371,7 @@ export async function getBible(slug) {
     });
   }
   const order = { style: 0, personnage: 1, creature: 2, lieu: 3, objet: 4 };
-  entries.sort((a, b) => (order[a.type] ?? 9) - (order[b.type] ?? 9) || a.name.localeCompare(b.name, 'fr'));
+  entries.sort((a, b) => (order[a.type] ?? 9) - (order[b.type] ?? 9) || a.name.localeCompare(b.name, i18n.locale()));
   return entries;
 }
 
@@ -380,7 +396,7 @@ export async function saveStoryboard(slug, data) {
     ) &&
     (data.remarks === undefined || Array.isArray(data.remarks));
   if (!valid) {
-    const err = new Error('Storyboard invalide');
+    const err = new Error(t('server.invalidStoryboard'));
     err.status = 400;
     throw err;
   }
@@ -397,14 +413,14 @@ export async function addShotImage(slug, shotId, { buffer, contentType, filename
   assertSafeId(shotId);
   const ext = IMAGE_EXT[contentType];
   if (!ext) {
-    const err = new Error('Format non pris en charge (PNG, JPEG, WebP ou GIF)');
+    const err = new Error(t('server.imageFormat'));
     err.status = 415;
     throw err;
   }
   const board = await getStoryboard(slug);
   const shot = board.scenes.flatMap((s) => s.shots || []).find((s) => s.id === shotId);
   if (!shot) {
-    const err = new Error('Plan introuvable');
+    const err = new Error(t('server.shotNotFound'));
     err.status = 404;
     throw err;
   }
@@ -431,14 +447,14 @@ export const IMAGE_FILE = /^[A-Za-z0-9_-]+\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
 export async function deleteShotImage(slug, shotId, file) {
   assertSafeId(shotId);
   if (typeof file !== 'string' || !IMAGE_FILE.test(file) || !file.startsWith(`${shotId}/`)) {
-    const err = new Error('Image invalide');
+    const err = new Error(t('server.invalidImage'));
     err.status = 400;
     throw err;
   }
   const board = await getStoryboard(slug);
   const shot = board.scenes.flatMap((s) => s.shots || []).find((s) => s.id === shotId);
   if (!shot) {
-    const err = new Error('Plan introuvable');
+    const err = new Error(t('server.shotNotFound'));
     err.status = 404;
     throw err;
   }
@@ -502,7 +518,7 @@ export async function saveStyle(slug, input) {
 export async function saveDecorImage(slug, { buffer, contentType, filename }) {
   const ext = IMAGE_EXT[contentType];
   if (!ext) {
-    const err = new Error('Format non pris en charge (PNG, JPEG, WebP ou GIF)');
+    const err = new Error(t('server.imageFormat'));
     err.status = 415;
     throw err;
   }

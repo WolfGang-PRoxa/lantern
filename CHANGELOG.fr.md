@@ -6,6 +6,18 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+L'interface en anglais par défaut, le français toujours proposé.
+
+### Ajouts
+
+- **Langue de l'interface** : anglais ou français. Une nouvelle installation la demande au premier lancement, la langue du système étant présélectionnée ; elle se change dans Paramètres › Général › Langue et s'applique aussitôt à la fenêtre, au menu de la zone de notification, aux messages de mise à jour, à l'écran de démarrage et au journal d'erreurs. Un Lantern installé avant la 0.15 reste en français sans rien demander.
+- Les titres de chapitre anglais (« Chapter 3 ») sont reconnus comme les titres français. Un nouveau livre prend la langue de l'interface, qui fixe le mot des nouveaux chapitres (« Chapitre 2 » ou « Chapter 2 ») ; le texte des livres n'est jamais traduit.
+
+### Améliorations
+
+- Les dates et les tailles suivent la langue de l'interface (format britannique en anglais). Les Nouveautés lisent `CHANGELOG.md` en anglais, `CHANGELOG.fr.md` en français.
+- Les textes de l'interface passent dans `src/locales/en.json` et `src/locales/fr.json`, partagés par la fenêtre, le serveur local et l'appli de bureau.
+
 ## [0.14.0] - 2026-12-06
 
 Un journal d'erreurs, des messages d'erreur compréhensibles et un moyen de signaler un problème.

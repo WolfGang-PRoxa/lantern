@@ -15,6 +15,10 @@ Relancer l'installeur répare ou met à jour l'installation existante, sans touc
 
 **Passage depuis la version 0.11 ou avant** (Lantern installé comme une copie Git du dépôt, installeur Inno Setup) : l'ancienne installation se met à jour en 0.12 comme d'habitude, puis la 0.12 télécharge le nouvel installeur (empreinte vérifiée avec le `latest.yml` de la release) et propose **Installer maintenant**. L'installeur ferme l'ancien Lantern, renomme son dossier en `Lantern-ancienne-installation` (rien n'est supprimé à ce moment), retire l'ancienne entrée des applications installées et le raccourci « Lantern (navigateur) », puis installe Lantern. Une fois lancée, la nouvelle version supprime `Lantern-ancienne-installation` et reporte le lancement avec Windows sur `Lantern.exe`. Les livres (`%LOCALAPPDATA%\Lantern\donnees`) et les réglages (`%APPDATA%\Lantern`) ne bougent pas. Si ce dossier contient encore des livres d'une version 0.7 ou plus ancienne (`.lantern-livres`), il est gardé. Une copie de développement ailleurs (`npm run desktop`) n'est jamais concernée.
 
+### Langue
+
+L'interface de Lantern est en anglais ou en français. Au premier lancement d'une nouvelle installation, Lantern demande laquelle utiliser, la langue du système étant présélectionnée ; elle se change à tout moment dans **Paramètres › Général › Langue** (enregistrée sous `language` dans `%APPDATA%\Lantern\settings.json`). Un Lantern installé avant la version 0.15 reste en français sans rien demander. Le texte des livres n'est jamais traduit ; un nouveau livre prend la langue de l'interface, qui fixe le mot des nouveaux chapitres (« Chapitre 2 » ou « Chapter 2 »), et les titres dans les deux langues sont reconnus. Les textes de l'interface sont dans `src/locales/en.json` (référence) et `src/locales/fr.json`.
+
 ### Dossier des livres
 
 Les livres de ce PC (textes, bible, storyboard, images déposées sur les plans) ne sont pas rangés avec l'application mais dans le **dossier des données**, `%LOCALAPPDATA%\Lantern\donnees` par défaut (à côté de l'application, `%LOCALAPPDATA%\Programs\Lantern`, mais en dehors ; les réglages restent dans `%APPDATA%\Lantern`) :

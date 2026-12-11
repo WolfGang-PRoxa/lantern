@@ -15,6 +15,10 @@ Running the installer again repairs or updates the existing installation, withou
 
 **Moving from version 0.11 or earlier** (Lantern installed as a Git copy of the repository, Inno Setup installer): the old installation updates itself to 0.12 as before, then 0.12 downloads the new installer (its checksum checked against the release's `latest.yml`) and offers **Install now**. The installer closes the old Lantern, renames its folder to `Lantern-ancienne-installation` (nothing is deleted at that point), removes the old entry from installed apps and the "Lantern (navigateur)" shortcut, then installs Lantern. Once launched, the new version deletes `Lantern-ancienne-installation` and moves launch with Windows over to `Lantern.exe`. Books (`%LOCALAPPDATA%\Lantern\donnees`) and settings (`%APPDATA%\Lantern`) do not move. If that folder still holds books from version 0.7 or earlier (`.lantern-livres`), it is kept. A development copy elsewhere (`npm run desktop`) is never affected.
 
+### Language
+
+Lantern's interface is in English or French. On the first launch of a new installation, Lantern asks which one to use, with the system's language preselected; it can be changed at any time in **Settings › General › Language** (saved as `language` in `%APPDATA%\Lantern\settings.json`). A Lantern installed before version 0.15 stays in French without asking. The text of books is never translated; a new book takes the interface's language, which sets the word used for new chapters ("Chapter 2" or "Chapitre 2"), and headings in both languages are recognised. Interface texts live in `src/locales/en.json` (reference) and `src/locales/fr.json`.
+
 ### Books folder
 
 This PC's books (texts, bible, storyboard, images dropped on shots) are not stored with the application but in the **data folder**, `%LOCALAPPDATA%\Lantern\donnees` by default (next to the application, `%LOCALAPPDATA%\Programs\Lantern`, but outside it; settings stay in `%APPDATA%\Lantern`):
