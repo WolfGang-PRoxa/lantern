@@ -2,6 +2,8 @@
 // le détail technique reste disponible avec « Copier les détails », et le journal de Lantern note les erreurs non
 // prévues (celles du serveur y sont déjà, celles de la fenêtre y sont envoyées par /api/log).
 
+import { formatDate, t } from './i18n';
+
 type Failure = { message: string; details: string; at: number };
 
 // Dernières requêtes refusées : le bandeau d'erreur retrouve le détail de son message (souvent précédé d'un contexte,
@@ -16,7 +18,7 @@ export function noteFailure(message: string, details: string) {
 /** Détail technique pour un message affiché : celui de la requête refusée qu'il cite, sinon le message lui-même. */
 export function detailsFor(text: string): string {
   const found = [...failures].reverse().find((f) => f.message && text.includes(f.message));
-  const when = new Date(found?.at || Date.now()).toLocaleString('fr-FR');
+  const when = formatDate(found?.at || Date.now());
   return [`Lantern · ${when}`, text, found?.details].filter(Boolean).join('\n');
 }
 
@@ -39,7 +41,7 @@ export async function openLog(): Promise<void> {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    const message = data.error || "Le journal n'a pas pu être ouvert.";
+    const message = data.error || t('errors.logNotOpened');
     noteFailure(message, data.details || '');
     throw new Error(message);
   }
@@ -82,6 +84,6 @@ export function captureWindowErrors() {
   });
   window.addEventListener('unhandledrejection', (event) => {
     const [message, stack] = describe(event.reason);
-    logToJournal(`Promesse rejetée sans traitement : ${message}`, stack, 'avertissement');
+    logToJournal(t('log.unhandledRejection', { error: message }), stack, 'avertissement');
   });
 }

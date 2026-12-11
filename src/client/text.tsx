@@ -72,7 +72,7 @@ export function lineKind(line: string): LineKind {
   const t = line.trim();
   if (!t) return 'empty';
   if (t.startsWith('*')) return 'direction';
-  if (t.startsWith('—') || t.startsWith('«')) return 'dialogue';
+  if (t.startsWith('—') || t.startsWith('«') || t.startsWith('“')) return 'dialogue';
   return 'text';
 }
 

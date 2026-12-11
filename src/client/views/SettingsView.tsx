@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import type { Account, Provider, Settings, Support, SyncState, Trash, UpdateState } from '../types';
 import { copyText, openLog } from '../errors';
+import { LANGUAGES, formatDate, formatSize, language, setLanguage, t, type Language } from '../i18n';
 
 // onSynced : des livres ont peut-être été reçus, l'application vérifie s'il faut les relire.
 type Props = { onError: (msg: string) => void; onSynced?: () => void };
 
-const formatDate = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : '';
+const longDate = (iso: string | null | undefined) =>
+  iso ? formatDate(iso, { dateStyle: 'long', timeStyle: 'short' }) : '';
 
 function Switch({
   checked,
@@ -42,27 +43,33 @@ function Switch({
 // Fréquence de la recherche automatique des mises à jour (heures).
 const UPDATE_INTERVALS = [1, 3, 6, 12, 24];
 const intervalLabel = (h: number) =>
-  h === 1 ? 'Toutes les heures' : h === 24 ? 'Une fois par jour' : `Toutes les ${h} heures`;
+  h === 1
+    ? t('settings.updates.hourly')
+    : h === 24
+      ? t('settings.updates.daily')
+      : t('settings.updates.everyHours', { h });
 
 // Phrase décrivant l'état des mises à jour.
 function updateLine(u: UpdateState, s: Settings): string {
   switch (u.state) {
     case 'checking':
-      return 'Recherche d’une mise à jour…';
+      return t('settings.updates.checking');
     case 'up-to-date':
-      return 'Lantern est à jour.';
+      return t('settings.updates.upToDate');
     case 'available':
-      return s.autoDownload ? `Version ${u.version} disponible : téléchargement…` : `Version ${u.version} disponible.`;
+      return t(s.autoDownload ? 'settings.updates.availableDownloading' : 'settings.updates.available', {
+        version: u.version ?? '',
+      });
     case 'downloading':
-      return `Téléchargement de la version ${u.version ?? ''} : ${u.percent ?? 0} %`;
+      return t('settings.updates.downloading', { version: u.version ?? '', percent: u.percent ?? 0 });
     case 'downloaded':
-      return s.installOnQuit
-        ? `Version ${u.version} prête : elle s’installe à la fermeture de Lantern, ou tout de suite avec « Redémarrer pour installer ».`
-        : `Version ${u.version} prête : « Redémarrer pour installer ».`;
+      return t(s.installOnQuit ? 'settings.updates.readyOnQuit' : 'settings.updates.ready', {
+        version: u.version ?? '',
+      });
     case 'error':
-      return `La mise à jour n’a pas abouti : ${u.message ?? 'erreur inconnue'}`;
+      return t('settings.updates.failed', { error: u.message ?? t('common.unknownError') });
     case 'unavailable':
-      return u.message ?? 'Mises à jour indisponibles.';
+      return u.message ?? t('settings.updates.unavailable');
     default:
       return '';
   }
@@ -76,12 +83,7 @@ const PROVIDERS: { id: Provider; name: string }[] = [
 ];
 const providerName = (p?: Provider) => PROVIDERS.find((x) => x.id === p)?.name || 'GitHub';
 
-const formatBytes = (n: number) =>
-  n >= 1024 ** 3
-    ? `${(n / 1024 ** 3).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Go`
-    : n >= 1024 ** 2
-      ? `${(n / 1024 ** 2).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`
-      : `${Math.max(1, Math.round(n / 1024))} Ko`;
+const formatBytes = (n: number) => formatSize(Math.max(1024, n));
 
 /**
  * Compte de synchronisation (service de Lantern) : connexion avec GitHub ou Google, comptes de connexion liés, espace
@@ -172,24 +174,20 @@ function CloudAccount({
       api.syncState().then(onSync, () => {});
     });
 
-  if (!account) return <p className="meta">Lecture du compte…</p>;
+  if (!account) return <p className="meta">{t('settings.account.loading')}</p>;
 
   if (!account.connected)
     return (
       <div className="cloud-account">
         <div className="setting-row">
           <span className="setting-text">
-            <span>{waiting ? 'Connexion en cours : termine-la dans le navigateur…' : "Ce PC n'est pas connecté."}</span>
-            <span className="meta">
-              Connecte-toi avec le même compte GitHub ou Google sur chacun de tes PC : leurs livres se retrouvent
-              ensemble. La page de connexion s'ouvre dans le navigateur ; Lantern n'y demande que ton identité (nom de
-              compte GitHub ou adresse e-mail Google), aucun accès à tes dépôts, à tes e-mails ni à tes fichiers.
-            </span>
+            <span>{waiting ? t('settings.account.signingIn') : t('settings.account.notConnected')}</span>
+            <span className="meta">{t('settings.account.signInHint')}</span>
           </span>
           <span className="button-group">
             {PROVIDERS.map((p) => (
               <button key={p.id} className="primary" onClick={() => signIn(p.id)} disabled={!!busy}>
-                Se connecter avec {p.name}
+                {t('settings.account.signInWith', { provider: p.name })}
               </button>
             ))}
           </span>
@@ -211,18 +209,18 @@ function CloudAccount({
         <span className="setting-text">
           <span className={SYNC_OK.has(sync.status) ? '' : 'status-bad'}>
             {busy === 'sync' || sync.status === 'syncing'
-              ? 'Synchronisation…'
-              : sync.message || 'Pas encore synchronisé depuis le lancement.'}
+              ? t('app.sync.syncing')
+              : sync.message || t('settings.sync.notYet')}
           </span>
           <span className="meta">
-            Compte : <strong>{account.compte?.login}</strong>
-            {sync.at && ` · dernière synchronisation le ${formatDate(sync.at)}`}
+            {t('settings.account.account')} <strong>{account.compte?.login}</strong>
+            {sync.at && ` · ${t('settings.sync.last', { date: longDate(sync.at) })}`}
           </span>
           {account.online === false && account.message && <span className="meta">{account.message}</span>}
         </span>
         <span className="button-group">
           <button className="ghost" onClick={syncNow} disabled={!!busy || sync.status === 'syncing'}>
-            Synchroniser maintenant
+            {t('settings.sync.now')}
           </button>
         </span>
       </div>
@@ -232,23 +230,25 @@ function CloudAccount({
             <span style={{ width: `${Math.min(100, (used / quota) * 100)}%` }} />
           </div>
           <span className="meta">
-            {formatBytes(used)} utilisés sur {formatBytes(quota)}
+            {t('settings.account.quota', { used: formatBytes(used), quota: formatBytes(quota) })}
           </span>
         </div>
       )}
       {identities.length > 0 && (
         <>
-          <h3>Comptes de connexion</h3>
+          <h3>{t('settings.account.identities')}</h3>
           <ul className="device-list">
             {identities.map((i) => (
               <li key={i.id}>
                 <span className="setting-text">
                   <span>{i.nom}</span>
-                  <span className="meta">Compte {providerName(i.fournisseur)}</span>
+                  <span className="meta">
+                    {t('settings.account.provider', { provider: providerName(i.fournisseur) })}
+                  </span>
                 </span>
                 {identities.length > 1 && (
                   <button className="ghost small" onClick={() => removeIdentity(i.id)} disabled={!!busy}>
-                    Retirer
+                    {t('style.image.remove')}
                   </button>
                 )}
               </li>
@@ -256,14 +256,18 @@ function CloudAccount({
           </ul>
           <p className="meta">
             {identities.length > 1
-              ? "Chacun de ces comptes mène à tes livres : sur un autre PC, tu peux te connecter avec l'un ou l'autre."
-              : `Ajoute un compte ${missing.map((p) => p.name).join(' ou ') || 'de plus'} pour pouvoir aussi te connecter avec lui sur tes autres PC.`}
+              ? t('settings.account.identities.many')
+              : missing.length
+                ? t('settings.account.identities.addOne', {
+                    provider: missing.map((p) => p.name).join(` ${t('common.or')} `),
+                  })
+                : t('settings.account.identities.addMore')}
           </p>
           {missing.length > 0 && (
             <div className="button-group">
               {missing.map((p) => (
                 <button key={p.id} className="ghost" onClick={() => link(p.id)} disabled={!!busy || !!waiting}>
-                  Ajouter un compte {p.name}
+                  {t('settings.account.link', { provider: p.name })}
                 </button>
               ))}
             </div>
@@ -272,20 +276,20 @@ function CloudAccount({
       )}
       {account.appareils && account.appareils.length > 0 && (
         <>
-          <h3>PC connectés</h3>
+          <h3>{t('settings.account.devices')}</h3>
           <ul className="device-list">
             {account.appareils.map((d) => (
               <li key={d.id}>
                 <span className="setting-text">
                   <span>
                     {d.nom}
-                    {d.id === thisDevice && <span className="meta"> · ce PC</span>}
+                    {d.id === thisDevice && <span className="meta"> · {t('settings.account.thisPc')}</span>}
                   </span>
-                  <span className="meta">Vu le {formatDate(d.vu)}</span>
+                  <span className="meta">{t('settings.account.seen', { date: longDate(d.vu) })}</span>
                 </span>
                 {d.id !== thisDevice && (
                   <button className="ghost small" onClick={() => removeDevice(d.id)} disabled={!!busy}>
-                    Déconnecter
+                    {t('settings.account.disconnect')}
                   </button>
                 )}
               </li>
@@ -295,25 +299,18 @@ function CloudAccount({
       )}
       <div className="button-group">
         <button className="ghost" onClick={trash ? () => setTrash(null) : showTrash} disabled={busy === 'trash'}>
-          {trash ? 'Masquer la corbeille' : 'Corbeille'}
+          {trash ? t('settings.trash.hide') : t('settings.trash')}
         </button>
         <button className="ghost" onClick={signOut} disabled={!!busy}>
-          Déconnecter ce PC
+          {t('settings.account.signOut')}
         </button>
       </div>
       {waiting && (
-        <p className="meta">
-          {waiting === 'link'
-            ? 'Ajout du compte en cours : termine-le dans le navigateur…'
-            : 'Connexion en cours : termine-la dans le navigateur…'}
-        </p>
+        <p className="meta">{waiting === 'link' ? t('settings.account.linking') : t('settings.account.signingIn')}</p>
       )}
       {trash && (
         <div className="trash">
-          <p className="meta">
-            Fichiers supprimés depuis moins de {trash.jours} jours, sur l'un de tes PC. « Récupérer » les remet en place
-            sur tous.
-          </p>
+          <p className="meta">{t('settings.trash.hint', { days: trash.jours })}</p>
           {trash.fichiers.length ? (
             <ul className="device-list">
               {trash.fichiers.map((f) => (
@@ -321,17 +318,17 @@ function CloudAccount({
                   <span className="setting-text">
                     <span className="trash-path">{f.chemin.replace(/^books\//, '')}</span>
                     <span className="meta">
-                      Supprimé le {formatDate(f.modifie)} · {formatBytes(f.taille)}
+                      {t('settings.trash.deleted', { date: longDate(f.modifie) })} · {formatBytes(f.taille)}
                     </span>
                   </span>
                   <button className="ghost small" onClick={() => restore(f.chemin)} disabled={!!busy}>
-                    Récupérer
+                    {t('settings.trash.restore')}
                   </button>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="meta">La corbeille est vide.</p>
+            <p className="meta">{t('settings.trash.empty')}</p>
           )}
         </div>
       )}
@@ -348,15 +345,11 @@ function HelpCard({ settings, onError }: { settings: Settings; onError: (message
       const { text, issueUrl } = await api.report();
       const copied = await copyText(text);
       const body = copied
-        ? 'Décris ici ce que tu faisais et ce qui s’est passé.\n\nDétails de Lantern (colle-les ici avec Ctrl+V, puis relis-les avant d’envoyer : la page est publique) :\n\n'
-        : `Décris ici ce que tu faisais et ce qui s’est passé.\n\nLantern ${settings.version}`;
-      const url = `${issueUrl}?title=${encodeURIComponent('Problème : ')}&body=${encodeURIComponent(body)}`;
+        ? t('settings.help.issueBody.copied')
+        : t('settings.help.issueBody', { version: settings.version });
+      const url = `${issueUrl}?title=${encodeURIComponent(t('settings.help.issueTitle'))}&body=${encodeURIComponent(body)}`;
       window.open(url, '_blank', 'noopener');
-      setState(
-        copied
-          ? 'Les détails sont copiés : colle-les dans la page GitHub qui vient de s’ouvrir (compte GitHub nécessaire).'
-          : 'La page GitHub est ouverte, mais la copie des détails a été refusée : joins le journal (bouton ci-dessous).',
-      );
+      setState(copied ? t('settings.help.copied') : t('settings.help.notCopied'));
     } catch (e) {
       onError((e as Error).message);
     }
@@ -364,26 +357,23 @@ function HelpCard({ settings, onError }: { settings: Settings; onError: (message
   const open = () => openLog().catch((e) => onError((e as Error).message));
   return (
     <section className="settings-card">
-      <h2>Aide</h2>
+      <h2>{t('settings.help')}</h2>
       <div className="setting-row">
         <span className="setting-text">
-          <span>Signaler un problème</span>
-          <span className="meta">
-            Copie la version, le système et les dernières lignes du journal (sans clé, jeton ni adresse e-mail), puis
-            ouvre une page GitHub pour décrire le problème.
-          </span>
+          <span>{t('settings.help.report')}</span>
+          <span className="meta">{t('settings.help.report.hint')}</span>
         </span>
         <button className="ghost" onClick={report}>
-          Signaler un problème
+          {t('settings.help.report')}
         </button>
       </div>
       <div className="setting-row">
         <span className="setting-text">
-          <span>Journal d’erreurs</span>
+          <span>{t('settings.help.log')}</span>
           <span className="meta">{settings.logFile}</span>
         </span>
         <button className="ghost" onClick={open}>
-          Ouvrir le journal
+          {t('errors.openLog')}
         </button>
       </div>
       {state && <p className="meta">{state}</p>}
@@ -511,6 +501,22 @@ export default function SettingsView({ onError, onSynced }: Props) {
     }
   };
 
+  // Langue de l'interface : affichée tout de suite, puis enregistrée (menus de l'icône et messages compris).
+  const changeLanguage = async (next: Language) => {
+    const previous = language();
+    setLanguage(next);
+    setSaving('language');
+    try {
+      await api.setLanguage(next);
+      setSettings(await api.settings());
+    } catch (e) {
+      setLanguage(previous);
+      onError((e as Error).message);
+    } finally {
+      setSaving('');
+    }
+  };
+
   const openInBrowser = async () => {
     try {
       await api.openInBrowser();
@@ -519,37 +525,59 @@ export default function SettingsView({ onError, onSynced }: Props) {
     }
   };
 
-  if (!settings) return <div className="loading">Chargement…</div>;
+  if (!settings) return <div className="loading">{t('common.loading')}</div>;
   const { version, autostart, updates } = settings;
 
   return (
     <div className="settings">
-      <h1>Paramètres</h1>
-      <p className="hint">Ces réglages concernent seulement ce PC.</p>
+      <h1>{t('app.settings')}</h1>
+      <p className="hint">{t('settings.thisPc')}</p>
 
       <section className="settings-card">
-        <h2>Mises à jour</h2>
+        <h2>{t('settings.general')}</h2>
+        <label className="setting">
+          <span className="setting-text">
+            <span>{t('settings.general.language')}</span>
+            <span className="meta">{t('settings.general.language.hint')}</span>
+          </span>
+          <select
+            className="setting-select"
+            value={language()}
+            disabled={saving === 'language'}
+            onChange={(e) => changeLanguage(e.target.value as Language)}
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.id} value={l.id} lang={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+
+      <section className="settings-card">
+        <h2>{t('settings.updates')}</h2>
         <div className="setting-row">
           <span className="setting-text">
-            <span>Version installée : {version}</span>
+            <span>{t('settings.updates.installed', { version })}</span>
             {updateLine(updates, settings) && (
               <span className={updates.state === 'error' ? 'status-bad' : 'meta'}>{updateLine(updates, settings)}</span>
             )}
             {settings.lastCheck && updates.state !== 'checking' && (
-              <span className="meta">Dernière recherche le {formatDate(settings.lastCheck.at)}</span>
+              <span className="meta">{t('settings.updates.lastCheck', { date: longDate(settings.lastCheck.at) })}</span>
             )}
           </span>
           {updates.available && (
             <span className="button-group">
               {updates.state === 'downloaded' && (
                 <button className="primary" onClick={() => updateAction('install')} disabled={!!updating}>
-                  {updating === 'install' ? 'Installation…' : 'Redémarrer pour installer'}
+                  {updating === 'install' ? t('settings.updates.installing') : t('settings.updates.restart')}
                 </button>
               )}
               {(updates.state === 'available' || (updates.state === 'error' && updates.version)) &&
                 !settings.autoDownload && (
                   <button className="primary" onClick={() => updateAction('download')} disabled={!!updating}>
-                    Télécharger
+                    {t('settings.updates.download')}
                   </button>
                 )}
               <button
@@ -557,7 +585,7 @@ export default function SettingsView({ onError, onSynced }: Props) {
                 onClick={() => updateAction('check')}
                 disabled={!!updating || updateBusy || updates.state === 'downloaded'}
               >
-                {updates.state === 'checking' ? 'Recherche…' : 'Rechercher maintenant'}
+                {updates.state === 'checking' ? t('settings.updates.searching') : t('settings.updates.checkNow')}
               </button>
             </span>
           )}
@@ -566,15 +594,15 @@ export default function SettingsView({ onError, onSynced }: Props) {
           <progress className="update-progress" max={100} value={updates.percent ?? 0} />
         )}
         <Switch
-          label="Rechercher les mises à jour automatiquement"
-          hint="Au lancement de Lantern, puis à intervalle régulier et à la sortie de veille. Seules les versions publiées (releases) sont proposées."
+          label={t('settings.updates.auto')}
+          hint={t('settings.updates.auto.hint')}
           checked={settings.autoUpdate}
           disabled={!updates.available || saving === 'autoUpdate'}
           onChange={(v) => save('autoUpdate', v)}
         />
         <label className={!updates.available || !settings.autoUpdate ? 'setting disabled' : 'setting'}>
           <span className="setting-text">
-            <span>Fréquence de la recherche</span>
+            <span>{t('settings.updates.interval')}</span>
           </span>
           <select
             className="setting-select"
@@ -590,82 +618,66 @@ export default function SettingsView({ onError, onSynced }: Props) {
           </select>
         </label>
         <Switch
-          label="Télécharger les mises à jour en arrière-plan"
-          hint="Seuls les morceaux modifiés de l’application sont téléchargés. Désactivé : le bouton « Télécharger » apparaît quand une version est trouvée."
+          label={t('settings.updates.autoDownload')}
+          hint={t('settings.updates.autoDownload.hint')}
           checked={settings.autoDownload}
           disabled={!updates.available || saving === 'autoDownload'}
           onChange={(v) => save('autoDownload', v)}
         />
         <Switch
-          label="Installer à la fermeture de Lantern"
-          hint="La mise à jour téléchargée s’installe quand Lantern se ferme (« Quitter Lantern »). « Redémarrer pour installer » l’installe tout de suite, ici ou depuis l’icône de la zone de notification."
+          label={t('settings.updates.installOnQuit')}
+          hint={t('settings.updates.installOnQuit.hint')}
           checked={settings.installOnQuit}
           disabled={!updates.available || saving === 'installOnQuit'}
           onChange={(v) => save('installOnQuit', v)}
         />
         <Switch
-          label="Afficher les nouveautés après une mise à jour"
+          label={t('settings.updates.whatsNew')}
           checked={settings.showWhatsNew}
           disabled={saving === 'showWhatsNew'}
           onChange={(v) => save('showWhatsNew', v)}
         />
-        <p className="meta">
-          Les livres (dossier des données) et ces réglages ne sont jamais touchés par une mise à jour ni par une
-          désinstallation.
-        </p>
+        <p className="meta">{t('settings.updates.safe')}</p>
       </section>
 
       <section className="settings-card">
-        <h2>Synchronisation des livres</h2>
-        <p className="meta">
-          Chaque enregistrement (texte, storyboard, images, bible…) part quelques secondes plus tard et arrive sur tes
-          autres PC connectés au même compte : au lancement de Lantern, puis toutes les cinq minutes. Les livres sont
-          gardés sur le service de Lantern (lantern.romainpiau.dev), 1 Go par compte. Si un fichier a été modifié sur
-          deux PC à la fois, rien n'est perdu : la version de ce PC est gardée, celle de l'autre PC est mise de côté
-          dans le dossier « conflits ».
-        </p>
+        <h2>{t('app.sync.title')}</h2>
+        <p className="meta">{t('settings.sync.hint')}</p>
         <CloudAccount sync={settings.sync} onSync={setSync} onError={onError} />
         {settings.sync.conflicts.length > 0 && (
           <div className="update-result warn-box">
-            <p>
-              Ces fichiers ont été modifiés sur deux PC à la fois. Rien n'est perdu : la version de ce PC est gardée,
-              celle de l'autre PC est mise de côté dans le dossier <code>conflits</code> du dossier des livres, pour y
-              reprendre ce qui manque :
-            </p>
+            <p>{t('settings.sync.conflicts')}</p>
             <ul>
               {settings.sync.conflicts.map((f) => (
                 <li key={f}>{f}</li>
               ))}
             </ul>
             <button className="ghost" onClick={openDataFolder}>
-              Ouvrir le dossier des livres
+              {t('settings.sync.openFolder')}
             </button>
           </div>
         )}
       </section>
 
       <section className="settings-card">
-        <h2>Dossier des livres</h2>
+        <h2>{t('settings.data')}</h2>
         <div className="setting-row">
           <span className="setting-text">
             <span>
               <code>{settings.dataFolder.active || settings.dataFolder.folder}</code>
               {settings.dataFolder.active && settings.dataFolder.active === settings.dataFolder.defaultFolder && (
-                <span className="meta"> · par défaut</span>
+                <span className="meta"> · {t('settings.data.default')}</span>
               )}
             </span>
-            <span className="meta">
-              Les livres de ce PC (textes, storyboard, images, bible…) vivent ici, hors du dossier d'installation de
-              Lantern : désinstaller ou réinstaller Lantern ne les efface pas.
-            </span>
+            <span className="meta">{t('settings.data.hint')}</span>
           </span>
           {!dataOpen && (
             <span className="button-group">
               <button className="ghost" onClick={openDataFolder} disabled={movingData}>
-                Ouvrir le dossier
+                {t('settings.data.open')}
               </button>
               <button className="ghost" onClick={() => setDataOpen(true)} disabled={movingData}>
-                Changer de dossier
+                {t('settings.data.change')}
               </button>
             </span>
           )}
@@ -674,7 +686,7 @@ export default function SettingsView({ onError, onSynced }: Props) {
         {dataOpen && (
           <div className="drive-folder">
             <label className="field">
-              Nouveau dossier pour les livres (vide ou pas encore créé)
+              {t('settings.data.new')}
               <span className="drive-input">
                 <input
                   value={dataInput}
@@ -684,33 +696,30 @@ export default function SettingsView({ onError, onSynced }: Props) {
                 />
                 {settings.canPickFolder && (
                   <button className="ghost" onClick={pickDataFolder} disabled={movingData}>
-                    Parcourir…
+                    {t('settings.data.browse')}
                   </button>
                 )}
               </span>
             </label>
             {settings.dataFolder.defaultFolder && settings.dataFolder.active !== settings.dataFolder.defaultFolder && (
               <p className="meta">
-                Dossier par défaut :{' '}
+                {t('settings.data.defaultFolder')}{' '}
                 <button className="link" onClick={() => setDataInput(settings.dataFolder.defaultFolder as string)}>
                   {settings.dataFolder.defaultFolder}
                 </button>
               </p>
             )}
-            <p className="meta">
-              Les livres y sont déplacés : copiés, vérifiés (même liste de fichiers, mêmes tailles), puis supprimés de
-              l'ancien dossier. Rien ne reste en double.
-            </p>
+            <p className="meta">{t('settings.data.move.hint')}</p>
             <div className="button-group">
               <button
                 className="primary"
                 onClick={() => moveData(dataInput.trim() || null)}
                 disabled={movingData || !dataInput.trim() || dataInput.trim() === settings.dataFolder.active}
               >
-                {movingData ? 'Déplacement…' : 'Déplacer les livres ici'}
+                {movingData ? t('settings.data.moving') : t('settings.data.move')}
               </button>
               <button className="ghost" onClick={() => setDataOpen(false)} disabled={movingData}>
-                Annuler
+                {t('common.cancel')}
               </button>
             </div>
           </div>
@@ -718,14 +727,10 @@ export default function SettingsView({ onError, onSynced }: Props) {
       </section>
 
       <section className="settings-card">
-        <h2>Démarrage</h2>
+        <h2>{t('settings.startup')}</h2>
         <Switch
-          label="Lancer Lantern au démarrage de Windows"
-          hint={
-            autostart.available
-              ? "Lantern démarre en arrière-plan à l'ouverture de la session. Fermer sa fenêtre la laisse aussi ouverte en arrière-plan : son icône dans la zone de notification la rouvre."
-              : autostart.reason
-          }
+          label={t('settings.startup.autostart')}
+          hint={autostart.available ? t('settings.startup.autostart.hint') : autostart.reason}
           checked={autostart.enabled}
           disabled={!autostart.available || saving === 'autostart'}
           onChange={(v) => save('autostart', v)}
@@ -733,14 +738,11 @@ export default function SettingsView({ onError, onSynced }: Props) {
         {settings.canOpenInBrowser && (
           <div className="setting-row">
             <span className="setting-text">
-              <span>Ouvrir Lantern dans le navigateur</span>
-              <span className="meta">
-                Les mêmes livres, dans le navigateur habituel, tant que Lantern est lancé (aussi depuis l’icône de la
-                zone de notification).
-              </span>
+              <span>{t('settings.startup.browser')}</span>
+              <span className="meta">{t('settings.startup.browser.hint')}</span>
             </span>
             <button className="ghost" onClick={openInBrowser}>
-              Ouvrir dans le navigateur
+              {t('settings.startup.browser.open')}
             </button>
           </div>
         )}
@@ -748,10 +750,10 @@ export default function SettingsView({ onError, onSynced }: Props) {
       <HelpCard settings={settings} onError={onError} />
       {support?.canHide && (
         <section className="settings-card">
-          <h2>Soutien</h2>
+          <h2>{t('settings.support')}</h2>
           <Switch
-            label="Masquer le bouton « Soutenir » (Buy Me a Coffee)"
-            hint="Réglage réservé au propriétaire de Lantern. Il vaut pour toutes les applications de WolfGang-PRoxa sur ce PC qui ont ce bouton."
+            label={t('settings.support.hide')}
+            hint={t('settings.support.hide.hint')}
             checked={support.hidden}
             disabled={saving === 'support'}
             onChange={toggleSupport}

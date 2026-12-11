@@ -16,6 +16,7 @@ import type {
   Trash,
 } from './types';
 import { noteFailure } from './errors';
+import { t, type Language } from './i18n';
 
 // Version des données des livres vue par l'interface (elle change quand des livres arrivent d'un autre PC).
 // Envoyée avec chaque écriture : le serveur refuse d'écrire par-dessus des données plus récentes.
@@ -37,14 +38,14 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     res = await fetch(url, init);
   } catch (e) {
     // Serveur local arrêté (Lantern fermé pendant que la page reste ouverte dans le navigateur, par exemple).
-    const message = 'Lantern ne répond pas : il a peut-être été fermé. Relance Lantern, puis réessaie.';
+    const message = t('errors.notResponding');
     noteFailure(message, `${method} ${url} : ${(e as Error).message}`);
     throw new Error(message, { cause: e });
   }
   const data = await res.json().catch(() => ({}));
   if (res.status === 409 && data.code === 'DATA_CHANGED') window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
   if (!res.ok) {
-    const message = data.error || `Lantern a refusé la demande (erreur ${res.status}).`;
+    const message = data.error || t('errors.refused', { status: res.status });
     noteFailure(
       message,
       data.details || `${method} ${url.split('?')[0]} : ${res.status}${data.code ? ` ${data.code}` : ''}`,
@@ -63,7 +64,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const api = {
   books: () => request<BookSummary[]>('/api/books'),
   book: (slug: string) => request<Book>(`/api/books/${slug}`),
-  createBook: (data: { title: string; author: string; details: BookDetails; text?: string }) =>
+  createBook: (data: { title: string; author: string; details: BookDetails; text?: string; language?: string }) =>
     request<Book>('/api/books', json('POST', data)),
   readImport: (file: File) =>
     request<ImportedFile>('/api/import', {
@@ -104,6 +105,10 @@ export const api = {
   reference: (slug: string) => request<Reference>(`/api/books/${slug}/reference`),
   markReviewed: (slug: string) => request<Reference>(`/api/books/${slug}/reference`, json('POST', {})),
   settings: () => request<Settings>('/api/settings'),
+  // Langue de l'interface : chosen est faux tant qu'elle n'a pas été choisie (nouvelle installation).
+  language: () => request<{ language: Language; chosen: boolean }>('/api/language'),
+  setLanguage: (language: Language) =>
+    request<{ language: Language; chosen: boolean }>('/api/language', json('PUT', { language })),
   report: () => request<{ text: string; issueUrl: string; logFile: string }>('/api/report'),
   saveSettings: (patch: {
     autoUpdate?: boolean;

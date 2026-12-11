@@ -14,8 +14,8 @@ export function unresolvedTokens(prompt: string, bible: BibleEntry[]): string[] 
     .filter((t) => !bible.some((e) => e.token === t && e.promptBlock));
 }
 
-// Premier bloc de code qui suit un titre contenant `heading`.
+// Premier bloc de code qui suit un titre contenant `heading` (expression régulière, sans tenir compte des majuscules).
 export function codeBlockAfter(markdown: string, heading: string): string {
-  const re = new RegExp(`^#+[^\\n]*${heading}[^\\n]*\\n[\\s\\S]*?\`\`\`[^\\n]*\\n([\\s\\S]*?)\\n\`\`\``, 'm');
+  const re = new RegExp(`^#+[^\\n]*${heading}[^\\n]*\\n[\\s\\S]*?\`\`\`[^\\n]*\\n([\\s\\S]*?)\\n\`\`\``, 'mi');
   return markdown.match(re)?.[1].trim() ?? '';
 }

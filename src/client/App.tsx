@@ -13,23 +13,25 @@ import ReadingMode from './views/ReadingMode';
 import { chapterOfLine } from './text';
 import { store } from './store';
 import { ErrorBanner } from './views/ErrorViews';
+import { formatDate, locale, t } from './i18n';
 
 type View = 'lecture' | 'storyboard' | 'bible' | 'parametres';
 
+// Libellés : clés des dictionnaires (src/locales).
 const VIEWS: { id: View; label: string }[] = [
-  { id: 'lecture', label: 'Édition' },
-  { id: 'storyboard', label: 'Storyboard' },
-  { id: 'bible', label: 'Bible' },
+  { id: 'lecture', label: 'app.view.edit' },
+  { id: 'storyboard', label: 'app.view.storyboard' },
+  { id: 'bible', label: 'app.view.bible' },
 ];
 
 const SYNC_LABELS: Record<SyncState['status'], string> = {
-  idle: 'Synchronisation',
-  syncing: 'Synchronisation…',
-  ok: 'Synchronisé',
-  signin: 'Se connecter',
-  offline: 'Hors ligne',
-  blocked: 'Synchro bloquée',
-  error: 'Erreur de synchro',
+  idle: 'app.sync.idle',
+  syncing: 'app.sync.syncing',
+  ok: 'app.sync.ok',
+  signin: 'app.sync.signin',
+  offline: 'app.sync.offline',
+  blocked: 'app.sync.blocked',
+  error: 'app.sync.error',
 };
 
 export default function App() {
@@ -91,8 +93,8 @@ export default function App() {
             kind: 'error',
             text:
               fresh.length > 1
-                ? `${fresh.length} fichiers ont été modifiés sur deux PC à la fois : la version de ce PC est gardée, celle de l'autre PC est dans le dossier « conflits ».`
-                : `${fresh[0]} a été modifié sur deux PC à la fois : la version de ce PC est gardée, celle de l'autre PC est dans le dossier « conflits ».`,
+                ? t('app.toast.conflicts', { count: fresh.length })
+                : t('app.toast.conflict', { file: fresh[0] }),
             settings: true,
             id: Date.now(),
           });
@@ -103,7 +105,7 @@ export default function App() {
           setDataVersion((v) => v + 1);
           setToast({
             kind: 'ok',
-            text: "Livres mis à jour : des modifications sont arrivées d'un autre PC.",
+            text: t('app.toast.booksUpdated'),
             id: Date.now(),
           });
         }
@@ -172,8 +174,8 @@ export default function App() {
   // Une notification de réussite s'efface seule ; un échec reste affiché jusqu'à sa fermeture.
   useEffect(() => {
     if (toast?.kind !== 'ok') return;
-    const t = window.setTimeout(() => setToast((cur) => (cur?.id === toast.id ? null : cur)), 5000);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => setToast((cur) => (cur?.id === toast.id ? null : cur)), 5000);
+    return () => window.clearTimeout(timer);
   }, [toast]);
 
   // Suppression définitive d'une image : après les enregistrements en cours du storyboard, pour qu'aucun
@@ -251,7 +253,7 @@ export default function App() {
   const onCreated = (b: Book) => {
     setShowNewBook(false);
     setBooks((list) =>
-      [...list.filter((x) => x.slug !== b.slug), b].sort((x, y) => x.title.localeCompare(y.title, 'fr')),
+      [...list.filter((x) => x.slug !== b.slug), b].sort((x, y) => x.title.localeCompare(y.title, locale())),
     );
     setSlug(b.slug);
     setView('lecture');
@@ -286,19 +288,19 @@ export default function App() {
             <select value={slug} onChange={(e) => setSlug(e.target.value)}>
               {books.map((b) => (
                 <option key={b.slug} value={b.slug}>
-                  {b.title}
+                  {b.untitled ? t('book.untitled') : b.title}
                 </option>
               ))}
             </select>
           ) : (
-            <div className="book-title">{book?.title}</div>
+            <div className="book-title">{book && (book.untitled ? t('book.untitled') : book.title)}</div>
           )}
           {book && (
             <button
               className="icon-button"
               onClick={() => setShowDetails(true)}
-              title="Fiche du livre : titre, auteur, idée, univers, personnages…"
-              aria-label="Fiche du livre"
+              title={t('app.bookDetails.title')}
+              aria-label={t('app.bookDetails.label')}
             >
               <svg
                 viewBox="0 0 24 24"
@@ -319,8 +321,8 @@ export default function App() {
           <button
             className="icon-button add-book"
             onClick={() => setShowNewBook(true)}
-            title="Ajouter un livre : importer un fichier ou commencer un nouveau livre"
-            aria-label="Ajouter un livre"
+            title={t('app.addBook.title')}
+            aria-label={t('app.addBook.label')}
           >
             <svg
               viewBox="0 0 24 24"
@@ -343,14 +345,14 @@ export default function App() {
             title={
               book.license
                 ? `${book.license.name} · © ${book.license.year} ${book.license.holder}`
-                : 'Aucune licence associée'
+                : t('app.license.noneTitle')
             }
           >
-            {book.license ? book.license.short : 'Sans licence'}
+            {book.license ? book.license.short : t('app.license.none')}
           </button>
         )}
         {book && board && (
-          <button className="read-button" onClick={openReading} title="Mode lecture : le livre seul, page par page (L)">
+          <button className="read-button" onClick={openReading} title={t('app.reading.title')}>
             <svg
               viewBox="0 0 24 24"
               width="17"
@@ -364,13 +366,13 @@ export default function App() {
               <path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z" />
               <path d="M12 6.5v13" />
             </svg>
-            Mode lecture
+            {t('app.reading.label')}
           </button>
         )}
         <nav className="tabs">
           {VIEWS.map((v) => (
             <button key={v.id} className={view === v.id ? 'tab active' : 'tab'} onClick={() => setView(v.id)}>
-              {v.label}
+              {t(v.label)}
             </button>
           ))}
         </nav>
@@ -378,14 +380,14 @@ export default function App() {
           <button
             className={`sync-button s-${sync.status}`}
             onClick={() => setView('parametres')}
-            title={`${sync.message || 'Synchronisation des livres'}${sync.at ? ` (${new Date(sync.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })})` : ''}`}
+            title={`${sync.message || t('app.sync.title')}${sync.at ? ` (${formatDate(sync.at, { dateStyle: 'short', timeStyle: 'short' })})` : ''}`}
           >
             {sync.status === 'syncing' ? (
               <span className="sync-spinner" aria-hidden />
             ) : (
               <span className="sync-dot" aria-hidden />
             )}
-            {SYNC_LABELS[sync.status]}
+            {t(SYNC_LABELS[sync.status])}
           </button>
         )}
         {support && !support.hidden && (
@@ -394,16 +396,16 @@ export default function App() {
             href={support.url}
             target="_blank"
             rel="noreferrer noopener"
-            title="Soutenir Lantern sur Buy Me a Coffee"
+            title={t('app.support.title')}
           >
-            <span aria-hidden>☕</span> Soutenir
+            <span aria-hidden>☕</span> {t('app.support.label')}
           </a>
         )}
         <button
           className={view === 'parametres' ? 'settings-button active' : 'settings-button'}
           onClick={() => setView('parametres')}
-          title="Paramètres"
-          aria-label="Paramètres"
+          title={t('app.settings')}
+          aria-label={t('app.settings')}
         >
           ⚙
         </button>
@@ -416,10 +418,10 @@ export default function App() {
           <span>{toast.text}</span>
           {toast.settings && view !== 'parametres' && (
             <button className="ghost small" onClick={() => setView('parametres')}>
-              Voir dans Paramètres
+              {t('app.toast.seeSettings')}
             </button>
           )}
-          <button className="toast-close" onClick={() => setToast(null)} aria-label="Fermer">
+          <button className="toast-close" onClick={() => setToast(null)} aria-label={t('common.close')}>
             ×
           </button>
         </div>
@@ -455,14 +457,14 @@ export default function App() {
         <SettingsView onError={setError} onSynced={refreshSync} />
       ) : loaded && !books.length ? (
         <div className="empty-library">
-          <h1>Aucun livre pour l'instant</h1>
-          <p>Importer un texte déjà écrit, ou commencer un nouveau livre.</p>
+          <h1>{t('app.empty.title')}</h1>
+          <p>{t('app.empty.text')}</p>
           <button className="primary" onClick={() => setShowNewBook(true)}>
-            Ajouter un livre
+            {t('app.addBook.label')}
           </button>
         </div>
       ) : !book || !board ? (
-        <div className="loading">Chargement…</div>
+        <div className="loading">{t('common.loading')}</div>
       ) : view === 'lecture' ? (
         <Reader
           key={book.slug}

@@ -2,46 +2,28 @@ import { useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import { api } from '../api';
 import type { Book, BookDetails, ImportedFile } from '../types';
+import { formatNumber, language, t } from '../i18n';
 
 // Ajout d'un livre (fichier importé ou livre vierge) et fiche du livre.
 // Aucun champ n'est obligatoire : l'inspiration ne vient pas toujours dès le début, la fiche se complète quand on veut.
 
 type DetailKey = keyof BookDetails;
 
-const FIELDS: { key: DetailKey; label: string; placeholder: string; rows?: number }[] = [
-  { key: 'pitch', label: "L'idée en une phrase", placeholder: 'Ce que raconte le livre, en quelques mots', rows: 2 },
-  {
-    key: 'synopsis',
-    label: 'Synopsis',
-    placeholder: "Début, développement, fin… ce qu'on sait déjà de l'histoire",
-    rows: 5,
-  },
-  {
-    key: 'univers',
-    label: 'Univers, époque et lieux',
-    placeholder: 'Où et quand se passe l’histoire, les règles du monde',
-    rows: 3,
-  },
-  {
-    key: 'personnages',
-    label: 'Personnages principaux',
-    placeholder: 'Noms, rôles, premières idées (les fiches détaillées vont dans la Bible)',
-    rows: 3,
-  },
-  { key: 'themes', label: 'Thèmes', placeholder: 'Ce dont parle le livre en profondeur', rows: 2 },
-  { key: 'ton', label: 'Ton et ambiance', placeholder: 'Sombre, léger, haletant, contemplatif…', rows: 2 },
-  {
-    key: 'notes',
-    label: 'Notes libres',
-    placeholder: 'Tout le reste : idées de scènes, références, questions en suspens…',
-    rows: 4,
-  },
+// Libellé et exemple de chaque champ : book.field.<clé> et book.field.<clé>.placeholder dans les dictionnaires.
+const FIELDS: { key: DetailKey; rows?: number }[] = [
+  { key: 'pitch', rows: 2 },
+  { key: 'synopsis', rows: 5 },
+  { key: 'univers', rows: 3 },
+  { key: 'personnages', rows: 3 },
+  { key: 'themes', rows: 2 },
+  { key: 'ton', rows: 2 },
+  { key: 'notes', rows: 4 },
 ];
 
 const ACCEPT = '.txt,.md,.markdown,.docx,.odt';
 
 // Mêmes titres de chapitre que ceux reconnus par Lantern (src/server/library.mjs), « # Titre libre » compris.
-const HEADING = /^\s*(Exposition|Prologue|[ÉE]pilogue|Chap(?:itre)?\.?\s*\d+)\b|^#[ \t]+\S/i;
+const HEADING = /^\s*(Exposition|Prologue|[ÉE]pilogue|Chap(?:itre|ter)?\.?\s*\d+)\b|^#[ \t]+\S/i;
 
 type Form = { title: string; author: string; genre: string; public: string; details: BookDetails };
 
@@ -53,49 +35,49 @@ function DetailsForm({ form, onChange, autoFocus }: { form: Form; onChange: (f: 
     <div className="book-form">
       <div className="field-row">
         <label className="field">
-          Titre
+          {t('book.field.title')}
           <input
             value={form.title}
             onChange={(e) => set({ title: e.target.value })}
-            placeholder="Sans titre pour l'instant"
+            placeholder={t('book.field.title.placeholder')}
             autoFocus={autoFocus}
           />
         </label>
         <label className="field">
-          Auteur
+          {t('book.field.author')}
           <input
             value={form.author}
             onChange={(e) => set({ author: e.target.value })}
-            placeholder="Prénom Nom ou pseudonyme"
+            placeholder={t('book.field.author.placeholder')}
           />
         </label>
       </div>
       <div className="field-row">
         <label className="field">
-          Genre
+          {t('book.field.genre')}
           <input
             value={form.genre}
             onChange={(e) => set({ genre: e.target.value })}
-            placeholder="Science-fiction, polar, fantasy…"
+            placeholder={t('book.field.genre.placeholder')}
           />
         </label>
         <label className="field">
-          Public visé
+          {t('book.field.public')}
           <input
             value={form.public}
             onChange={(e) => set({ public: e.target.value })}
-            placeholder="Adultes, jeunesse, tout public…"
+            placeholder={t('book.field.public.placeholder')}
           />
         </label>
       </div>
       {FIELDS.map((f) => (
         <label key={f.key} className="field">
-          {f.label}
+          {t(`book.field.${f.key}`)}
           <textarea
             rows={f.rows}
             value={form.details[f.key] ?? ''}
             onChange={(e) => setDetail(f.key, e.target.value)}
-            placeholder={f.placeholder}
+            placeholder={t(`book.field.${f.key}.placeholder`)}
           />
         </label>
       ))}
@@ -151,7 +133,7 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
     setImportError('');
     try {
       const r = await api.readImport(file);
-      if (!r.text.trim()) throw new Error('Aucun texte trouvé dans ce fichier.');
+      if (!r.text.trim()) throw new Error(t('book.import.noText'));
       setImported({ ...r, name: file.name });
       setForm({
         ...emptyForm(),
@@ -181,7 +163,7 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
   const create = async () => {
     setCreating(true);
     try {
-      onCreated(await api.createBook({ ...payload(form), text: imported?.text }));
+      onCreated(await api.createBook({ ...payload(form), text: imported?.text, language: language() }));
     } catch (e) {
       onError((e as Error).message);
       setCreating(false);
@@ -195,19 +177,24 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
 
   return (
     <div className="dialog-backdrop" onClick={touched ? undefined : onClose}>
-      <div className="dialog new-book" role="dialog" aria-label="Ajouter un livre" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="dialog new-book"
+        role="dialog"
+        aria-label={t('app.addBook.label')}
+        onClick={(e) => e.stopPropagation()}
+      >
         <header>
           <h2>
             {step === 'choice'
-              ? 'Ajouter un livre'
+              ? t('app.addBook.label')
               : step === 'import'
-                ? 'Importer un fichier'
+                ? t('book.new.import')
                 : imported
-                  ? 'Nouveau livre importé'
-                  : 'Nouveau livre'}
+                  ? t('book.new.imported')
+                  : t('book.new.blank')}
           </h2>
           <button className="ghost small" onClick={onClose}>
-            {touched ? 'Annuler' : 'Fermer'}
+            {touched ? t('common.cancel') : t('common.close')}
           </button>
         </header>
 
@@ -228,8 +215,8 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
                 <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z" />
                 <path d="M14 3v5h5M12 18v-6M9.5 14.5 12 12l2.5 2.5" />
               </svg>
-              <strong>Importer un fichier</strong>
-              <span>Un texte déjà écrit : Word (.docx), LibreOffice (.odt), texte (.txt) ou Markdown (.md).</span>
+              <strong>{t('book.new.import')}</strong>
+              <span>{t('book.new.importText')}</span>
             </button>
             <button
               className="choice-card"
@@ -253,10 +240,8 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
                 <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z" />
                 <path d="M13.5 6.5l4 4" />
               </svg>
-              <strong>Commencer un nouveau livre</strong>
-              <span>
-                Une page blanche, et une fiche à remplir si l'envie est là : titre, idée, univers, personnages…
-              </span>
+              <strong>{t('book.new.start')}</strong>
+              <span>{t('book.new.startText')}</span>
             </button>
           </div>
         )}
@@ -277,11 +262,11 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
               onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && fileRef.current?.click()}
             >
               {reading ? (
-                <span>Lecture du fichier…</span>
+                <span>{t('book.import.reading')}</span>
               ) : (
                 <>
-                  <strong>Déposer le fichier ici</strong>
-                  <span>ou cliquer pour le choisir · .docx, .odt, .txt, .md</span>
+                  <strong>{t('book.import.drop')}</strong>
+                  <span>{t('book.import.click')}</span>
                 </>
               )}
               <input
@@ -301,13 +286,10 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
                 {importError}
               </p>
             )}
-            <p className="hint">
-              Le texte est repris tel quel, mot pour mot ; l'italique devient *texte entre astérisques*. Les lignes «
-              Prologue », « Chapitre 1 »… ou « # Un titre » deviennent les chapitres du livre.
-            </p>
+            <p className="hint">{t('book.import.hint')}</p>
             <div className="dialog-actions">
               <button className="ghost" onClick={() => setStep('choice')}>
-                Retour
+                {t('common.back')}
               </button>
             </div>
           </>
@@ -321,41 +303,32 @@ export function NewBookDialog({ onClose, onCreated, onError }: NewProps) {
                   <strong>{imported.name}</strong>
                   <span className="meta">
                     {' '}
-                    · {words.toLocaleString('fr-FR')} mot{words > 1 ? 's' : ''} ·{' '}
-                    {chapters
-                      ? `${chapters} chapitre${chapters > 1 ? 's' : ''} repéré${chapters > 1 ? 's' : ''}`
-                      : 'aucun titre de chapitre repéré'}
+                    · {t('book.import.words', { count: words, n: formatNumber(words) })} ·{' '}
+                    {chapters ? t('book.import.chapters', { count: chapters }) : t('book.import.noChapters')}
                   </span>
                 </div>
-                {!chapters && (
-                  <p className="hint">
-                    Le texte formera un seul bloc dans Édition ; des chapitres pourront être ajoutés ensuite.
-                  </p>
-                )}
+                {!chapters && <p className="hint">{t('book.import.oneBlock')}</p>}
                 <blockquote className="import-preview">
                   {preview.map((l, i) => (
                     <p key={i}>{l}</p>
                   ))}
                 </blockquote>
                 <button className="ghost small" onClick={() => setStep('import')}>
-                  Choisir un autre fichier
+                  {t('book.import.other')}
                 </button>
               </div>
             )}
-            <p className="hint">
-              Aucun champ n'est obligatoire : tout peut rester vide et se compléter plus tard depuis la fiche du livre
-              (bouton à côté du titre, en haut).
-            </p>
+            <p className="hint">{t('book.new.optional')}</p>
             <DetailsForm form={form} onChange={setForm} autoFocus={!imported} />
             <div className="dialog-actions">
-              <span className="meta">Dossier du livre : books/…, synchronisé avec tes autres PC.</span>
+              <span className="meta">{t('book.new.folder')}</span>
               {!imported && (
                 <button className="ghost" onClick={() => setStep('choice')} disabled={creating}>
-                  Retour
+                  {t('common.back')}
                 </button>
               )}
               <button className="primary" onClick={create} disabled={creating}>
-                {creating ? 'Création…' : imported ? 'Créer le livre' : 'Créer et commencer à écrire'}
+                {creating ? t('book.new.creating') : imported ? t('book.new.create') : t('book.new.createAndWrite')}
               </button>
             </div>
           </>
@@ -391,7 +364,7 @@ export function BookDetailsDialog({ book, onClose, onSaved, onError }: DetailsPr
       cb.current.onSaved(b);
       setState('saved');
     } catch (e) {
-      cb.current.onError(`Enregistrement de la fiche impossible : ${(e as Error).message}`);
+      cb.current.onError(t('book.details.saveFailed', { error: (e as Error).message }));
       setState('idle');
     }
   };
@@ -413,20 +386,26 @@ export function BookDetailsDialog({ book, onClose, onSaved, onError }: DetailsPr
 
   return (
     <div className="dialog-backdrop" onClick={close}>
-      <div className="dialog new-book" role="dialog" aria-label="Fiche du livre" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="dialog new-book"
+        role="dialog"
+        aria-label={t('app.bookDetails.label')}
+        onClick={(e) => e.stopPropagation()}
+      >
         <header>
-          <h2>Fiche du livre</h2>
+          <h2>{t('app.bookDetails.label')}</h2>
           <span className={`save-state ${state}`} aria-live="polite">
-            {state === 'pending' || state === 'saving' ? 'Enregistrement…' : state === 'saved' ? 'Enregistré' : ''}
+            {state === 'pending' || state === 'saving'
+              ? t('common.saving')
+              : state === 'saved'
+                ? t('common.saved')
+                : ''}
           </span>
           <button className="ghost small" onClick={close}>
-            Fermer
+            {t('common.close')}
           </button>
         </header>
-        <p className="hint">
-          Tous les champs sont facultatifs et s'enregistrent tout seuls. Le dossier du livre reste books/{book.slug}/,
-          même si le titre change.
-        </p>
+        <p className="hint">{t('book.details.hint', { slug: book.slug })}</p>
         <DetailsForm form={form} onChange={change} />
       </div>
     </div>

@@ -13,6 +13,7 @@ import { registerFlush } from '../autosave';
 import { diffLines } from '../linediff';
 import type { LineChange } from '../linediff';
 import type { Reference } from '../types';
+import { t } from '../i18n';
 
 // Onglet Édition : le chapitre ouvert est toujours modifiable, et chaque modification s'enregistre
 // toute seule dans le fichier du livre peu après la dernière frappe (puis part vers les autres PC).
@@ -72,7 +73,12 @@ function nextSceneId(scenes: Scene[]) {
   return `S${String(max + 1).padStart(2, '0')}`;
 }
 
-const CHANGE_LABEL = { added: 'ajoutée', modified: 'modifiée', deleted: 'retirée' } as const;
+// Libellés des repères de modification : reader.change.<kind> dans les dictionnaires.
+const CHANGE_LABEL = {
+  added: 'reader.change.added',
+  modified: 'reader.change.modified',
+  deleted: 'reader.change.deleted',
+} as const;
 
 function forgetDraft(slug: string, index: number) {
   try {
@@ -223,7 +229,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
           changed(next);
         } catch (e) {
           failed = true;
-          fail(`Enregistrement du chapitre impossible : ${(e as Error).message}`);
+          fail(t('reader.saveFailed', { error: (e as Error).message }));
         }
       }
       running.current = null;
@@ -448,7 +454,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
           height: ((bottom - y) / total) * 100,
           kind: c.kind,
           line: chapter.startLine + Math.min(c.start, rows.length - 1),
-          label: `${count} ligne${count > 1 ? 's' : ''} ${CHANGE_LABEL[c.kind]}${count > 1 ? 's' : ''}`,
+          label: t(CHANGE_LABEL[c.kind], { count }),
         });
       }
       setRuler(marks);
@@ -475,7 +481,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
   const [renameBusy, setRenameBusy] = useState(false);
   // Scène ajoutée (scene null, sur les lignes range) ou modifiée.
   const [sceneForm, setSceneForm] = useState<{ scene: Scene | null; range: [number, number] } | null>(null);
-  if (!chapter) return <div className="loading">Aucun chapitre reconnu dans ce texte.</div>;
+  if (!chapter) return <div className="loading">{t('reader.noChapter')}</div>;
 
   // ----- Rendu -----
 
@@ -565,7 +571,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
       selectChapter(next.chapters.length - 1);
       window.setTimeout(() => editorRef.current?.focus(), 50);
     } catch (e) {
-      onError(`Ajout du chapitre impossible : ${(e as Error).message}`);
+      onError(t('reader.addChapterFailed', { error: (e as Error).message }));
     } finally {
       setAdding(false);
     }
@@ -590,7 +596,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
       onBookChange(await api.renameChapter(book.slug, chapter.index, chapter.title, title));
       setRenaming(null);
     } catch (e) {
-      onError(`Impossible de renommer le chapitre : ${(e as Error).message}`);
+      onError(t('reader.renameFailed', { error: (e as Error).message }));
     } finally {
       setRenameBusy(false);
     }
@@ -634,7 +640,7 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
   return (
     <div className="reader">
       <aside className="chapters">
-        <h2>Chapitres</h2>
+        <h2>{t('reader.chapters')}</h2>
         {book.chapters.map((c) => (
           <button
             key={c.index}
@@ -642,19 +648,15 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
             onClick={() => selectChapter(c.index)}
           >
             <span>
-              {c.title}
+              {c.implicit ? t('chapter.implicit') : c.title}
               {unsaved.has(c.index) && (
-                <span
-                  className="unsaved-dot"
-                  title="Modifications pas encore enregistrées"
-                  aria-label="Modifications pas encore enregistrées"
-                />
+                <span className="unsaved-dot" title={t('reader.unsaved')} aria-label={t('reader.unsaved')} />
               )}
               {!unsaved.has(c.index) && changedChapters.has(c.index) && (
                 <span
                   className="since-review"
-                  title="Modifié depuis la dernière relecture"
-                  aria-label="Modifié depuis la dernière relecture"
+                  title={t('reader.changedSinceReview')}
+                  aria-label={t('reader.changedSinceReview')}
                 />
               )}
             </span>
@@ -665,9 +667,9 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
           className="ghost add-chapter"
           onClick={addChapter}
           disabled={adding}
-          title="Ajoute un chapitre vide à la fin du livre"
+          title={t('reader.addChapter.title')}
         >
-          + Ajouter un chapitre
+          + {t('reader.addChapter')}
         </button>
       </aside>
 
@@ -677,26 +679,17 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
           <div className="edit-toolbar">
             {reference && (
               <div className="review-info">
-                <span
-                  className="diff-count"
-                  title="Lignes ajoutées, modifiées ou retirées dans ce chapitre depuis la dernière relecture (repères dans la marge et sur le bandeau à droite)"
-                >
-                  {changes.length
-                    ? `${changes.length} modification${changes.length > 1 ? 's' : ''} depuis la dernière relecture`
-                    : 'Aucune modification depuis la dernière relecture'}
+                <span className="diff-count" title={t('reader.changes.title')}>
+                  {changes.length ? t('reader.changes', { count: changes.length }) : t('reader.changes.none')}
                 </span>
                 {(changes.length > 0 || changedChapters.size > 0) && (
                   <button
                     className="ghost small"
                     onClick={markReviewed}
                     disabled={reviewing || dirty}
-                    title={
-                      dirty
-                        ? 'Disponible une fois le chapitre enregistré'
-                        : 'Le texte actuel de tout le livre devient la référence : les repères des modifications disparaissent'
-                    }
+                    title={dirty ? t('reader.markReviewed.disabled') : t('reader.markReviewed.title')}
                   >
-                    Marquer comme relu
+                    {t('reader.markReviewed')}
                   </button>
                 )}
               </div>
@@ -707,16 +700,16 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
                 aria-live="polite"
               >
                 {saveState === 'error'
-                  ? "Échec de l'enregistrement"
+                  ? t('style.saveFailed')
                   : dirty || saveState === 'saving' || saveState === 'pending'
-                    ? 'Enregistrement…'
+                    ? t('common.saving')
                     : saveState === 'saved'
-                      ? 'Enregistré'
+                      ? t('common.saved')
                       : ''}
               </span>
               <label
                 className="width-control"
-                title="Largeur du texte : réduire pour élargir les marges sur les côtés (double-clic : largeur par défaut)"
+                title={t('reader.width.title')}
                 onDoubleClick={() => setWidth(DEFAULT_EDIT_WIDTH)}
               >
                 <svg
@@ -739,14 +732,14 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
                   step={10}
                   value={shownWidth}
                   onChange={(e) => setWidth(Number(e.target.value) >= room ? 9999 : Number(e.target.value))}
-                  aria-label="Largeur du texte"
+                  aria-label={t('reader.width')}
                 />
                 <span className="value">
                   {shownWidth >= room ? 'max' : `${Math.round((shownWidth / room) * 100)} %`}
                 </span>
               </label>
-              <button className="ghost" onClick={openSearch} title="Rechercher dans tout le livre (Ctrl+F)">
-                Rechercher
+              <button className="ghost" onClick={openSearch} title={t('reader.search.title')}>
+                {t('reader.search')}
               </button>
             </div>
           </div>
@@ -766,31 +759,24 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
                   onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)}
                   onFocus={(e) => e.target.select()}
                   disabled={renameBusy}
-                  aria-label="Nouveau titre du chapitre"
+                  aria-label={t('reader.rename.label')}
                   maxLength={200}
                 />
                 <button className="primary" disabled={renameBusy || !renaming.trim()}>
-                  {renameBusy ? 'Enregistrement…' : 'Renommer'}
+                  {renameBusy ? t('common.saving') : t('reader.rename')}
                 </button>
                 <button type="button" className="ghost" disabled={renameBusy} onClick={() => setRenaming(null)}>
-                  Annuler
+                  {t('common.cancel')}
                 </button>
               </form>
             ) : (
               <>
-                <h1
-                  onDoubleClick={startRename}
-                  title={chapter.implicit ? undefined : 'Double-clic pour renommer le chapitre'}
-                >
-                  {chapter.implicit ? 'Texte' : chapter.title}
+                <h1 onDoubleClick={startRename} title={chapter.implicit ? undefined : t('reader.rename.doubleClick')}>
+                  {chapter.implicit ? t('chapter.implicit') : chapter.title}
                 </h1>
                 {!chapter.implicit && (
-                  <button
-                    className="ghost small"
-                    onClick={startRename}
-                    title="Changer le titre du chapitre, « Chapitre 1 » compris"
-                  >
-                    Renommer
+                  <button className="ghost small" onClick={startRename} title={t('reader.rename.title')}>
+                    {t('reader.rename')}
                   </button>
                 )}
               </>
@@ -807,33 +793,22 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
               onMove={move}
               onClose={closeSearch}
               focusKey={focusKey}
-              placeholder="Rechercher dans tout le livre"
+              placeholder={t('reader.search.placeholder')}
               where={where}
             />
           )}
 
           {missing && (
             <div className="missing-passage" role="status">
-              <span>
-                Passage « {missing.text} » introuvable dans le texte actuel : il a sans doute été modifié depuis ce
-                point relevé. La ligne {missing.line} est affichée à la place.
-              </span>
-              <button onClick={() => setMissing(null)} aria-label="Fermer">
+              <span>{t('reader.missingPassage', { text: missing.text, line: missing.line })}</span>
+              <button onClick={() => setMissing(null)} aria-label={t('common.close')}>
                 ×
               </button>
             </div>
           )}
 
-          {chapter.implicit && (
-            <p className="hint">
-              Pas encore de chapitres : une ligne « Chapitre 1 », « Prologue » ou « # Titre au choix » commence un
-              chapitre, ou « + Ajouter un chapitre » à gauche.
-            </p>
-          )}
-          <p className="hint">
-            *Texte entre astérisques* = italique. Le texte s'enregistre tout seul, puis part vers tes autres PC. Les
-            numéros de ligne du storyboard peuvent se décaler si des lignes sont ajoutées ou retirées.
-          </p>
+          {chapter.implicit && <p className="hint">{t('reader.noChapters')}</p>}
+          <p className="hint">{t('reader.hint')}</p>
           <div className="editor-wrap">
             <div className="editor-backdrop" aria-hidden>
               {backdrop()}
@@ -845,20 +820,20 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               spellCheck
-              lang="fr"
-              aria-label={`Texte du chapitre ${chapter.title}`}
+              lang={book.language}
+              aria-label={t('reader.chapterText', { title: chapter.implicit ? t('chapter.implicit') : chapter.title })}
             />
           </div>
         </main>
         {ruler.length > 0 && (
-          <div className="change-ruler" aria-label="Modifications depuis la dernière relecture">
+          <div className="change-ruler" aria-label={t('reader.changes.ruler')}>
             {ruler.map((m, k) => (
               <button
                 key={k}
                 className={`ruler-mark ${m.kind}`}
                 style={{ top: `${m.top}%`, height: m.kind === 'deleted' ? undefined : `${m.height}%` }}
-                title={`Ligne ${m.line} : ${m.label} depuis la dernière relecture`}
-                aria-label={`Ligne ${m.line} : ${m.label}`}
+                title={t('reader.ruler.title', { line: m.line, label: m.label })}
+                aria-label={t('reader.ruler.label', { line: m.line, label: m.label })}
                 onClick={() => goToChange(m.line)}
               />
             ))}
@@ -867,24 +842,25 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
       </div>
 
       <aside className="scenes-pane">
-        <h2>Scènes du chapitre</h2>
-        {chapterScenes.length === 0 && <p className="hint">Pas encore de découpage pour ce chapitre.</p>}
+        <h2>{t('reader.scenes')}</h2>
+        {chapterScenes.length === 0 && <p className="hint">{t('reader.scenes.none')}</p>}
         {chapterScenes.map((s) => (
           <section key={s.id} className={s.id === activeScene ? 'scene-card active' : 'scene-card'}>
             <button className="scene-head" onClick={() => showScene(s)}>
               <span className="scene-id">{s.id}</span> {s.title}
               <span className="meta">
-                {[s.place, s.moment].filter(Boolean).join(' · ') || `l. ${s.lines[0]}-${s.lines[1]}`}
+                {[s.place, s.moment].filter(Boolean).join(' · ') ||
+                  t('scene.line', { n: `${s.lines[0]}-${s.lines[1]}` })}
               </span>
             </button>
             {s.id === activeScene && (
               <div className="scene-actions">
                 <span className="meta">
-                  l. {s.lines[0]}-{s.lines[1]} ·{' '}
-                  {s.shots.length ? `${s.shots.length} plan${s.shots.length > 1 ? 's' : ''}` : 'aucun plan'}
+                  {t('scene.line', { n: `${s.lines[0]}-${s.lines[1]}` })} ·{' '}
+                  {s.shots.length ? t('storyboard.summary.shots', { count: s.shots.length }) : t('reader.noShot')}
                 </span>
                 <button className="link" onClick={() => setSceneForm({ scene: s, range: s.lines })}>
-                  Modifier
+                  {t('reader.editScene')}
                 </button>
               </div>
             )}
@@ -901,7 +877,8 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
                         <div className="thumb-empty">{p.number}</div>
                       )}
                       <div>
-                        <strong>Plan {p.number}</strong> <span className="meta">{p.framing}</span>
+                        <strong>{t('storyboard.shot', { n: p.number })}</strong>{' '}
+                        <span className="meta">{p.framing}</span>
                         <p>{p.description}</p>
                       </div>
                     </li>
@@ -911,12 +888,8 @@ export default function Reader({ book, board, focus, onFocused, onBookChange, on
             )}
           </section>
         ))}
-        <button
-          className="ghost add-chapter"
-          onClick={openNewScene}
-          title="Ajoute une scène au découpage de ce chapitre (sélectionner un passage du texte avant choisit ses lignes)"
-        >
-          + Ajouter une scène
+        <button className="ghost add-chapter" onClick={openNewScene} title={t('reader.addScene.title')}>
+          + {t('scene.add.label')}
         </button>
       </aside>
       {sceneForm && (

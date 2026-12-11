@@ -8,35 +8,35 @@ import type { BookStyle } from './types';
 export type ColorKey = 'background' | 'page' | 'text' | 'titles' | 'accent' | 'marks';
 
 export const COLOR_FIELDS: { key: ColorKey; label: string; hint: string; cssVar: string }[] = [
-  { key: 'background', label: 'Fond', hint: 'Autour des pages', cssVar: '--rm-bg' },
-  { key: 'page', label: 'Page', hint: 'Le papier', cssVar: '--rm-page' },
-  { key: 'text', label: 'Texte', hint: 'Couleur du texte', cssVar: '--rm-text' },
-  { key: 'titles', label: 'Titres', hint: 'Livre et chapitres', cssVar: '--rm-title' },
-  { key: 'accent', label: 'Accent', hint: 'Lettrines, ornements', cssVar: '--rm-accent' },
-  { key: 'marks', label: 'Repères', hint: 'Titres courants, numéros de page', cssVar: '--rm-muted' },
+  { key: 'background', label: 'style.color.background', hint: 'style.color.background.hint', cssVar: '--rm-bg' },
+  { key: 'page', label: 'style.color.page', hint: 'style.color.page.hint', cssVar: '--rm-page' },
+  { key: 'text', label: 'style.color.text', hint: 'style.color.text.hint', cssVar: '--rm-text' },
+  { key: 'titles', label: 'style.color.titles', hint: 'style.color.titles.hint', cssVar: '--rm-title' },
+  { key: 'accent', label: 'style.color.accent', hint: 'style.color.accent.hint', cssVar: '--rm-accent' },
+  { key: 'marks', label: 'style.color.marks', hint: 'style.color.marks.hint', cssVar: '--rm-muted' },
 ];
 
 export const DECORS: { id: NonNullable<BookStyle['decor']>; label: string }[] = [
-  { id: 'aucun', label: 'Uni' },
-  { id: 'vignette', label: 'Vignette' },
-  { id: 'brume', label: 'Brume' },
-  { id: 'grain', label: 'Grain' },
-  { id: 'rayures', label: 'Rayures' },
-  { id: 'image', label: 'Image' },
+  { id: 'aucun', label: 'style.decor.plain' },
+  { id: 'vignette', label: 'style.decor.vignette' },
+  { id: 'brume', label: 'style.decor.mist' },
+  { id: 'grain', label: 'style.decor.grain' },
+  { id: 'rayures', label: 'style.decor.stripes' },
+  { id: 'image', label: 'style.decor.image' },
 ];
 
 export const FRAMES: { id: NonNullable<BookStyle['frame']>; label: string }[] = [
-  { id: 'aucun', label: 'Aucun' },
-  { id: 'filet', label: 'Filet' },
-  { id: 'double', label: 'Double' },
-  { id: 'coins', label: 'Coins' },
+  { id: 'aucun', label: 'style.frame.none' },
+  { id: 'filet', label: 'style.frame.rule' },
+  { id: 'double', label: 'style.frame.double' },
+  { id: 'coins', label: 'style.frame.corners' },
 ];
 
 export const TITLE_FONTS: { id: NonNullable<BookStyle['titleFont']>; label: string; family?: string }[] = [
-  { id: 'texte', label: 'Texte' },
-  { id: 'classique', label: 'Classique', family: "Georgia, Cambria, 'Times New Roman', serif" },
-  { id: 'capitales', label: 'CAPITALES' },
-  { id: 'moderne', label: 'Moderne', family: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
+  { id: 'texte', label: 'style.font.text' },
+  { id: 'classique', label: 'style.font.classic', family: "Georgia, Cambria, 'Times New Roman', serif" },
+  { id: 'capitales', label: 'style.font.capitals' },
+  { id: 'moderne', label: 'style.font.modern', family: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
 ];
 
 export const ORNAMENTS: NonNullable<BookStyle['ornament']>[] = ['❦', '❧', '✦', '⁂', '◆', '☾', 'aucun'];
@@ -45,7 +45,7 @@ export const ORNAMENTS: NonNullable<BookStyle['ornament']>[] = ['❦', '❧', '�
 export const PRESETS: { id: string; label: string; style: BookStyle }[] = [
   {
     id: 'lune',
-    label: 'Nuit de lune',
+    label: 'style.preset.moon',
     style: {
       background: '#0a0f17',
       page: '#121a26',
@@ -62,7 +62,7 @@ export const PRESETS: { id: string; label: string; style: BookStyle }[] = [
   },
   {
     id: 'parchemin',
-    label: 'Parchemin',
+    label: 'style.preset.parchment',
     style: {
       background: '#3b2a1a',
       page: '#efe2c4',
@@ -79,7 +79,7 @@ export const PRESETS: { id: string; label: string; style: BookStyle }[] = [
   },
   {
     id: 'foret',
-    label: 'Forêt',
+    label: 'style.preset.forest',
     style: {
       background: '#0f1a14',
       page: '#f1efe6',
@@ -96,7 +96,7 @@ export const PRESETS: { id: string; label: string; style: BookStyle }[] = [
   },
   {
     id: 'braises',
-    label: 'Braises',
+    label: 'style.preset.embers',
     style: {
       background: '#140b08',
       page: '#1b1411',

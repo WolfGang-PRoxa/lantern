@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Chapter, Scene } from '../types';
+import { t } from '../i18n';
 
 // Ajout ou modification d'une scène du découpage (storyboard.json) : titre, lieu, moment, lignes du texte et note.
 // Une nouvelle scène commence sans plan ; ses plans s'ajoutent ensuite dans le storyboard.
@@ -18,8 +19,8 @@ type Props = {
 
 // Début d'une ligne du texte, sans les astérisques de l'italique.
 const excerpt = (line: string | undefined) => {
-  const t = (line ?? '').replace(/\*/g, '').trim();
-  return t.length > 90 ? `${t.slice(0, 89).trimEnd()}…` : t;
+  const text = (line ?? '').replace(/\*/g, '').trim();
+  return text.length > 90 ? `${text.slice(0, 89).trimEnd()}…` : text;
 };
 
 export default function SceneDialog({ scene, newId, range, chapter, lines, onSave, onDelete, onClose }: Props) {
@@ -38,11 +39,11 @@ export default function SceneDialog({ scene, newId, range, chapter, lines, onSav
   const end = Number(form.end);
   const validLine = (n: number) => Number.isInteger(n) && n >= 1 && n <= lines.length;
   const error = !form.title.trim()
-    ? 'Donne un titre à la scène.'
+    ? t('scene.error.title')
     : !validLine(start) || !validLine(end)
-      ? `Les lignes vont de 1 à ${lines.length}.`
+      ? t('scene.error.range', { count: lines.length })
       : start > end
-        ? 'La première ligne doit venir avant la dernière.'
+        ? t('scene.error.order')
         : '';
   const outside = !error && (end < chapter.headingLine || start > chapter.endLine);
 
@@ -68,7 +69,7 @@ export default function SceneDialog({ scene, newId, range, chapter, lines, onSav
       <div
         className="dialog scene-dialog"
         role="dialog"
-        aria-label={scene ? `Modifier la scène ${scene.id}` : 'Ajouter une scène'}
+        aria-label={scene ? t('scene.edit.label', { id: scene.id }) : t('scene.add.label')}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') onClose();
@@ -77,9 +78,9 @@ export default function SceneDialog({ scene, newId, range, chapter, lines, onSav
       >
         <header>
           <h2>
-            {scene ? 'Modifier la scène' : 'Nouvelle scène'} <span className="scene-id">{scene?.id ?? newId}</span>
+            {scene ? t('scene.edit') : t('scene.new')} <span className="scene-id">{scene?.id ?? newId}</span>
           </h2>
-          <span className="meta">{chapter.implicit ? 'Texte' : chapter.title}</span>
+          <span className="meta">{chapter.implicit ? t('chapter.implicit') : chapter.title}</span>
         </header>
         <form
           className="book-form"
@@ -89,35 +90,35 @@ export default function SceneDialog({ scene, newId, range, chapter, lines, onSav
           }}
         >
           <label className="field">
-            Titre
+            {t('book.field.title')}
             <input
               autoFocus
               value={form.title}
               onChange={(e) => set({ title: e.target.value })}
-              placeholder="Ex. L'arrivée au hangar"
+              placeholder={t('scene.title.placeholder')}
             />
           </label>
           <div className="field-row">
             <label className="field">
-              Lieu
+              {t('scene.place')}
               <input
                 value={form.place}
                 onChange={(e) => set({ place: e.target.value })}
-                placeholder="Ex. Hangar n°10, base 4A-7"
+                placeholder={t('scene.place.placeholder')}
               />
             </label>
             <label className="field">
-              Moment
+              {t('scene.moment')}
               <input
                 value={form.moment}
                 onChange={(e) => set({ moment: e.target.value })}
-                placeholder="Ex. Jour, 13h47"
+                placeholder={t('scene.moment.placeholder')}
               />
             </label>
           </div>
           <div className="field-row">
             <label className="field small">
-              Première ligne
+              {t('scene.firstLine')}
               <input
                 type="number"
                 min={1}
@@ -127,7 +128,7 @@ export default function SceneDialog({ scene, newId, range, chapter, lines, onSav
               />
             </label>
             <label className="field small">
-              Dernière ligne
+              {t('scene.lastLine')}
               <input
                 type="number"
                 min={1}
@@ -139,44 +140,42 @@ export default function SceneDialog({ scene, newId, range, chapter, lines, onSav
             <div className="scene-excerpts">
               {validLine(start) && (
                 <p>
-                  <span className="meta">l. {start}</span> {excerpt(lines[start - 1]) || <em>ligne vide</em>}
+                  <span className="meta">{t('scene.line', { n: start })}</span>{' '}
+                  {excerpt(lines[start - 1]) || <em>{t('scene.emptyLine')}</em>}
                 </p>
               )}
               {validLine(end) && end !== start && (
                 <p>
-                  <span className="meta">l. {end}</span> {excerpt(lines[end - 1]) || <em>ligne vide</em>}
+                  <span className="meta">{t('scene.line', { n: end })}</span>{' '}
+                  {excerpt(lines[end - 1]) || <em>{t('scene.emptyLine')}</em>}
                 </p>
               )}
             </div>
           </div>
           <label className="field">
-            Note
+            {t('scene.note')}
             <textarea
               rows={3}
               value={form.note}
               onChange={(e) => set({ note: e.target.value })}
-              placeholder="Intention, ambiance, idées de réalisation…"
+              placeholder={t('scene.note.placeholder')}
             />
           </label>
-          {!scene && (
-            <p className="hint">
-              Astuce : sélectionner un passage dans le texte avant « + Ajouter une scène » remplit ces lignes. Les plans
-              de la scène s'ajoutent ensuite dans le storyboard.
-            </p>
-          )}
-          {outside && <p className="warn">Ces lignes sont en dehors de ce chapitre.</p>}
+          {!scene && <p className="hint">{t('scene.tip')}</p>}
+          {outside && <p className="warn">{t('scene.outside')}</p>}
           {error && form.title.trim() !== '' && <p className="warn">{error}</p>}
           <div className="dialog-actions">
             {scene &&
               (confirmDelete ? (
                 <span className="meta scene-delete">
-                  Supprimer {scene.id}
-                  {shots ? ` et ses ${shots} plan${shots > 1 ? 's' : ''}` : ''} ?
+                  {shots
+                    ? t('scene.delete.confirmShots', { id: scene.id, count: shots })
+                    : t('scene.delete.confirm', { id: scene.id })}
                   <button type="button" className="danger small" onClick={onDelete}>
-                    Supprimer
+                    {t('common.delete')}
                   </button>
                   <button type="button" className="ghost small" onClick={() => setConfirmDelete(false)}>
-                    Non
+                    {t('common.no')}
                   </button>
                 </span>
               ) : (
@@ -184,21 +183,17 @@ export default function SceneDialog({ scene, newId, range, chapter, lines, onSav
                   type="button"
                   className="ghost small scene-delete"
                   disabled={images > 0}
-                  title={
-                    images > 0
-                      ? `Cette scène a ${images} image${images > 1 ? 's' : ''} : supprime-les d'abord dans le storyboard.`
-                      : 'Retire la scène du découpage (le texte ne change pas)'
-                  }
+                  title={images > 0 ? t('scene.delete.hasImages', { count: images }) : t('scene.delete.title')}
                   onClick={() => setConfirmDelete(true)}
                 >
-                  Supprimer la scène
+                  {t('scene.delete')}
                 </button>
               ))}
             <button type="button" className="ghost" onClick={onClose}>
-              Annuler
+              {t('common.cancel')}
             </button>
             <button type="submit" className="primary" disabled={!!error}>
-              {scene ? 'Enregistrer' : 'Ajouter la scène'}
+              {scene ? t('common.save') : t('scene.add')}
             </button>
           </div>
         </form>

@@ -3,6 +3,7 @@ import { api, mediaUrl } from '../api';
 import { resolvePrompt, unresolvedTokens } from '../prompts';
 import { locate, parseLinks } from '../search';
 import type { BibleEntry, ImageStatus, Scene, Shot, Storyboard } from '../types';
+import { t } from '../i18n';
 
 type Props = {
   slug: string;
@@ -16,14 +17,15 @@ type Props = {
   onError: (msg: string) => void;
 };
 
+// Libellés des statuts d'image : clés des dictionnaires.
 const STATUS_LABEL: Record<ImageStatus, string> = {
-  'a-trier': 'À trier',
-  gardee: 'Gardée',
-  favorite: 'Favorite',
-  rejetee: 'Rejetée',
+  'a-trier': 'storyboard.status.toSort',
+  gardee: 'storyboard.status.kept',
+  favorite: 'storyboard.status.favourite',
+  rejetee: 'storyboard.status.rejected',
 };
 
-function CopyButton({ text, label = 'Copier le prompt' }: { text: string; label?: string }) {
+function CopyButton({ text, label = t('storyboard.copyPrompt') }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -35,7 +37,7 @@ function CopyButton({ text, label = 'Copier le prompt' }: { text: string; label?
         setTimeout(() => setDone(false), 1500);
       }}
     >
-      {done ? 'Copié' : label}
+      {done ? t('bible.copied') : label}
     </button>
   );
 }
@@ -125,17 +127,17 @@ function ShotCard({
       }}
     >
       <header>
-        <span className="shot-num">Plan {shot.number}</span>
+        <span className="shot-num">{t('storyboard.shot', { n: shot.number })}</span>
         <span className="meta">{shot.framing}</span>
         {shot.textLines && (
-          <button className="link" onClick={() => onGoToLine(shot.textLines![0])} title="Voir dans le texte">
-            l. {shot.textLines[0]}
+          <button className="link" onClick={() => onGoToLine(shot.textLines![0])} title={t('storyboard.seeInText')}>
+            {t('scene.line', { n: shot.textLines[0] })}
             {shot.textLines[1] !== shot.textLines[0] ? `-${shot.textLines[1]}` : ''}
           </button>
         )}
         {!shot.textLines && (
-          <button className="link" onClick={() => onGoToLine(scene.lines[0])} title="Voir la scène dans le texte">
-            texte
+          <button className="link" onClick={() => onGoToLine(scene.lines[0])} title={t('storyboard.seeSceneInText')}>
+            {t('storyboard.text')}
           </button>
         )}
       </header>
@@ -145,49 +147,43 @@ function ShotCard({
         {visible.map((im) => (
           <figure key={im.file} className={`img ${im.status}${confirming === im.file ? ' confirming' : ''}`}>
             <a href={mediaUrl(slug, im.file)} target="_blank" rel="noreferrer">
-              <img src={mediaUrl(slug, im.file)} alt={`Plan ${shot.number}`} loading="lazy" />
+              <img src={mediaUrl(slug, im.file)} alt={t('storyboard.shot', { n: shot.number })} loading="lazy" />
             </a>
             {confirming === im.file ? (
               <figcaption className="confirm">
-                <span>{deleting === im.file ? 'Suppression…' : 'Supprimer définitivement ?'}</span>
+                <span>{deleting === im.file ? t('common.deleting') : t('storyboard.image.deleteConfirm')}</span>
                 <button className="danger" disabled={deleting === im.file} onClick={() => remove(im.file)}>
-                  Supprimer
+                  {t('common.delete')}
                 </button>
                 <button className="cancel" disabled={deleting === im.file} onClick={() => setConfirming(null)}>
-                  Annuler
+                  {t('common.cancel')}
                 </button>
               </figcaption>
             ) : (
               <figcaption>
                 <button
-                  title="Favorite"
+                  title={t('storyboard.status.favourite')}
                   className={im.status === 'favorite' ? 'on' : ''}
                   onClick={() => setStatus(im.file, 'favorite')}
                 >
                   ★
                 </button>
                 <button
-                  title="Garder"
+                  title={t('storyboard.keep')}
                   className={im.status === 'gardee' ? 'on' : ''}
                   onClick={() => setStatus(im.file, 'gardee')}
                 >
                   ✓
                 </button>
                 <button
-                  title={
-                    im.status === 'rejetee' ? 'Ne plus rejeter (remettre à trier)' : 'Rejeter (masquée, mais gardée)'
-                  }
+                  title={im.status === 'rejetee' ? t('storyboard.unreject') : t('storyboard.reject')}
                   className={im.status === 'rejetee' ? 'on' : ''}
                   onClick={() => setStatus(im.file, 'rejetee')}
                 >
                   ✕
                 </button>
-                <span className="status">{STATUS_LABEL[im.status]}</span>
-                <button
-                  title="Supprimer définitivement l'image"
-                  className="trash"
-                  onClick={() => setConfirming(im.file)}
-                >
+                <span className="status">{t(STATUS_LABEL[im.status])}</span>
+                <button title={t('storyboard.image.delete')} className="trash" onClick={() => setConfirming(im.file)}>
                   🗑
                 </button>
               </figcaption>
@@ -202,25 +198,27 @@ function ShotCard({
             hidden
             onChange={(e) => e.target.files && upload(e.target.files)}
           />
-          {uploading > 0 ? `Ajout… (${uploading})` : 'Glisse tes images ici ou clique'}
+          {uploading > 0 ? t('storyboard.uploading', { n: uploading }) : t('storyboard.drop')}
         </label>
       </div>
-      {!showRejected && rejected > 0 && <p className="meta">{rejected} image(s) rejetée(s) masquée(s)</p>}
+      {!showRejected && rejected > 0 && <p className="meta">{t('storyboard.rejectedHidden', { count: rejected })}</p>}
 
       <div className="prompt-row">
         <CopyButton text={resolved} />
         {shot.prompt && (
           <button className="ghost small" onClick={() => setShowPrompt((v) => !v)}>
-            {showPrompt ? 'Masquer' : 'Voir le prompt'}
+            {showPrompt ? t('common.hide') : t('storyboard.showPrompt')}
           </button>
         )}
-        {missing.length > 0 && <span className="warn">Jeton sans fiche : {missing.join(', ')}</span>}
+        {missing.length > 0 && (
+          <span className="warn">{t('storyboard.missingToken', { tokens: missing.join(', ') })}</span>
+        )}
       </div>
       {showPrompt && <pre className="prompt">{resolved}</pre>}
 
       <textarea
         className="note"
-        placeholder="Notes de réalisation (cadrage, mouvement de caméra, durée…)"
+        placeholder={t('storyboard.note.placeholder')}
         value={note}
         onChange={(e) => setNote(e.target.value)}
         onBlur={() => note !== shot.note && update({ note })}
@@ -282,31 +280,26 @@ export default function StoryboardView({
     <div className="storyboard">
       <div className="board-toolbar">
         <span>
-          {board.scenes.length} scènes · {total} plans · {withFav} avec une image favorite
+          {t('storyboard.summary.scenes', { count: board.scenes.length })} ·{' '}
+          {t('storyboard.summary.shots', { count: total })} · {t('storyboard.summary.favourites', { count: withFav })}
         </span>
         <label className="toggle">
-          <input type="checkbox" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} /> Afficher
-          les images rejetées
+          <input type="checkbox" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} />{' '}
+          {t('storyboard.showRejected')}
         </label>
         {rejected.length > 0 &&
           (purge === 'idle' ? (
-            <button
-              className="ghost small"
-              onClick={() => setPurge('confirm')}
-              title="Efface les fichiers des images rejetées (les autres images ne bougent pas)"
-            >
-              Supprimer les images rejetées ({rejected.length})
+            <button className="ghost small" onClick={() => setPurge('confirm')} title={t('storyboard.purge.title')}>
+              {t('storyboard.purge', { n: rejected.length })}
             </button>
           ) : (
             <span className="purge-confirm">
-              {purge === 'busy'
-                ? 'Suppression…'
-                : `Supprimer définitivement ${rejected.length > 1 ? `les ${rejected.length} images rejetées` : "l'image rejetée"} ?`}
+              {purge === 'busy' ? t('common.deleting') : t('storyboard.purge.confirm', { count: rejected.length })}
               <button className="danger small" disabled={purge === 'busy'} onClick={purgeRejected}>
-                Supprimer
+                {t('common.delete')}
               </button>
               <button className="ghost small" disabled={purge === 'busy'} onClick={() => setPurge('idle')}>
-                Annuler
+                {t('common.cancel')}
               </button>
             </span>
           ))}
@@ -314,7 +307,7 @@ export default function StoryboardView({
 
       {board.remarks.length > 0 && (
         <details className="remarks">
-          <summary>Points relevés dans le texte ({board.remarks.length})</summary>
+          <summary>{t('storyboard.remarks', { n: board.remarks.length })}</summary>
           <ul>
             {board.remarks.map((r, i) => (
               <li key={i}>
@@ -328,8 +321,8 @@ export default function StoryboardView({
                       onClick={() => onGoToLine(part.line, part.text)}
                       title={
                         missing.has(`${part.line}|${part.text}`)
-                          ? `Passage introuvable dans le texte actuel (sans doute déjà corrigé) : ouvre la ligne ${part.line}`
-                          : `Voir dans le texte (ligne ${part.line})`
+                          ? t('storyboard.remark.missing', { line: part.line })
+                          : t('storyboard.remark.see', { line: part.line })
                       }
                     >
                       {part.label}
@@ -340,10 +333,7 @@ export default function StoryboardView({
             ))}
           </ul>
           {missing.size > 0 && (
-            <p className="remarks-missing">
-              Liens en pointillés gris : {missing.size} passage{missing.size > 1 ? 's' : ''} introuvable
-              {missing.size > 1 ? 's' : ''} dans le texte actuel, sans doute déjà corrigé{missing.size > 1 ? 's' : ''}.
-            </p>
+            <p className="remarks-missing">{t('storyboard.remarks.missing', { count: missing.size })}</p>
           )}
         </details>
       )}
@@ -353,13 +343,13 @@ export default function StoryboardView({
           <h2>
             <span className="scene-id">{scene.id}</span> {scene.title}
             <span className="meta">
-              {[scene.place, scene.moment, `l. ${scene.lines[0]}-${scene.lines[1]}`].filter(Boolean).join(' · ')}
+              {[scene.place, scene.moment, t('scene.line', { n: `${scene.lines[0]}-${scene.lines[1]}` })]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           </h2>
           {scene.note && <p className="hint">{scene.note}</p>}
-          {scene.shots.length === 0 && (
-            <p className="hint">Pas encore de plan dans cette scène (ajoutée depuis Édition).</p>
-          )}
+          {scene.shots.length === 0 && <p className="hint">{t('storyboard.noShots')}</p>}
           <div className="shots-grid">
             {scene.shots.map((shot) => (
               <ShotCard

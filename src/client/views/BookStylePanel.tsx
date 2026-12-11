@@ -3,6 +3,7 @@ import type { BookStyle } from '../types';
 import { COLOR_FIELDS, DECORS, FRAMES, ORNAMENTS, PRESETS, TITLE_FONTS, isEmptyStyle } from '../bookStyle';
 import type { ColorKey } from '../bookStyle';
 import { Choice, Row } from './ReadingControls';
+import { t } from '../i18n';
 
 // Panneau « Style du livre » du mode lecture : décor et couleurs autour du texte, propres à chaque livre.
 // Chaque changement s'affiche aussitôt et s'enregistre dans book.json (synchronisé ensuite avec les autres PC).
@@ -40,25 +41,22 @@ export default function BookStylePanel({
   const preset = PRESETS.find((p) => Object.entries(p.style).every(([k, v]) => style[k as keyof BookStyle] === v));
 
   return (
-    <div className="rm-panel rm-style" role="dialog" aria-label="Style du livre">
+    <div className="rm-panel rm-style" role="dialog" aria-label={t('style.title')}>
       <div>
-        <h3>Style du livre</h3>
-        <p className="rm-note">
-          Décor et couleurs autour du texte de « {title} ». Enregistré avec le livre : il suit le livre sur tous les PC
-          synchronisés. Le texte du roman n'est jamais modifié.
-        </p>
+        <h3>{t('style.title')}</h3>
+        <p className="rm-note">{t('style.intro', { title })}</p>
       </div>
 
       <label className="rm-check">
         <input type="checkbox" className="switch" checked={enabled} onChange={(e) => onEnabled(e.target.checked)} />
         <span>
-          Afficher le style du livre
-          <span className="rm-note">Désactivé : seul le thème de lecture s'applique (sur ce PC).</span>
+          {t('style.show')}
+          <span className="rm-note">{t('style.show.note')}</span>
         </span>
       </label>
 
       <fieldset className="rm-fields" disabled={!enabled}>
-        <Row label="Ambiance">
+        <Row label="style.row.mood">
           <div className="rm-presets">
             {PRESETS.map((p) => (
               <button
@@ -78,35 +76,35 @@ export default function BookStylePanel({
                   className="rm-preset-page"
                   style={{ background: p.style.background, borderColor: p.style.accent }}
                 />
-                {p.label}
+                {t(p.label)}
               </button>
             ))}
           </div>
         </Row>
 
-        <Row label="Couleurs">
+        <Row label="style.row.colours">
           <div className="rm-colors">
             {COLOR_FIELDS.map((f) => {
               const value = style[f.key];
               return (
                 <div key={f.key} className={value ? 'rm-color set' : 'rm-color'}>
-                  <label title={value ? f.hint : `${f.hint} · suit le thème de lecture`}>
+                  <label title={value ? t(f.hint) : t('style.color.followsTheme', { hint: t(f.hint) })}>
                     <input
                       type="color"
                       value={value ?? themeColors[f.key]}
                       onChange={(e) => set(f.key, e.target.value)}
                     />
                     <span>
-                      {f.label}
-                      <span className="rm-note">{value ? f.hint : 'Thème de lecture'}</span>
+                      {t(f.label)}
+                      <span className="rm-note">{value ? t(f.hint) : t('style.color.theme')}</span>
                     </span>
                   </label>
                   {value && (
                     <button
                       className="rm-reset"
                       onClick={() => set(f.key, undefined)}
-                      title="Revenir à la couleur du thème de lecture"
-                      aria-label={`${f.label} : revenir au thème`}
+                      title={t('style.color.reset.title')}
+                      aria-label={t('style.color.reset', { color: t(f.label) })}
                     >
                       ×
                     </button>
@@ -117,18 +115,18 @@ export default function BookStylePanel({
           </div>
         </Row>
 
-        <Row label="Décor autour des pages">
+        <Row label="style.row.decor">
           <Choice options={DECORS} value={style.decor ?? 'aucun'} onChange={(v) => set('decor', v)} />
         </Row>
         {style.decor === 'image' && (
           <div className="rm-decor-image">
             <div className="rm-size">
               <button className="rm-step wide" onClick={() => fileRef.current?.click()}>
-                {style.image ? "Changer l'image…" : 'Choisir une image…'}
+                {style.image ? t('style.image.change') : t('style.image.choose')}
               </button>
               {style.image && (
                 <button className="rm-link" onClick={() => onChange({ ...style, image: undefined, decor: 'aucun' })}>
-                  Retirer
+                  {t('style.image.remove')}
                 </button>
               )}
             </div>
@@ -146,7 +144,7 @@ export default function BookStylePanel({
             {style.image ? (
               <>
                 <div className="rm-size">
-                  <span className="rm-inline-label">Assombrir</span>
+                  <span className="rm-inline-label">{t('style.image.dim')}</span>
                   <input
                     type="range"
                     min={0}
@@ -154,7 +152,7 @@ export default function BookStylePanel({
                     step={5}
                     value={style.imageDim ?? 35}
                     onChange={(e) => set('imageDim', Number(e.target.value))}
-                    aria-label="Assombrir l'image"
+                    aria-label={t('style.image.dim.label')}
                   />
                   <span className="rm-value">{style.imageDim ?? 35} %</span>
                 </div>
@@ -165,20 +163,20 @@ export default function BookStylePanel({
                     checked={!!style.imageBlur}
                     onChange={(e) => set('imageBlur', e.target.checked)}
                   />
-                  Flouter l'image
+                  {t('style.image.blur')}
                 </label>
               </>
             ) : (
-              <p className="rm-note">L'image est copiée dans le dossier du livre (decor/).</p>
+              <p className="rm-note">{t('style.image.copied')}</p>
             )}
           </div>
         )}
 
-        <Row label="Cadre des pages">
+        <Row label="style.row.frame">
           <Choice options={FRAMES} value={style.frame ?? 'aucun'} onChange={(v) => set('frame', v)} />
         </Row>
 
-        <Row label="Titres">
+        <Row label="style.row.titles">
           <Choice
             options={TITLE_FONTS}
             value={style.titleFont ?? 'texte'}
@@ -187,7 +185,7 @@ export default function BookStylePanel({
           />
         </Row>
 
-        <Row label="Ornement">
+        <Row label="style.row.ornament">
           <div className="rm-choice rm-ornaments" role="radiogroup">
             {ORNAMENTS.map((o) => (
               <button
@@ -197,7 +195,7 @@ export default function BookStylePanel({
                 className={(style.ornament ?? '❦') === o ? 'on' : ''}
                 onClick={() => set('ornament', o)}
               >
-                {o === 'aucun' ? 'Aucun' : o}
+                {o === 'aucun' ? t('style.frame.none') : o}
               </button>
             ))}
           </div>
@@ -210,22 +208,22 @@ export default function BookStylePanel({
             checked={style.dropCap !== false}
             onChange={(e) => set('dropCap', e.target.checked)}
           />
-          Lettrine au début des chapitres
+          {t('style.dropCap')}
         </label>
       </fieldset>
 
       <div className="rm-settings-foot spread">
         <span className="rm-note" aria-live="polite">
           {saveState === 'saving'
-            ? 'Enregistrement…'
+            ? t('common.saving')
             : saveState === 'saved'
-              ? 'Enregistré dans le livre'
+              ? t('style.saved')
               : saveState === 'error'
-                ? "Échec de l'enregistrement"
+                ? t('style.saveFailed')
                 : ''}
         </span>
         <button className="rm-link" onClick={() => onChange({})} disabled={!enabled || isEmptyStyle(style)}>
-          Effacer le style du livre
+          {t('style.clear')}
         </button>
       </div>
     </div>

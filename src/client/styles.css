@@ -2593,6 +2593,26 @@ mark.pin {
   border-color: var(--accent);
   color: var(--text);
 }
+/* Choix de la langue au premier lancement */
+.dialog.language-dialog {
+  width: min(440px, 100%);
+}
+.language-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.language-option {
+  padding: 14px 12px;
+  font-size: 15px;
+  border-radius: 10px;
+}
+.language-option.active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
 .icon-button.add-book {
   border-style: dashed;
 }

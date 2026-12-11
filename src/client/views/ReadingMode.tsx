@@ -12,6 +12,7 @@ import type { Mark } from '../text';
 import { findAll, foldWithMap } from '../search';
 import SearchBar from './SearchBar';
 import { store } from '../store';
+import { t } from '../i18n';
 
 // Mode lecture : le livre seul, en plein écran, avec des pages à tourner.
 // Trois dispositions (page, double page, défilement continu) et des réglages de confort
@@ -61,16 +62,17 @@ const MAX_WIDTH = 100;
 const FLIP_MS = 750;
 const MAX_SIZE = 30;
 
+// Libellés (label, title) : clés des dictionnaires (src/locales).
 const LAYOUTS: { id: Layout; label: string; title: string }[] = [
-  { id: 'page', label: 'Page', title: 'Une page à la fois' },
-  { id: 'double', label: 'Double page', title: 'Deux pages côte à côte, comme un livre ouvert' },
-  { id: 'scroll', label: 'Défilement', title: 'Tout le livre en défilement continu' },
+  { id: 'page', label: 'reading.layout.page', title: 'reading.layout.page.title' },
+  { id: 'double', label: 'reading.layout.double', title: 'reading.layout.double.title' },
+  { id: 'scroll', label: 'reading.layout.scroll', title: 'reading.layout.scroll.title' },
 ];
 
 const THEMES: { id: Theme; label: string }[] = [
-  { id: 'papier', label: 'Papier' },
-  { id: 'sepia', label: 'Sépia' },
-  { id: 'nuit', label: 'Nuit' },
+  { id: 'papier', label: 'reading.theme.paper' },
+  { id: 'sepia', label: 'reading.theme.sepia' },
+  { id: 'nuit', label: 'reading.theme.night' },
   { id: 'lantern', label: 'Lantern' },
 ];
 
@@ -81,13 +83,13 @@ const FONTS: { id: Font; label: string; family: string }[] = [
     family: "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif",
   },
   { id: 'georgia', label: 'Georgia', family: "Georgia, Cambria, 'Times New Roman', serif" },
-  { id: 'moderne', label: 'Sans', family: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
+  { id: 'moderne', label: 'reading.font.sans', family: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
 ];
 
 const SPACINGS: { id: Spacing; label: string; value: number }[] = [
-  { id: 'serre', label: 'Serré', value: 1.45 },
-  { id: 'normal', label: 'Normal', value: 1.65 },
-  { id: 'aere', label: 'Aéré', value: 1.9 },
+  { id: 'serre', label: 'reading.spacing.tight', value: 1.45 },
+  { id: 'normal', label: 'reading.spacing.normal', value: 1.65 },
+  { id: 'aere', label: 'reading.spacing.airy', value: 1.9 },
 ];
 
 // Double page : longueur de ligne maximale, en multiples de la taille du texte.
@@ -318,9 +320,9 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
     let titleLine = 0;
     const front: number[] = [];
     for (let n = 1; n < firstHeading; n++) {
-      const t = book.lines[n - 1].trim();
-      if (!titleLine && t === book.title.trim()) titleLine = n;
-      else if (t || front.length) front.push(n);
+      const line = book.lines[n - 1].trim();
+      if (!titleLine && line === book.title.trim()) titleLine = n;
+      else if (line || front.length) front.push(n);
     }
     out.push(
       <section key="title" className="rm-title-page" data-line={titleLine || 1}>
@@ -709,12 +711,14 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
     status = `${Math.round(progress * 100)} %`;
   } else {
     status =
-      double && page + 1 < pages ? `Pages ${page + 1}-${page + 2} sur ${pages}` : `Page ${page + 1} sur ${pages}`;
+      double && page + 1 < pages
+        ? t('reading.status.pages', { from: page + 1, to: page + 2, total: pages })
+        : t('reading.status.page', { page: page + 1, total: pages });
     const c = chapterAtPage(page + step - 1);
     if (c) {
       const nextStart = headingPages[c.index + 1] ?? pages;
       const left = nextStart - (page + step);
-      chapterStatus = left > 0 ? `${left} page${left > 1 ? 's' : ''} avant la fin du chapitre` : 'Fin du chapitre';
+      chapterStatus = left > 0 ? t('reading.status.left', { count: left }) : t('reading.status.end');
     }
   }
 
@@ -763,7 +767,7 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
       className={`rm-flow${prefs.justify ? ' justify' : ''}${scroll ? ' scroll' : ''}`}
       ref={flowRef}
       style={scroll ? { maxWidth: scrollW, padding: `48px ${padX}px 30vh` } : flowStyle}
-      lang="fr"
+      lang={book.language}
     >
       {content}
       <div className="rm-end" ref={endRef} aria-hidden>
@@ -788,8 +792,8 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
         onMouseEnter={() => (overBars.current = true)}
         onMouseLeave={() => (overBars.current = false)}
       >
-        <button className="rm-button" onClick={close} title="Quitter le mode lecture (Échap)">
-          <span aria-hidden>←</span> Quitter
+        <button className="rm-button" onClick={close} title={t('reading.quit.title')}>
+          <span aria-hidden>←</span> {t('reading.quit')}
         </button>
         {searching ? (
           <SearchBar
@@ -804,7 +808,7 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
               rootRef.current?.focus();
             }}
             focusKey={focusKey}
-            placeholder="Rechercher dans le livre"
+            placeholder={t('reading.search.placeholder')}
             where={active ? chapterOfLine(chapters, active.line)?.title : undefined}
           />
         ) : (
@@ -817,43 +821,43 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
           <button
             className={searching ? 'rm-button on' : 'rm-button'}
             onClick={openSearch}
-            title="Rechercher dans le livre (Ctrl+F)"
+            title={t('reading.search.title')}
           >
-            Rechercher
+            {t('reader.search')}
           </button>
           <button
             className={panel === 'sommaire' ? 'rm-button on' : 'rm-button'}
             onClick={() => setPanel(panel === 'sommaire' ? null : 'sommaire')}
-            title="Sommaire"
+            title={t('reading.toc')}
           >
-            Sommaire
+            {t('reading.toc')}
           </button>
           <button
             className={panel === 'style' ? 'rm-button on' : 'rm-button'}
             onClick={() => setPanel(panel === 'style' ? null : 'style')}
-            title="Style du livre : décor et couleurs autour du texte"
+            title={t('reading.style.title')}
           >
-            Style du livre
+            {t('style.title')}
           </button>
           <button
             className={panel === 'reglages' ? 'rm-button on' : 'rm-button'}
             onClick={() => setPanel(panel === 'reglages' ? null : 'reglages')}
-            title="Affichage et typographie"
+            title={t('reading.settings.title')}
           >
             <span className="rm-aa">Aa</span>
           </button>
           <button
             className="rm-button"
             onClick={toggleFullscreen}
-            title={fullscreen ? 'Quitter le plein écran (F)' : 'Plein écran (F)'}
+            title={fullscreen ? t('reading.fullscreen.quit') : t('reading.fullscreen.title')}
           >
-            {fullscreen ? 'Fenêtre' : 'Plein écran'}
+            {fullscreen ? t('reading.window') : t('reading.fullscreen')}
           </button>
         </div>
 
         {panel === 'sommaire' && (
-          <div className="rm-panel rm-toc" role="dialog" aria-label="Sommaire">
-            <h3>Sommaire</h3>
+          <div className="rm-panel rm-toc" role="dialog" aria-label={t('reading.toc')}>
+            <h3>{t('reading.toc')}</h3>
             <ol>
               {chapters.map((c, i) => (
                 <li key={c.index}>
@@ -881,34 +885,32 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
         )}
 
         {panel === 'reglages' && (
-          <div className="rm-panel rm-settings" role="dialog" aria-label="Réglages de lecture">
-            <Row label="Affichage">
+          <div className="rm-panel rm-settings" role="dialog" aria-label={t('reading.settings')}>
+            <Row label="reading.row.layout">
               <Choice options={LAYOUTS} value={prefs.layout} onChange={(v) => set('layout', v)} />
             </Row>
-            {prefs.layout === 'double' && box.w < 900 && (
-              <p className="rm-note">Fenêtre trop étroite : une seule page est affichée.</p>
-            )}
-            <Row label="Thème">
+            {prefs.layout === 'double' && box.w < 900 && <p className="rm-note">{t('reading.tooNarrow')}</p>}
+            <Row label="reading.row.theme">
               <div className="rm-swatches">
-                {THEMES.map((t) => (
+                {THEMES.map((theme) => (
                   <button
-                    key={t.id}
-                    className={prefs.theme === t.id ? 'rm-swatch on' : 'rm-swatch'}
-                    data-swatch={t.id}
-                    onClick={() => set('theme', t.id)}
+                    key={theme.id}
+                    className={prefs.theme === theme.id ? 'rm-swatch on' : 'rm-swatch'}
+                    data-swatch={theme.id}
+                    onClick={() => set('theme', theme.id)}
                   >
-                    {t.label}
+                    {t(theme.label)}
                   </button>
                 ))}
               </div>
             </Row>
-            <Row label="Taille">
+            <Row label="reading.row.size">
               <div className="rm-size">
                 <button
                   className="rm-step"
                   onClick={() => set('size', Math.max(MIN_SIZE, prefs.size - 1))}
                   disabled={prefs.size <= MIN_SIZE}
-                  aria-label="Réduire le texte"
+                  aria-label={t('reading.size.smaller')}
                 >
                   A−
                 </button>
@@ -918,32 +920,32 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
                   max={MAX_SIZE}
                   value={prefs.size}
                   onChange={(e) => set('size', Number(e.target.value))}
-                  aria-label="Taille du texte"
+                  aria-label={t('reading.size')}
                 />
                 <button
                   className="rm-step big"
                   onClick={() => set('size', Math.min(MAX_SIZE, prefs.size + 1))}
                   disabled={prefs.size >= MAX_SIZE}
-                  aria-label="Agrandir le texte"
+                  aria-label={t('reading.size.bigger')}
                 >
                   A+
                 </button>
                 <span className="rm-value">{prefs.size} px</span>
               </div>
             </Row>
-            <Row label="Police">
+            <Row label="reading.row.font">
               <Choice options={FONTS} value={prefs.font} onChange={(v) => set('font', v)} fontPreview />
             </Row>
-            <Row label="Interligne">
+            <Row label="reading.row.spacing">
               <Choice options={SPACINGS} value={prefs.spacing} onChange={(v) => set('spacing', v)} />
             </Row>
             {prefs.layout !== 'double' && (
-              <Row label="Largeur du texte">
+              <Row label="reader.width">
                 <div className="rm-size">
                   <button
                     className={prefs.widthAuto ? 'rm-step wide on' : 'rm-step wide'}
                     onClick={() => set('widthAuto', !prefs.widthAuto)}
-                    title="Auto : toute la largeur de l'écran"
+                    title={t('reading.width.auto')}
                     aria-pressed={prefs.widthAuto}
                   >
                     Auto
@@ -955,7 +957,7 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
                     step={5}
                     value={prefs.width}
                     onChange={(e) => setPrefs((p) => ({ ...p, width: Number(e.target.value), widthAuto: false }))}
-                    aria-label="Largeur du texte en pourcentage de l'écran"
+                    aria-label={t('reading.width.label')}
                     className={prefs.widthAuto ? 'off' : ''}
                   />
                   <span className="rm-value">{prefs.widthAuto ? 'max' : `${prefs.width} %`}</span>
@@ -969,7 +971,7 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
                 checked={prefs.justify}
                 onChange={(e) => set('justify', e.target.checked)}
               />
-              Texte justifié
+              {t('reading.justify')}
             </label>
             <label className="rm-check">
               <input
@@ -979,11 +981,9 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
                 onChange={(e) => set('illustrations', e.target.checked)}
               />
               <span>
-                Illustrations du storyboard
+                {t('reading.illustrations')}
                 <span className="rm-note">
-                  {illustrations.size
-                    ? 'Images favorites ou gardées, placées au début de leur plan.'
-                    : 'Aucune image favorite ou gardée pour le moment.'}
+                  {illustrations.size ? t('reading.illustrations.some') : t('reading.illustrations.none')}
                 </span>
               </span>
             </label>
@@ -994,14 +994,14 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
                 checked={prefs.animation}
                 onChange={(e) => set('animation', e.target.checked)}
               />
-              Animation des pages
+              {t('reading.animation')}
             </label>
             <div className="rm-settings-foot">
               <button
                 className="rm-link"
                 onClick={() => setPrefs({ ...DEFAULTS, layout: prefs.layout, bookStyle: prefs.bookStyle })}
               >
-                Réglages par défaut
+                {t('reading.defaults')}
               </button>
             </div>
           </div>
@@ -1077,7 +1077,7 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
         onMouseLeave={() => (overBars.current = false)}
       >
         {!scroll && (
-          <button className="rm-turn" onClick={prev} disabled={page === 0} aria-label="Page précédente">
+          <button className="rm-turn" onClick={prev} disabled={page === 0} aria-label={t('reading.previous')}>
             ‹
           </button>
         )}
@@ -1097,7 +1097,7 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
               }
             }}
             style={{ '--rm-fill': `${Math.round(percent * 100)}%` } as CSSProperties}
-            aria-label="Position dans le livre"
+            aria-label={t('reading.position')}
           />
           <div className="rm-status">
             <span>{status}</span>
@@ -1106,7 +1106,7 @@ export default function ReadingMode({ book, board, startLine, onClose, onStyleSa
           </div>
         </div>
         {!scroll && (
-          <button className="rm-turn" onClick={next} disabled={page >= lastPage} aria-label="Page suivante">
+          <button className="rm-turn" onClick={next} disabled={page >= lastPage} aria-label={t('reading.next')}>
             ›
           </button>
         )}

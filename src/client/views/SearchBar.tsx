@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { t } from '../i18n';
 
 // Barre de recherche commune à la vue Édition, à l'éditeur et au mode lecture.
 // Entrée : occurrence suivante · Maj+Entrée : précédente · Échap : fermer.
@@ -58,7 +59,7 @@ export default function SearchBar({
       <input
         ref={input}
         value={query}
-        placeholder={placeholder ?? 'Rechercher dans le texte'}
+        placeholder={placeholder ?? t('search.placeholder')}
         onChange={(e) => onQuery(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
@@ -74,24 +75,24 @@ export default function SearchBar({
           }
         }}
         spellCheck={false}
-        aria-label="Texte à rechercher"
+        aria-label={t('search.label')}
       />
       <span className="search-count" aria-live="polite">
-        {query.trim() ? (count ? `${current + 1} / ${count}` : 'Aucun résultat') : ''}
+        {query.trim() ? (count ? `${current + 1} / ${count}` : t('search.none')) : ''}
       </span>
       {where && count > 0 && <span className="search-where">{where}</span>}
       <button
         onClick={() => onMove(-1)}
         disabled={!count}
-        title="Précédent (Maj+Entrée)"
-        aria-label="Résultat précédent"
+        title={t('search.previous.title')}
+        aria-label={t('search.previous')}
       >
         ↑
       </button>
-      <button onClick={() => onMove(1)} disabled={!count} title="Suivant (Entrée)" aria-label="Résultat suivant">
+      <button onClick={() => onMove(1)} disabled={!count} title={t('search.next.title')} aria-label={t('search.next')}>
         ↓
       </button>
-      <button onClick={onClose} title="Fermer (Échap)" aria-label="Fermer la recherche">
+      <button onClick={onClose} title={t('search.close.title')} aria-label={t('search.close')}>
         ×
       </button>
     </div>

@@ -53,6 +53,8 @@ export type Book = BookSummary & {
   chapters: Chapter[];
   style: BookStyle;
   details: BookDetails;
+  // Langue du texte du livre (code comme « fr » ou « en ») : vérification orthographique, césure.
+  language: string;
 };
 
 export type ImageStatus = 'a-trier' | 'gardee' | 'favorite' | 'rejetee';

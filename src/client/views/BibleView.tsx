@@ -3,14 +3,10 @@ import { renderMarkdown } from '../markdown';
 import { codeBlockAfter, resolvePrompt } from '../prompts';
 import type { BibleEntry } from '../types';
 import { store } from '../store';
+import { t } from '../i18n';
 
-const TYPE_LABEL: Record<string, string> = {
-  style: 'Style',
-  personnage: 'Personnages',
-  creature: 'Créatures',
-  lieu: 'Lieux',
-  objet: 'Objets',
-};
+// Types de fiche (champ type des fichiers de la bible) : libellés bible.type.<type> dans les dictionnaires.
+const TYPES = ['style', 'personnage', 'creature', 'lieu', 'objet'];
 
 function Copy({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
@@ -23,16 +19,19 @@ function Copy({ text, label }: { text: string; label: string }) {
         setTimeout(() => setDone(false), 1500);
       }}
     >
-      {done ? 'Copié' : label}
+      {done ? t('bible.copied') : label}
     </button>
   );
 }
+
+// Titre de la section du prompt de la planche de référence, en français ou en anglais.
+const REFERENCE_SHEET = '(?:Planche de référence|Reference sheet)';
 
 export default function BibleView({ bible }: { bible: BibleEntry[] }) {
   const [selected, setSelected] = useState(() => store.getItem('lantern.bible') || bible[0]?.id);
   const entry = bible.find((e) => e.id === selected) ?? bible[0];
   const html = useMemo(() => (entry ? renderMarkdown(entry.markdown) : ''), [entry]);
-  const sheetPrompt = entry ? resolvePrompt(codeBlockAfter(entry.markdown, 'Planche de référence'), bible) : '';
+  const sheetPrompt = entry ? resolvePrompt(codeBlockAfter(entry.markdown, REFERENCE_SHEET), bible) : '';
 
   const groups = bible.reduce<Record<string, BibleEntry[]>>((acc, e) => {
     (acc[e.type] ||= []).push(e);
@@ -49,7 +48,7 @@ export default function BibleView({ bible }: { bible: BibleEntry[] }) {
       <aside className="bible-list">
         {Object.entries(groups).map(([type, list]) => (
           <div key={type}>
-            <h2>{TYPE_LABEL[type] ?? type}</h2>
+            <h2>{TYPES.includes(type) ? t(`bible.type.${type}`) : type}</h2>
             {list.map((e) => (
               <button
                 key={e.id}
@@ -65,18 +64,15 @@ export default function BibleView({ bible }: { bible: BibleEntry[] }) {
       </aside>
       {!bible.length && (
         <main className="bible-entry">
-          <p className="hint">
-            Pas encore de fiche pour ce livre : personnages, lieux, créatures et objets s'ajoutent dans le dossier
-            bible/ du livre.
-          </p>
+          <p className="hint">{t('bible.empty')}</p>
         </main>
       )}
       {entry && (
         <main className="bible-entry">
           <div className="entry-actions">
-            {entry.promptBlock && <Copy text={entry.promptBlock} label="Copier le bloc descriptif" />}
-            {sheetPrompt && <Copy text={sheetPrompt} label="Copier le prompt de la planche de référence" />}
-            <span className="meta">Fichier : books/…/{entry.file}</span>
+            {entry.promptBlock && <Copy text={entry.promptBlock} label={t('bible.copyBlock')} />}
+            {sheetPrompt && <Copy text={sheetPrompt} label={t('bible.copySheet')} />}
+            <span className="meta">{t('license.dialog.file', { path: `books/…/${entry.file}` })}</span>
           </div>
           <article className="markdown" dangerouslySetInnerHTML={{ __html: html }} />
         </main>

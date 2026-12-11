@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { renderMarkdown } from '../markdown';
 import type { Settings } from '../types';
+import { t } from '../i18n';
 
 // Nouveautés affichées une fois après une mise à jour (Paramètres › « Afficher les nouveautés après une mise à jour »).
 export default function WhatsNewDialog() {
@@ -29,18 +30,18 @@ export default function WhatsNewDialog() {
   if (!news) return null;
   return (
     <div className="dialog-backdrop" onClick={close}>
-      <div className="dialog" role="dialog" aria-label="Nouveautés" onClick={(e) => e.stopPropagation()}>
+      <div className="dialog" role="dialog" aria-label={t('whatsNew.label')} onClick={(e) => e.stopPropagation()}>
         <header>
-          <h2>Nouveautés de Lantern {news.version}</h2>
+          <h2>{t('whatsNew.title', { version: news.version })}</h2>
           <button className="ghost small" onClick={close}>
-            Fermer
+            {t('common.close')}
           </button>
         </header>
         <article className="markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(news.notes) }} />
         <div className="dialog-actions">
-          <span className="meta">Réglage : Paramètres › Mises à jour.</span>
+          <span className="meta">{t('whatsNew.setting')}</span>
           <button className="primary" onClick={close}>
-            Compris
+            {t('whatsNew.ok')}
           </button>
         </div>
       </div>
