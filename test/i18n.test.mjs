@@ -128,3 +128,34 @@ describe('livres en anglais', () => {
     );
   });
 });
+
+describe('messages du service de synchronisation', () => {
+  const reply = (status, data) => async () => new Response(JSON.stringify(data), { status });
+  const failure = async (fetchImpl) => {
+    const { createClient } = await import('../src/server/cloudapi.mjs');
+    return createClient({ jeton: 'x', base: 'http://service', fetchImpl })
+      .account()
+      .then(
+        () => assert.fail('erreur attendue'),
+        (err) => err,
+      );
+  };
+  afterEach(() => i18n.setLanguage('en'));
+
+  it('traduit les erreurs qui ont un code, dans la langue de l’interface', async () => {
+    i18n.setLanguage('fr');
+    const quota = await failure(reply(413, { erreur: "This account's sync space is full.", code: 'quota' }));
+    assert.equal(quota.reason, 'quota');
+    assert.equal(quota.message, fr['cloud.error.quota']);
+    const last = await failure(reply(409, { erreur: 'This is the only way…', code: 'derniere-identite' }));
+    assert.equal(last.message, fr['cloud.error.lastIdentity']);
+    const blocked = await failure(reply(403, { erreur: '…', code: 'bloque', motif: 'abus' }));
+    assert.equal(blocked.message, 'Ce compte ne peut plus utiliser la synchronisation : abus');
+  });
+
+  it('donne le message du service, après le numéro, pour une erreur sans code', async () => {
+    i18n.setLanguage('en');
+    const err = await failure(reply(400, { erreur: 'File path refused.' }));
+    assert.equal(err.message, 'Sync service error (400): File path refused.');
+  });
+});

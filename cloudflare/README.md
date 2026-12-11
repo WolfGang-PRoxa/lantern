@@ -11,6 +11,7 @@ The service that carries a user's books from one PC to another: a Cloudflare Wor
 - **Files**: each file under `books/<book>/…` is stored in R2 under its SHA-256 hash (`c/<account>/<hash>`), and D1 keeps the index (path, hash, size, version). Each change bumps the account's version; a PC asks for the changes since the last version it saw (`GET /v1/changes?depuis=N`).
 - **No overwrite by mistake**: an upload (`PUT /v1/files`) or a deletion gives the hash the PC started from (`base`). If the file changed on the service in the meantime, the answer is `409` with the current hash, and Lantern handles the conflict (the PC's version is kept, the other is saved in `conflits/`).
 - **Trash**: a deleted file stays recoverable for 30 days (`GET`/`POST /v1/trash`). Every night (cron), unused content older than 30 days is removed from R2 and D1.
+- **Pages and messages**: the home page (`/`) and the privacy policy (`/privacy`) are in English, with a French version at `/fr` and `/fr/privacy`. Sign-in pages and error messages (`erreur`) are in English; Lantern shows its own text, in the interface language, for errors that carry a `code` (since service 1.2.0).
 - **Limits**: 1 GB per account by default (`QUOTA_DEFAUT`), 50 MB per file (`TAILLE_MAX`). An account can be blocked or given another quota (see "Administration").
 
 ## Deployment

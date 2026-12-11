@@ -11,6 +11,7 @@ Le service qui fait passer les livres d'un utilisateur d'un PC à l'autre : un W
 - **Fichiers** : chaque fichier de `books/<livre>/…` est rangé dans R2 sous son empreinte SHA-256 (`c/<compte>/<empreinte>`), et D1 tient l'index (chemin, empreinte, taille, version). Chaque changement fait avancer la version du compte ; un PC demande les changements depuis la dernière version qu'il a vue (`GET /v1/changes?depuis=N`).
 - **Jamais d'écrasement par erreur** : un envoi (`PUT /v1/files`) ou une suppression donne l'empreinte dont le PC est parti (`base`). Si le fichier a changé sur le service entre-temps, la réponse est `409` avec l'empreinte actuelle, et Lantern traite le conflit (la version du PC est gardée, l'autre est enregistrée dans `conflits/`).
 - **Corbeille** : un fichier supprimé reste récupérable 30 jours (`GET`/`POST /v1/trash`). Chaque nuit (cron), les contenus inutilisés depuis plus de 30 jours sont retirés de R2 et de D1.
+- **Pages et messages** : la page d'accueil (`/`) et les règles de confidentialité (`/privacy`) sont en anglais, avec une version française sur `/fr` et `/fr/privacy`. Les pages de connexion et les messages d'erreur (`erreur`) sont en anglais ; Lantern affiche son propre texte, dans la langue de l'interface, pour les erreurs qui ont un `code` (depuis le service 1.2.0).
 - **Limites** : 1 Go par compte par défaut (`QUOTA_DEFAUT`), 50 Mo par fichier (`TAILLE_MAX`). Un compte peut être bloqué ou recevoir un autre quota (voir « Administration »).
 
 ## Déploiement

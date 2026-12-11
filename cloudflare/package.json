@@ -1,6 +1,6 @@
 {
   "name": "lantern-sync",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Lantern book sync service (Cloudflare Worker, R2, D1).",
   "author": "WolfGang-PRoxa",
   "license": "MIT",

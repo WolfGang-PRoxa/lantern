@@ -19,6 +19,11 @@ export class ServiceError extends Error {
 }
 
 const REASONS = { connexion: 'signin', bloque: 'blocked', conflit: 'conflict', quota: 'quota', taille: 'too-big' };
+// Autres codes du service qui ont leur propre message (ajout ou retrait d'un compte de connexion).
+const CODE_MESSAGES = {
+  'identite-utilisee': 'cloud.error.identityUsed',
+  'derniere-identite': 'cloud.error.lastIdentity',
+};
 
 /**
  * Client lié à une clé de PC (jeton). `fetchImpl` : pour les essais.
@@ -44,14 +49,17 @@ export function createClient({ jeton = null, base = SERVICE_URL, fetchImpl = glo
     if (res.ok) return raw ? Buffer.from(await res.arrayBuffer()) : res.json();
     const data = await res.json().catch(() => ({}));
     const reason = REASONS[data.code] || (res.status >= 500 ? 'offline' : 'error');
-    // Les messages du service sont en français : dans une autre langue, Lantern donne le sien pour chaque cas connu.
-    const known = reason !== 'error' && reason !== 'offline';
+    // Les messages du service sont en anglais (en français avant le service 1.2.0) : Lantern donne le sien, dans la
+    // langue de l'interface, pour chaque cas qui a un code ; sinon le message du service suit le numéro d'erreur.
+    const key = reason !== 'error' && reason !== 'offline' ? `cloud.error.${reason}` : CODE_MESSAGES[data.code] || null;
     const message =
-      i18n.language() === 'fr' && data.erreur
-        ? data.erreur
-        : known
-          ? t(`cloud.error.${reason}`)
-          : t('cloud.error.other', { status: res.status });
+      reason === 'blocked' && typeof data.motif === 'string' && data.motif
+        ? t('cloud.error.blockedReason', { reason: data.motif })
+        : key
+          ? t(key)
+          : typeof data.erreur === 'string' && data.erreur
+            ? t('cloud.error.otherDetail', { status: res.status, detail: data.erreur })
+            : t('cloud.error.other', { status: res.status });
     throw new ServiceError(reason, message, {
       status: res.status,
       current: data.actuelle,

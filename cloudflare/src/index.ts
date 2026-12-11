@@ -26,9 +26,11 @@
 // Administrateur (Authorization: Bearer <ADMIN_JETON>) :
 //   GET  /v1/admin/accounts          liste des comptes
 //   POST /v1/admin/accounts/:id      { bloque?: raison | null, quota?: octets | null }
-// GET /                            page d'accueil (présentation de Lantern, page d'accueil de l'écran Google)
+// GET /, /fr                       page d'accueil en anglais, en français (/ : page d'accueil de l'écran Google)
 // GET /v1/health                    état du service et fournisseurs de connexion disponibles
-// GET /privacy                      règles de confidentialité (lien de l'écran de consentement Google)
+// GET /privacy, /fr/privacy         règles de confidentialité (/privacy : lien de l'écran de consentement Google)
+//
+// Les pages et les messages d'erreur (`erreur`) sont en anglais ; Lantern traduit ceux qui ont un `code`.
 //
 // Le service ne garde que l'identifiant et le nom des identités (login GitHub ou adresse Google), le nom donné à
 // chaque PC et les livres. L'accès obtenu pendant la connexion sert une seule fois, à lire l'identité du compte, puis
@@ -72,7 +74,7 @@ export interface Env {
   ESSAI?: string;
 }
 
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 const MINUTE = 60_000;
 const JOUR = 24 * 60 * MINUTE;
 const CORBEILLE_JOURS = 30;
@@ -93,7 +95,7 @@ const cleContenu = (compte: number, empreinte: string) => `c/${compte}/${emprein
 function page(titre: string, texte: string, statut = 400): Response {
   const echapper = (s: string) =>
     s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
-  const html = `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Lantern</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1116;color:#dce6ec;
 font:16px system-ui,'Segoe UI',sans-serif}main{max-width:32rem;padding:24px}h1{color:#e8a948;font-size:1.3rem}</style>
 <main><h1>${echapper(titre)}</h1><p>${echapper(texte)}</p></main></html>`;
@@ -131,16 +133,16 @@ async function demarrerConnexion(url: URL, env: Env): Promise<Response> {
   const f = url.searchParams.get('fournisseur') || 'github';
   if (!fournisseurValide(f) || !fournisseurs(env).includes(f) || !env.SECRET_ETAT)
     return page(
-      'Connexion indisponible',
+      'Sign-in unavailable',
       fournisseurValide(f)
-        ? `La connexion avec ${NOMS[f]} n'est pas encore configurée sur le service de synchronisation.`
-        : 'Fournisseur de connexion inconnu.',
+        ? `Signing in with ${NOMS[f]} is not set up on the sync service yet.`
+        : 'Unknown sign-in provider.',
       503,
     );
   const port = Number(url.searchParams.get('port'));
   const nonce = url.searchParams.get('nonce');
   if (!portValide(port) || !nonceValide(nonce))
-    return page('Connexion impossible', 'Demande de connexion invalide : relance la connexion depuis Lantern.');
+    return page('Sign-in failed', 'Invalid sign-in request: start signing in again from Lantern.');
   const etat = await signerEtat(
     {
       fournisseur: f,
@@ -190,9 +192,9 @@ async function demarrerLien(req: Request, url: URL, env: Env, s: Session): Promi
     appareil?: unknown;
   } | null;
   if (!corps || !fournisseurValide(corps.fournisseur) || !portValide(corps.port) || !nonceValide(corps.nonce))
-    return erreur(400, 'Demande invalide.');
+    return erreur(400, 'Invalid request.');
   if (!fournisseurs(env).includes(corps.fournisseur) || !env.SECRET_ETAT)
-    return erreur(503, `La connexion avec ${NOMS[corps.fournisseur]} n'est pas disponible.`);
+    return erreur(503, `Signing in with ${NOMS[corps.fournisseur]} is not available.`);
   const etat = await signerEtat(
     {
       fournisseur: corps.fournisseur,
@@ -225,7 +227,7 @@ async function identiteGithub(code: string, url: URL, env: Env, ctx: ExecutionCo
     }),
   });
   const jeton = (await rep.json().catch(() => ({}))) as { access_token?: string; error_description?: string };
-  if (!jeton.access_token) throw new Error(jeton.error_description || 'GitHub a refusé la connexion.');
+  if (!jeton.access_token) throw new Error(jeton.error_description || 'GitHub refused the sign-in.');
   const acces = jeton.access_token;
   const moi = await fetch('https://api.github.com/user', {
     headers: { Authorization: `Bearer ${acces}`, Accept: 'application/vnd.github+json', 'User-Agent': 'lantern-sync' },
@@ -244,7 +246,7 @@ async function identiteGithub(code: string, url: URL, env: Env, ctx: ExecutionCo
     }).catch(() => {}),
   );
   if (!moi.ok || typeof compte.id !== 'number' || typeof compte.login !== 'string')
-    throw new Error("GitHub n'a pas donné l'identité du compte.");
+    throw new Error("GitHub did not give the account's identity.");
   return { id: idIdentite('github', compte.id), nom: compte.login };
 }
 
@@ -274,9 +276,9 @@ async function identiteDeGoogle(code: string, url: URL, env: Env, ctx: Execution
         body: new URLSearchParams({ token: jeton.access_token }),
       }).catch(() => {}),
     );
-  if (!rep.ok || !jeton.id_token) throw new Error(jeton.error_description || 'Google a refusé la connexion.');
+  if (!rep.ok || !jeton.id_token) throw new Error(jeton.error_description || 'Google refused the sign-in.');
   const identite = identiteGoogle(jeton.id_token, env.GOOGLE_CLIENT_ID as string);
-  if (!identite) throw new Error("Google n'a pas donné l'identité du compte.");
+  if (!identite) throw new Error("Google did not give the account's identity.");
   return { id: idIdentite('google', identite.id), nom: identite.nom };
 }
 
@@ -332,14 +334,11 @@ async function ouvrirSession(
 async function retourConnexion(f: Fournisseur, url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
   const etat = await lireEtat(url.searchParams.get('state'), env.SECRET_ETAT);
   if (!etat || etat.fournisseur !== f)
-    return page(
-      'Connexion expirée',
-      'Cette demande de connexion a expiré ou est invalide : relance-la depuis Lantern.',
-    );
+    return page('Sign-in expired', 'This sign-in request has expired or is invalid: start it again from Lantern.');
   if (url.searchParams.get('error'))
     return page(
-      'Connexion annulée',
-      `L'autorisation a été refusée sur ${NOMS[f]}. Tu peux relancer la connexion depuis Lantern.`,
+      'Sign-in cancelled',
+      `Authorization was refused on ${NOMS[f]}. You can start signing in again from Lantern.`,
     );
   const code = url.searchParams.get('code');
   const essai = essaiSans(env, f) && code?.match(/^essai-(\d{1,6})$/);
@@ -348,12 +347,12 @@ async function retourConnexion(f: Fournisseur, url: URL, env: Env, ctx: Executio
     return terminerConnexion(env, { id: idIdentite(f, f === 'github' ? n : `essai-${n}`), nom: `essai-${n}` }, etat);
   }
   if (!code || !configures(env).includes(f))
-    return page('Connexion impossible', `${NOMS[f]} n'a pas renvoyé de code d'autorisation.`);
+    return page('Sign-in failed', `${NOMS[f]} did not return an authorization code.`);
   let identite: Identite;
   try {
     identite = f === 'github' ? await identiteGithub(code, url, env, ctx) : await identiteDeGoogle(code, url, env, ctx);
   } catch (e) {
-    return page('Connexion impossible', (e as Error).message, 502);
+    return page('Sign-in failed', (e as Error).message, 502);
   }
   return terminerConnexion(env, identite, etat);
 }
@@ -366,8 +365,7 @@ async function terminerConnexion(env: Env, identite: Identite, etat: Etat): Prom
   if (etat.lien !== undefined) ouverte = { jeton: '', appareil: '', compte: etat.lien };
   else {
     const r = await ouvrirSession(env, identite, etat.appareil);
-    if ('bloque' in r)
-      return page('Compte bloqué', `Ce compte ne peut pas utiliser la synchronisation : ${r.bloque}`, 403);
+    if ('bloque' in r) return page('Account blocked', `This account cannot use sync: ${r.bloque}`, 403);
     ouverte = r;
   }
   const echange = aleatoire(24);
@@ -437,7 +435,7 @@ async function rattacher(env: Env, compte: number, identite: Identite): Promise<
     return null;
   }
   if (connue.bloque)
-    return erreur(403, `Ce compte ${nom} est relié à un compte bloqué : il ne peut pas être ajouté.`, {
+    return erreur(403, `This ${nom} account is linked to a blocked account: it cannot be added.`, {
       code: 'bloque',
     });
   const fichiers = await env.DB.prepare(
@@ -448,7 +446,7 @@ async function rattacher(env: Env, compte: number, identite: Identite): Promise<
   if ((fichiers?.n ?? 0) > 0)
     return erreur(
       409,
-      `Ce compte ${nom} (${identite.nom}) mène déjà à un autre compte Lantern qui contient des livres : il ne peut pas être ajouté à celui-ci.`,
+      `This ${nom} account (${identite.nom}) already leads to another Lantern account that contains books: it cannot be added to this one.`,
       { code: 'identite-utilisee' },
     );
   // L'autre compte n'a jamais eu de fichier : il disparaît, ses identités et ses PC rejoignent ce compte.
@@ -464,7 +462,7 @@ async function rattacher(env: Env, compte: number, identite: Identite): Promise<
 
 async function echangerCode(req: Request, env: Env): Promise<Response> {
   const corps = (await req.json().catch(() => null)) as { code?: unknown; nonce?: unknown } | null;
-  if (!corps || typeof corps.code !== 'string' || !nonceValide(corps.nonce)) return erreur(400, 'Demande invalide.');
+  if (!corps || typeof corps.code !== 'string' || !nonceValide(corps.nonce)) return erreur(400, 'Invalid request.');
   const cle = await sha256(corps.code);
   const ligne = await env.DB.prepare(
     'SELECT c.nonce, c.jeton, c.appareil, c.expire, c.identite, c.identite_nom, a.nom, c.compte, k.login FROM connexions c LEFT JOIN appareils a ON a.id = c.appareil LEFT JOIN comptes k ON k.id = c.compte WHERE c.code = ?',
@@ -483,7 +481,7 @@ async function echangerCode(req: Request, env: Env): Promise<Response> {
     }>();
   await env.DB.prepare('DELETE FROM connexions WHERE code = ?').bind(cle).run();
   if (!ligne || !egal(ligne.nonce, corps.nonce) || ligne.expire < maintenant())
-    return erreur(400, 'Code de connexion inconnu ou expiré : relance la connexion.');
+    return erreur(400, 'Unknown or expired sign-in code: start signing in again.');
   // Connexion commencée avant les identités (service 1.0) : le compte porte le numéro de son compte GitHub.
   const identite = {
     id: ligne.identite || idIdentite('github', ligne.compte),
@@ -493,7 +491,7 @@ async function echangerCode(req: Request, env: Env): Promise<Response> {
     // Ajout d'un compte : seul un PC connecté au compte qui l'a demandé peut le terminer.
     const s = await session(req, env);
     if (s instanceof Response) return s;
-    if (s.compte !== ligne.compte) return erreur(400, 'Code de connexion inconnu ou expiré : relance la connexion.');
+    if (s.compte !== ligne.compte) return erreur(400, 'Unknown or expired sign-in code: start signing in again.');
     const refus = await rattacher(env, s.compte, identite);
     if (refus) return refus;
     return json({
@@ -512,9 +510,9 @@ async function echangerCode(req: Request, env: Env): Promise<Response> {
 /** Retire une identité du compte ; la dernière reste (le compte ne serait plus joignable). */
 async function retirerIdentite(id: string, env: Env, s: Session): Promise<Response> {
   const liste = await identitesDe(env, s.compte);
-  if (!liste.some((i) => i.id === id)) return erreur(404, 'Identité inconnue pour ce compte.');
+  if (!liste.some((i) => i.id === id)) return erreur(404, 'Unknown identity for this account.');
   if (liste.length < 2)
-    return erreur(409, 'C’est la seule façon de se connecter à ce compte : elle ne peut pas être retirée.', {
+    return erreur(409, 'This is the only way to sign in to this account: it cannot be removed.', {
       code: 'derniere-identite',
     });
   const retiree = liste.find((i) => i.id === id);
@@ -542,16 +540,15 @@ interface Session {
 
 async function session(req: Request, env: Env): Promise<Session | Response> {
   const m = (req.headers.get('Authorization') || '').match(/^Bearer\s+(\S+)$/);
-  if (!m) return erreur(401, 'Connexion requise.', { code: 'connexion' });
+  if (!m) return erreur(401, 'Sign-in required.', { code: 'connexion' });
   const ligne = await env.DB.prepare(
     'SELECT a.id, a.vu, c.id AS compte, c.login, c.quota, c.bloque FROM appareils a JOIN comptes c ON c.id = a.compte WHERE a.jeton = ?',
   )
     .bind(await sha256(m[1]))
     .first<{ id: string; vu: string; compte: number; login: string; quota: number | null; bloque: string | null }>();
-  if (!ligne)
-    return erreur(401, 'Ce PC a été déconnecté du service de synchronisation : reconnecte-toi.', { code: 'connexion' });
+  if (!ligne) return erreur(401, 'This PC was signed out of the sync service: sign in again.', { code: 'connexion' });
   if (ligne.bloque)
-    return erreur(403, `Ce compte ne peut plus utiliser la synchronisation : ${ligne.bloque}`, { code: 'bloque' });
+    return erreur(403, `This account can no longer use sync: ${ligne.bloque}`, { code: 'bloque', motif: ligne.bloque });
   if (Date.now() - Date.parse(ligne.vu) > 60 * MINUTE) {
     const quand = maintenant();
     await env.DB.batch([
@@ -611,7 +608,7 @@ async function contenu(empreinte: string, env: Env, s: Session): Promise<Respons
     .bind(s.compte, empreinte)
     .first();
   const objet = connu ? await env.FICHIERS.get(cleContenu(s.compte, empreinte)) : null;
-  if (!objet) return erreur(404, 'Contenu introuvable.');
+  if (!objet) return erreur(404, 'Content not found.');
   return new Response(objet.body, {
     headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Empreinte': empreinte },
   });
@@ -665,7 +662,7 @@ const conflit = async (env: Env, s: Session, chemin: string) => {
   const actuel = await env.DB.prepare('SELECT empreinte, version FROM fichiers WHERE compte = ? AND chemin = ?')
     .bind(s.compte, chemin)
     .first<{ empreinte: string | null; version: number }>();
-  return erreur(409, 'Ce fichier a changé sur le service depuis la dernière synchronisation de ce PC.', {
+  return erreur(409, 'This file changed on the service since this PC last synced.', {
     code: 'conflit',
     actuelle: actuel?.empreinte ?? null,
   });
@@ -675,13 +672,13 @@ async function envoyer(req: Request, url: URL, env: Env, s: Session): Promise<Re
   const chemin = url.searchParams.get('chemin');
   const base = url.searchParams.get('base') ?? '';
   const empreinte = url.searchParams.get('empreinte');
-  if (!cheminValide(chemin)) return erreur(400, 'Chemin de fichier refusé.');
-  if (base && !empreinteValide(base)) return erreur(400, 'Empreinte de base invalide.');
-  if (!empreinteValide(empreinte)) return erreur(400, 'Empreinte invalide.');
+  if (!cheminValide(chemin)) return erreur(400, 'File path refused.');
+  if (base && !empreinteValide(base)) return erreur(400, 'Invalid base hash.');
+  if (!empreinteValide(empreinte)) return erreur(400, 'Invalid hash.');
   const max = Number(env.TAILLE_MAX) || 50 * 1024 ** 2;
   const annoncee = Number(req.headers.get('Content-Length'));
   if (annoncee > max)
-    return erreur(413, `Fichier trop gros (${Math.round(max / 1024 ** 2)} Mo au plus).`, { code: 'taille' });
+    return erreur(413, `File too big (${Math.round(max / 1024 ** 2)} MB at most).`, { code: 'taille' });
 
   const actuel = await env.DB.prepare('SELECT empreinte, taille FROM fichiers WHERE compte = ? AND chemin = ?')
     .bind(s.compte, chemin)
@@ -690,11 +687,11 @@ async function envoyer(req: Request, url: URL, env: Env, s: Session): Promise<Re
 
   const donnees = await req.arrayBuffer();
   if (donnees.byteLength > max)
-    return erreur(413, `Fichier trop gros (${Math.round(max / 1024 ** 2)} Mo au plus).`, { code: 'taille' });
-  if ((await sha256(donnees)) !== empreinte) return erreur(400, "Le contenu reçu ne correspond pas à l'empreinte.");
+    return erreur(413, `File too big (${Math.round(max / 1024 ** 2)} MB at most).`, { code: 'taille' });
+  if ((await sha256(donnees)) !== empreinte) return erreur(400, 'The content received does not match its hash.');
   const libre = s.quota - (await utilise(env, s.compte)) + (actuel?.empreinte ? actuel.taille : 0);
   if (donnees.byteLength > libre)
-    return erreur(413, "L'espace de synchronisation de ce compte est plein.", { code: 'quota', quota: s.quota });
+    return erreur(413, "This account's sync space is full.", { code: 'quota', quota: s.quota });
 
   const range = await env.DB.prepare('SELECT 1 AS ok FROM contenus WHERE compte = ? AND empreinte = ?')
     .bind(s.compte, empreinte)
@@ -715,8 +712,8 @@ async function envoyer(req: Request, url: URL, env: Env, s: Session): Promise<Re
 async function supprimer(url: URL, env: Env, s: Session): Promise<Response> {
   const chemin = url.searchParams.get('chemin');
   const base = url.searchParams.get('base') ?? '';
-  if (!cheminValide(chemin)) return erreur(400, 'Chemin de fichier refusé.');
-  if (!empreinteValide(base)) return erreur(400, 'Empreinte de base invalide.');
+  if (!cheminValide(chemin)) return erreur(400, 'File path refused.');
+  if (!empreinteValide(base)) return erreur(400, 'Invalid base hash.');
   const version = await lier(env, s, chemin, base, null, 0);
   if (version === null) return conflit(env, s, chemin);
   return json({ chemin, empreinte: null, version });
@@ -733,15 +730,15 @@ async function corbeille(env: Env, s: Session): Promise<Response> {
 
 async function recuperer(req: Request, env: Env, s: Session): Promise<Response> {
   const corps = (await req.json().catch(() => null)) as { chemin?: unknown } | null;
-  if (!cheminValide(corps?.chemin)) return erreur(400, 'Chemin de fichier refusé.');
+  if (!cheminValide(corps?.chemin)) return erreur(400, 'File path refused.');
   const ligne = await env.DB.prepare(
     'SELECT f.ancienne, c.taille FROM fichiers f JOIN contenus c ON c.compte = f.compte AND c.empreinte = f.ancienne WHERE f.compte = ? AND f.chemin = ? AND f.empreinte IS NULL',
   )
     .bind(s.compte, corps.chemin)
     .first<{ ancienne: string; taille: number }>();
-  if (!ligne) return erreur(404, "Ce fichier n'est plus dans la corbeille.");
+  if (!ligne) return erreur(404, 'This file is no longer in the trash.');
   if (ligne.taille > s.quota - (await utilise(env, s.compte)))
-    return erreur(413, "L'espace de synchronisation de ce compte est plein.", { code: 'quota', quota: s.quota });
+    return erreur(413, "This account's sync space is full.", { code: 'quota', quota: s.quota });
   const version = await lier(env, s, corps.chemin, '', ligne.ancienne, ligne.taille);
   if (version === null) return conflit(env, s, corps.chemin);
   return json({ chemin: corps.chemin, empreinte: ligne.ancienne, version });
@@ -755,7 +752,7 @@ function estAdmin(req: Request, env: Env): boolean {
 }
 
 async function admin(req: Request, chemin: string, env: Env): Promise<Response> {
-  if (!estAdmin(req, env)) return erreur(401, 'Accès refusé.');
+  if (!estAdmin(req, env)) return erreur(401, 'Access denied.');
   if (chemin === '/v1/admin/accounts' && req.method === 'GET') {
     const lignes = await env.DB.prepare(
       `SELECT c.id, c.login, c.cree, c.vu, c.quota, c.bloque,
@@ -769,23 +766,23 @@ async function admin(req: Request, chemin: string, env: Env): Promise<Response> 
   const m = chemin.match(/^\/v1\/admin\/accounts\/(-?\d+)$/);
   if (m && req.method === 'POST') {
     const corps = (await req.json().catch(() => null)) as { bloque?: unknown; quota?: unknown } | null;
-    if (!corps) return erreur(400, 'JSON attendu.');
+    if (!corps) return erreur(400, 'JSON expected.');
     const id = Number(m[1]);
     if (corps.bloque !== undefined) {
-      if (corps.bloque !== null && typeof corps.bloque !== 'string') return erreur(400, 'bloque : texte ou null.');
+      if (corps.bloque !== null && typeof corps.bloque !== 'string') return erreur(400, 'bloque: text or null.');
       await env.DB.prepare('UPDATE comptes SET bloque = ? WHERE id = ?')
         .bind(corps.bloque ? String(corps.bloque).slice(0, 300) : null, id)
         .run();
     }
     if (corps.quota !== undefined) {
       if (corps.quota !== null && !(Number.isInteger(corps.quota) && (corps.quota as number) >= 0))
-        return erreur(400, 'quota : nombre entier d’octets ou null.');
+        return erreur(400, 'quota: whole number of bytes or null.');
       await env.DB.prepare('UPDATE comptes SET quota = ? WHERE id = ?').bind(corps.quota, id).run();
     }
     const ligne = await env.DB.prepare('SELECT id, login, quota, bloque FROM comptes WHERE id = ?').bind(id).first();
-    return ligne ? json(ligne) : erreur(404, 'Compte inconnu.');
+    return ligne ? json(ligne) : erreur(404, 'Unknown account.');
   }
-  return erreur(404, 'Adresse inconnue.');
+  return erreur(404, 'Unknown address.');
 }
 
 // ----- Essais (wrangler dev seulement) -----
@@ -794,7 +791,7 @@ async function admin(req: Request, chemin: string, env: Env): Promise<Response> 
 async function connexionEssai(url: URL, env: Env): Promise<Response> {
   const f = url.searchParams.get('fournisseur') || 'github';
   const id = url.searchParams.get('id') || '';
-  if (!fournisseurValide(f) || !identiteValide(idIdentite(f, id))) return erreur(400, 'fournisseur et id attendus.');
+  if (!fournisseurValide(f) || !identiteValide(idIdentite(f, id))) return erreur(400, 'fournisseur and id expected.');
   const identite = { id: idIdentite(f, id), nom: url.searchParams.get('nom') || `essai-${id}` };
   const r = await ouvrirSession(env, identite, nomAppareil(url.searchParams.get('appareil')));
   if ('bloque' in r) return erreur(403, r.bloque);
@@ -813,8 +810,10 @@ export default {
     const url = new URL(req.url);
     const chemin = url.pathname.replace(/\/+$/, '') || '/';
     try {
-      if (chemin === '/privacy' && req.method === 'GET') return pageConfidentialite();
-      if (chemin === '/' && req.method === 'GET') return pageAccueil();
+      if (chemin === '/privacy' && req.method === 'GET') return pageConfidentialite('en');
+      if (chemin === '/fr/privacy' && req.method === 'GET') return pageConfidentialite('fr');
+      if (chemin === '/' && req.method === 'GET') return pageAccueil('en');
+      if ((chemin === '/fr' || chemin === '/fr/') && req.method === 'GET') return pageAccueil('fr');
       if (chemin === '/v1/health')
         return json({ service: 'lantern-sync', version: VERSION, ok: true, fournisseurs: fournisseurs(env) });
       if (chemin === '/v1/auth/login' && req.method === 'GET') return demarrerConnexion(url, env);
@@ -833,7 +832,7 @@ export default {
       const identite = chemin.match(/^\/v1\/identities\/([^/]+)$/);
       if (identite && req.method === 'DELETE') {
         const id = decodeURIComponent(identite[1]);
-        if (!identiteValide(id)) return erreur(400, 'Identité invalide.');
+        if (!identiteValide(id)) return erreur(400, 'Invalid identity.');
         return retirerIdentite(id, env, s);
       }
       if (chemin === '/v1/auth/logout' && req.method === 'POST') {
@@ -852,10 +851,10 @@ export default {
       if (chemin === '/v1/files' && req.method === 'DELETE') return supprimer(url, env, s);
       if (chemin === '/v1/trash' && req.method === 'GET') return corbeille(env, s);
       if (chemin === '/v1/trash' && req.method === 'POST') return recuperer(req, env, s);
-      return erreur(404, 'Adresse inconnue.');
+      return erreur(404, 'Unknown address.');
     } catch (e) {
       console.error(e);
-      return erreur(500, 'Erreur du service de synchronisation.');
+      return erreur(500, 'Sync service error.');
     }
   },
 

@@ -1,5 +1,5 @@
-// Page « Règles de confidentialité » du service (GET /privacy), demandée par Google pour publier l'écran de
-// consentement. Elle décrit ce que fait réellement le service : la garder à jour quand il change.
+// Page « Règles de confidentialité » du service, demandée par Google pour publier l'écran de consentement : en anglais
+// sur GET /privacy (lien de l'écran de consentement), en français sur GET /fr/privacy. Elle décrit ce que fait réellement le service : la garder à jour quand il change.
 
 const MISE_A_JOUR = '2026-12-06';
 const DEPOT = 'https://github.com/WolfGang-PRoxa/lantern';
@@ -47,15 +47,17 @@ const EN = `
 <p>You can disconnect a computer or remove a sign-in account at any time in Lantern's settings: your books stay on your computers. To have your account and all its books deleted from the service, or for any question: <a href="${CONTACT}">${CONTACT}</a>.</p>
 `;
 
-export function pageConfidentialite(): Response {
-  const html = `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Lantern · Règles de confidentialité / Privacy policy</title>
+export function pageConfidentialite(langue: 'en' | 'fr' = 'en'): Response {
+  const fr = langue === 'fr';
+  const html = `<!doctype html><html lang="${langue}"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Lantern · ${fr ? 'Règles de confidentialité' : 'Privacy policy'}</title>
+<link rel="alternate" hreflang="en" href="/privacy"><link rel="alternate" hreflang="fr" href="/fr/privacy">
 <style>body{margin:0;background:#0b1116;color:#dce6ec;font:16px/1.55 system-ui,'Segoe UI',sans-serif}
-main{max-width:46rem;margin:32px auto;padding:32px 40px;border-radius:18px;background:#121b22;border:1px solid #1f2c36}
+main{position:relative;max-width:46rem;margin:32px auto;padding:32px 40px;border-radius:18px;background:#121b22;border:1px solid #1f2c36}
 h1{margin:0 0 4px;color:#e8a948;font-size:1.5rem}h2{margin:24px 0 6px;font-size:1.05rem}a{color:#f0c27a}
-.discret{margin-top:0;color:#8a9aa6;font-size:.9rem}hr{margin:40px 0;border:0;border-top:1px solid #1f2c36}
+.discret{margin-top:0;color:#8a9aa6;font-size:.9rem}.langue{position:absolute;top:20px;right:24px;font-size:.9rem}
 @media (max-width:600px){main{margin:0;border-radius:0;padding:24px 16px}}</style>
-<main>${FR}<hr><div lang="en">${EN}</div></main></html>`;
+<main>${fr ? '<a class="langue" href="/privacy" lang="en">English</a>' : '<a class="langue" href="/fr/privacy" lang="fr">Français</a>'}${fr ? FR : EN}</main></html>`;
   return new Response(html, {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
