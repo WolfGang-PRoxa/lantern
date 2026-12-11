@@ -16,6 +16,7 @@ L'interface en anglais par défaut, le français toujours proposé.
 ### Améliorations
 
 - Les dates et les tailles suivent la langue de l'interface (format britannique en anglais). Les Nouveautés lisent `CHANGELOG.md` en anglais, `CHANGELOG.fr.md` en français.
+- Le service de synchronisation (1.2.0) parle anglais : page d'accueil et règles de confidentialité en anglais, avec une version française sur `/fr` et `/fr/privacy` ; pages de connexion et messages d'erreur en anglais. Lantern affiche les erreurs de synchronisation dans la langue de l'interface.
 - Les textes de l'interface passent dans `src/locales/en.json` et `src/locales/fr.json`, partagés par la fenêtre, le serveur local et l'appli de bureau.
 
 ## [0.14.0] - 2026-12-06

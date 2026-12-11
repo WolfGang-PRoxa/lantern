@@ -16,6 +16,7 @@ The interface in English by default, French still available.
 ### Changed
 
 - Dates and sizes follow the interface language (British format in English). "What's new" reads `CHANGELOG.md` in English, `CHANGELOG.fr.md` in French.
+- The sync service (1.2.0) speaks English: home page and privacy policy in English, with a French version at `/fr` and `/fr/privacy`; sign-in pages and error messages in English. Lantern shows sync errors in the interface language.
 - Interface texts move to `src/locales/en.json` and `src/locales/fr.json`, shared by the window, the local server and the desktop app.
 
 ## [0.14.0] - 2026-12-06
