@@ -6,6 +6,8 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-12
+
 L'interface en anglais par défaut, le français toujours proposé.
 
 ### Ajouts

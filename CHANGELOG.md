@@ -6,6 +6,8 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-12
+
 The interface in English by default, French still available.
 
 ### Added
