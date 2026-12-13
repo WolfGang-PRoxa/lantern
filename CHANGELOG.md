@@ -6,6 +6,10 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-13
+
+Settings and side columns that fit the window, from a small window to a large screen.
+
 ### Changed
 
 - **Settings fit the window**: the cards flow into as many columns as the width allows (two in a small window, three or more on a large screen) instead of one narrow centred column; buttons move under their text when space runs short.

@@ -6,6 +6,10 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-13
+
+Des paramètres et des colonnes latérales qui s'adaptent à la fenêtre, de la petite fenêtre au grand écran.
+
 ### Améliorations
 
 - **Les paramètres s'adaptent à la fenêtre** : les cartes se répartissent en autant de colonnes que la largeur le permet (deux dans une petite fenêtre, trois ou plus sur un grand écran) au lieu d'une colonne étroite centrée ; les boutons passent sous leur texte quand la place manque.
