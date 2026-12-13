@@ -17,6 +17,11 @@ export default defineConfig(
     plugins: { 'react-hooks': reactHooks },
     rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'warn' },
   },
+  // Tests de mise en page : une partie du code s'exécute dans la fenêtre.
+  {
+    files: ['test-ui/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
   // Fichiers CommonJS (application de bureau Electron)
   {
     files: ['**/*.cjs'],

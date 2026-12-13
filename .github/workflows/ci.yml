@@ -28,6 +28,26 @@ jobs:
       - name: Tests
         run: npm test
 
+  # Mise en page dans la vraie fenêtre (Electron) : chaque écran occupe la place, de 960 à 2560 px.
+  layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Dépendances (avec Electron)
+        run: npm ci
+
+      - name: Interface
+        run: npm run build
+
+      - name: Tests de mise en page
+        run: xvfb-run -a -s "-screen 0 2600x1500x24" npm run test:layout
+
   # Service de synchronisation (cloudflare/) : types et tests.
   service:
     runs-on: ubuntu-latest

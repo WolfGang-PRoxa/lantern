@@ -156,19 +156,20 @@ npm run dev:server    # serveur local (port 4317), relancé à chaque modificati
 npm run dev           # interface avec rechargement à chaud (Vite), dans un second terminal
 ```
 
-| Commande            | Effet                                                                     |
-| ------------------- | ------------------------------------------------------------------------- |
-| `npm start`         | Construit l'interface et ouvre Lantern dans le navigateur                 |
-| `npm run desktop`   | Construit l'interface et lance l'application de bureau (Electron)         |
-| `npm run serve`     | Lance le serveur local sans reconstruire l'interface                      |
-| `npm run build`     | Construit l'interface dans `dist/`                                        |
-| `npm run format`    | Met en forme tout le code avec Prettier                                   |
-| `npm run lint`      | Vérifie le code avec ESLint                                               |
-| `npm run typecheck` | Vérifie les types TypeScript de l'interface                               |
-| `npm run check`     | Mise en forme (Prettier), ESLint et types : doit passer avant chaque push |
-| `npm test`          | Lance les tests (`node --test`)                                           |
+| Commande              | Effet                                                                         |
+| --------------------- | ----------------------------------------------------------------------------- |
+| `npm start`           | Construit l'interface et ouvre Lantern dans le navigateur                     |
+| `npm run desktop`     | Construit l'interface et lance l'application de bureau (Electron)             |
+| `npm run serve`       | Lance le serveur local sans reconstruire l'interface                          |
+| `npm run build`       | Construit l'interface dans `dist/`                                            |
+| `npm run format`      | Met en forme tout le code avec Prettier                                       |
+| `npm run lint`        | Vérifie le code avec ESLint                                                   |
+| `npm run typecheck`   | Vérifie les types TypeScript de l'interface                                   |
+| `npm run check`       | Mise en forme (Prettier), ESLint et types : doit passer avant chaque push     |
+| `npm test`            | Lance les tests (`node --test`)                                               |
+| `npm run test:layout` | Tests de mise en page dans la vraie fenêtre (Electron), après `npm run build` |
 
-À chaque push, l'intégration continue (`.github/workflows/ci.yml`) lance `npm run check` et `npm test`. Prettier ne touche pas au dossier `books/` : le texte des livres n'est jamais remis en forme.
+À chaque push, l'intégration continue (`.github/workflows/ci.yml`) lance `npm run check` et `npm test`, et les tests de mise en page sous xvfb. Prettier ne touche pas au dossier `books/` : le texte des livres n'est jamais remis en forme.
 
 ### Publier une version
 
@@ -184,7 +185,7 @@ La version a une seule source, `version` dans `package.json` (format `X.Y.Z`). P
 | `src/desktop/`                    | L'application de bureau (Electron) : fenêtre, zone de notification, mises à jour (`updater.cjs`), passage depuis la 0.11 (`bridge.cjs`) |
 | `build/`                          | Ajouts à l'installeur Windows (`installer.nsh` : passage depuis l'ancienne installation, désinstallation)                               |
 | `scripts/`                        | Scripts de maintenance (`release-notes.mjs` : notes de release tirées de `CHANGELOG.md`)                                                |
-| `test/`                           | Tests automatiques (`npm test`)                                                                                                         |
+| `test/`, `test-ui/`               | Tests automatiques (`npm test`), tests de mise en page (`npm run test:layout`)                                                          |
 | `.github/workflows/`              | Intégration continue (`ci.yml`) et publication des versions (`release.yml`)                                                             |
 | `CHANGELOG.md`, `CHANGELOG.fr.md` | Historique des versions (anglais, français)                                                                                             |
 | `%LOCALAPPDATA%\Lantern\donnees\` | Sur chaque PC (hors dépôt et hors installation) : dossier des données, les livres synchronisés entre les PC de l’utilisateur            |

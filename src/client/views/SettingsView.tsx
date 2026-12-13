@@ -533,233 +533,240 @@ export default function SettingsView({ onError, onSynced }: Props) {
       <h1>{t('app.settings')}</h1>
       <p className="hint">{t('settings.thisPc')}</p>
 
-      <section className="settings-card">
-        <h2>{t('settings.general')}</h2>
-        <label className="setting">
-          <span className="setting-text">
-            <span>{t('settings.general.language')}</span>
-            <span className="meta">{t('settings.general.language.hint')}</span>
-          </span>
-          <select
-            className="setting-select"
-            value={language()}
-            disabled={saving === 'language'}
-            onChange={(e) => changeLanguage(e.target.value as Language)}
-          >
-            {LANGUAGES.map((l) => (
-              <option key={l.id} value={l.id} lang={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </section>
-
-      <section className="settings-card">
-        <h2>{t('settings.updates')}</h2>
-        <div className="setting-row">
-          <span className="setting-text">
-            <span>{t('settings.updates.installed', { version })}</span>
-            {updateLine(updates, settings) && (
-              <span className={updates.state === 'error' ? 'status-bad' : 'meta'}>{updateLine(updates, settings)}</span>
-            )}
-            {settings.lastCheck && updates.state !== 'checking' && (
-              <span className="meta">{t('settings.updates.lastCheck', { date: longDate(settings.lastCheck.at) })}</span>
-            )}
-          </span>
-          {updates.available && (
-            <span className="button-group">
-              {updates.state === 'downloaded' && (
-                <button className="primary" onClick={() => updateAction('install')} disabled={!!updating}>
-                  {updating === 'install' ? t('settings.updates.installing') : t('settings.updates.restart')}
-                </button>
-              )}
-              {(updates.state === 'available' || (updates.state === 'error' && updates.version)) &&
-                !settings.autoDownload && (
-                  <button className="primary" onClick={() => updateAction('download')} disabled={!!updating}>
-                    {t('settings.updates.download')}
-                  </button>
-                )}
-              <button
-                className="ghost"
-                onClick={() => updateAction('check')}
-                disabled={!!updating || updateBusy || updates.state === 'downloaded'}
-              >
-                {updates.state === 'checking' ? t('settings.updates.searching') : t('settings.updates.checkNow')}
-              </button>
+      <div className="settings-cards">
+        <section className="settings-card">
+          <h2>{t('settings.general')}</h2>
+          <label className="setting">
+            <span className="setting-text">
+              <span>{t('settings.general.language')}</span>
+              <span className="meta">{t('settings.general.language.hint')}</span>
             </span>
-          )}
-        </div>
-        {updates.state === 'downloading' && (
-          <progress className="update-progress" max={100} value={updates.percent ?? 0} />
-        )}
-        <Switch
-          label={t('settings.updates.auto')}
-          hint={t('settings.updates.auto.hint')}
-          checked={settings.autoUpdate}
-          disabled={!updates.available || saving === 'autoUpdate'}
-          onChange={(v) => save('autoUpdate', v)}
-        />
-        <label className={!updates.available || !settings.autoUpdate ? 'setting disabled' : 'setting'}>
-          <span className="setting-text">
-            <span>{t('settings.updates.interval')}</span>
-          </span>
-          <select
-            className="setting-select"
-            value={settings.updateInterval}
-            disabled={!updates.available || !settings.autoUpdate || saving === 'updateInterval'}
-            onChange={(e) => save('updateInterval', Number(e.target.value))}
-          >
-            {UPDATE_INTERVALS.map((h) => (
-              <option key={h} value={h}>
-                {intervalLabel(h)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Switch
-          label={t('settings.updates.autoDownload')}
-          hint={t('settings.updates.autoDownload.hint')}
-          checked={settings.autoDownload}
-          disabled={!updates.available || saving === 'autoDownload'}
-          onChange={(v) => save('autoDownload', v)}
-        />
-        <Switch
-          label={t('settings.updates.installOnQuit')}
-          hint={t('settings.updates.installOnQuit.hint')}
-          checked={settings.installOnQuit}
-          disabled={!updates.available || saving === 'installOnQuit'}
-          onChange={(v) => save('installOnQuit', v)}
-        />
-        <Switch
-          label={t('settings.updates.whatsNew')}
-          checked={settings.showWhatsNew}
-          disabled={saving === 'showWhatsNew'}
-          onChange={(v) => save('showWhatsNew', v)}
-        />
-        <p className="meta">{t('settings.updates.safe')}</p>
-      </section>
-
-      <section className="settings-card">
-        <h2>{t('app.sync.title')}</h2>
-        <p className="meta">{t('settings.sync.hint')}</p>
-        <CloudAccount sync={settings.sync} onSync={setSync} onError={onError} />
-        {settings.sync.conflicts.length > 0 && (
-          <div className="update-result warn-box">
-            <p>{t('settings.sync.conflicts')}</p>
-            <ul>
-              {settings.sync.conflicts.map((f) => (
-                <li key={f}>{f}</li>
+            <select
+              className="setting-select"
+              value={language()}
+              disabled={saving === 'language'}
+              onChange={(e) => changeLanguage(e.target.value as Language)}
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.id} value={l.id} lang={l.id}>
+                  {l.name}
+                </option>
               ))}
-            </ul>
-            <button className="ghost" onClick={openDataFolder}>
-              {t('settings.sync.openFolder')}
-            </button>
-          </div>
-        )}
-      </section>
+            </select>
+          </label>
+        </section>
 
-      <section className="settings-card">
-        <h2>{t('settings.data')}</h2>
-        <div className="setting-row">
-          <span className="setting-text">
-            <span>
-              <code>{settings.dataFolder.active || settings.dataFolder.folder}</code>
-              {settings.dataFolder.active && settings.dataFolder.active === settings.dataFolder.defaultFolder && (
-                <span className="meta"> · {t('settings.data.default')}</span>
-              )}
-            </span>
-            <span className="meta">{t('settings.data.hint')}</span>
-          </span>
-          {!dataOpen && (
-            <span className="button-group">
-              <button className="ghost" onClick={openDataFolder} disabled={movingData}>
-                {t('settings.data.open')}
-              </button>
-              <button className="ghost" onClick={() => setDataOpen(true)} disabled={movingData}>
-                {t('settings.data.change')}
-              </button>
-            </span>
-          )}
-        </div>
-        {settings.dataFolder.error && <p className="error-box">{settings.dataFolder.error}</p>}
-        {dataOpen && (
-          <div className="drive-folder">
-            <label className="field">
-              {t('settings.data.new')}
-              <span className="drive-input">
-                <input
-                  value={dataInput}
-                  onChange={(e) => setDataInput(e.target.value)}
-                  placeholder="D:\Lantern"
-                  spellCheck={false}
-                />
-                {settings.canPickFolder && (
-                  <button className="ghost" onClick={pickDataFolder} disabled={movingData}>
-                    {t('settings.data.browse')}
-                  </button>
-                )}
-              </span>
-            </label>
-            {settings.dataFolder.defaultFolder && settings.dataFolder.active !== settings.dataFolder.defaultFolder && (
-              <p className="meta">
-                {t('settings.data.defaultFolder')}{' '}
-                <button className="link" onClick={() => setDataInput(settings.dataFolder.defaultFolder as string)}>
-                  {settings.dataFolder.defaultFolder}
-                </button>
-              </p>
-            )}
-            <p className="meta">{t('settings.data.move.hint')}</p>
-            <div className="button-group">
-              <button
-                className="primary"
-                onClick={() => moveData(dataInput.trim() || null)}
-                disabled={movingData || !dataInput.trim() || dataInput.trim() === settings.dataFolder.active}
-              >
-                {movingData ? t('settings.data.moving') : t('settings.data.move')}
-              </button>
-              <button className="ghost" onClick={() => setDataOpen(false)} disabled={movingData}>
-                {t('common.cancel')}
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <section className="settings-card">
-        <h2>{t('settings.startup')}</h2>
-        <Switch
-          label={t('settings.startup.autostart')}
-          hint={autostart.available ? t('settings.startup.autostart.hint') : autostart.reason}
-          checked={autostart.enabled}
-          disabled={!autostart.available || saving === 'autostart'}
-          onChange={(v) => save('autostart', v)}
-        />
-        {settings.canOpenInBrowser && (
+        <section className="settings-card">
+          <h2>{t('settings.updates')}</h2>
           <div className="setting-row">
             <span className="setting-text">
-              <span>{t('settings.startup.browser')}</span>
-              <span className="meta">{t('settings.startup.browser.hint')}</span>
+              <span>{t('settings.updates.installed', { version })}</span>
+              {updateLine(updates, settings) && (
+                <span className={updates.state === 'error' ? 'status-bad' : 'meta'}>
+                  {updateLine(updates, settings)}
+                </span>
+              )}
+              {settings.lastCheck && updates.state !== 'checking' && (
+                <span className="meta">
+                  {t('settings.updates.lastCheck', { date: longDate(settings.lastCheck.at) })}
+                </span>
+              )}
             </span>
-            <button className="ghost" onClick={openInBrowser}>
-              {t('settings.startup.browser.open')}
-            </button>
+            {updates.available && (
+              <span className="button-group">
+                {updates.state === 'downloaded' && (
+                  <button className="primary" onClick={() => updateAction('install')} disabled={!!updating}>
+                    {updating === 'install' ? t('settings.updates.installing') : t('settings.updates.restart')}
+                  </button>
+                )}
+                {(updates.state === 'available' || (updates.state === 'error' && updates.version)) &&
+                  !settings.autoDownload && (
+                    <button className="primary" onClick={() => updateAction('download')} disabled={!!updating}>
+                      {t('settings.updates.download')}
+                    </button>
+                  )}
+                <button
+                  className="ghost"
+                  onClick={() => updateAction('check')}
+                  disabled={!!updating || updateBusy || updates.state === 'downloaded'}
+                >
+                  {updates.state === 'checking' ? t('settings.updates.searching') : t('settings.updates.checkNow')}
+                </button>
+              </span>
+            )}
           </div>
-        )}
-      </section>
-      <HelpCard settings={settings} onError={onError} />
-      {support?.canHide && (
-        <section className="settings-card">
-          <h2>{t('settings.support')}</h2>
+          {updates.state === 'downloading' && (
+            <progress className="update-progress" max={100} value={updates.percent ?? 0} />
+          )}
           <Switch
-            label={t('settings.support.hide')}
-            hint={t('settings.support.hide.hint')}
-            checked={support.hidden}
-            disabled={saving === 'support'}
-            onChange={toggleSupport}
+            label={t('settings.updates.auto')}
+            hint={t('settings.updates.auto.hint')}
+            checked={settings.autoUpdate}
+            disabled={!updates.available || saving === 'autoUpdate'}
+            onChange={(v) => save('autoUpdate', v)}
           />
+          <label className={!updates.available || !settings.autoUpdate ? 'setting disabled' : 'setting'}>
+            <span className="setting-text">
+              <span>{t('settings.updates.interval')}</span>
+            </span>
+            <select
+              className="setting-select"
+              value={settings.updateInterval}
+              disabled={!updates.available || !settings.autoUpdate || saving === 'updateInterval'}
+              onChange={(e) => save('updateInterval', Number(e.target.value))}
+            >
+              {UPDATE_INTERVALS.map((h) => (
+                <option key={h} value={h}>
+                  {intervalLabel(h)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Switch
+            label={t('settings.updates.autoDownload')}
+            hint={t('settings.updates.autoDownload.hint')}
+            checked={settings.autoDownload}
+            disabled={!updates.available || saving === 'autoDownload'}
+            onChange={(v) => save('autoDownload', v)}
+          />
+          <Switch
+            label={t('settings.updates.installOnQuit')}
+            hint={t('settings.updates.installOnQuit.hint')}
+            checked={settings.installOnQuit}
+            disabled={!updates.available || saving === 'installOnQuit'}
+            onChange={(v) => save('installOnQuit', v)}
+          />
+          <Switch
+            label={t('settings.updates.whatsNew')}
+            checked={settings.showWhatsNew}
+            disabled={saving === 'showWhatsNew'}
+            onChange={(v) => save('showWhatsNew', v)}
+          />
+          <p className="meta">{t('settings.updates.safe')}</p>
         </section>
-      )}
+
+        <section className="settings-card">
+          <h2>{t('app.sync.title')}</h2>
+          <p className="meta">{t('settings.sync.hint')}</p>
+          <CloudAccount sync={settings.sync} onSync={setSync} onError={onError} />
+          {settings.sync.conflicts.length > 0 && (
+            <div className="update-result warn-box">
+              <p>{t('settings.sync.conflicts')}</p>
+              <ul>
+                {settings.sync.conflicts.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+              <button className="ghost" onClick={openDataFolder}>
+                {t('settings.sync.openFolder')}
+              </button>
+            </div>
+          )}
+        </section>
+
+        <section className="settings-card">
+          <h2>{t('settings.data')}</h2>
+          <div className="setting-row">
+            <span className="setting-text">
+              <span>
+                <code>{settings.dataFolder.active || settings.dataFolder.folder}</code>
+                {settings.dataFolder.active && settings.dataFolder.active === settings.dataFolder.defaultFolder && (
+                  <span className="meta"> · {t('settings.data.default')}</span>
+                )}
+              </span>
+              <span className="meta">{t('settings.data.hint')}</span>
+            </span>
+            {!dataOpen && (
+              <span className="button-group">
+                <button className="ghost" onClick={openDataFolder} disabled={movingData}>
+                  {t('settings.data.open')}
+                </button>
+                <button className="ghost" onClick={() => setDataOpen(true)} disabled={movingData}>
+                  {t('settings.data.change')}
+                </button>
+              </span>
+            )}
+          </div>
+          {settings.dataFolder.error && <p className="error-box">{settings.dataFolder.error}</p>}
+          {dataOpen && (
+            <div className="drive-folder">
+              <label className="field">
+                {t('settings.data.new')}
+                <span className="drive-input">
+                  <input
+                    value={dataInput}
+                    onChange={(e) => setDataInput(e.target.value)}
+                    placeholder="D:\Lantern"
+                    spellCheck={false}
+                  />
+                  {settings.canPickFolder && (
+                    <button className="ghost" onClick={pickDataFolder} disabled={movingData}>
+                      {t('settings.data.browse')}
+                    </button>
+                  )}
+                </span>
+              </label>
+              {settings.dataFolder.defaultFolder &&
+                settings.dataFolder.active !== settings.dataFolder.defaultFolder && (
+                  <p className="meta">
+                    {t('settings.data.defaultFolder')}{' '}
+                    <button className="link" onClick={() => setDataInput(settings.dataFolder.defaultFolder as string)}>
+                      {settings.dataFolder.defaultFolder}
+                    </button>
+                  </p>
+                )}
+              <p className="meta">{t('settings.data.move.hint')}</p>
+              <div className="button-group">
+                <button
+                  className="primary"
+                  onClick={() => moveData(dataInput.trim() || null)}
+                  disabled={movingData || !dataInput.trim() || dataInput.trim() === settings.dataFolder.active}
+                >
+                  {movingData ? t('settings.data.moving') : t('settings.data.move')}
+                </button>
+                <button className="ghost" onClick={() => setDataOpen(false)} disabled={movingData}>
+                  {t('common.cancel')}
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section className="settings-card">
+          <h2>{t('settings.startup')}</h2>
+          <Switch
+            label={t('settings.startup.autostart')}
+            hint={autostart.available ? t('settings.startup.autostart.hint') : autostart.reason}
+            checked={autostart.enabled}
+            disabled={!autostart.available || saving === 'autostart'}
+            onChange={(v) => save('autostart', v)}
+          />
+          {settings.canOpenInBrowser && (
+            <div className="setting-row">
+              <span className="setting-text">
+                <span>{t('settings.startup.browser')}</span>
+                <span className="meta">{t('settings.startup.browser.hint')}</span>
+              </span>
+              <button className="ghost" onClick={openInBrowser}>
+                {t('settings.startup.browser.open')}
+              </button>
+            </div>
+          )}
+        </section>
+        <HelpCard settings={settings} onError={onError} />
+        {support?.canHide && (
+          <section className="settings-card">
+            <h2>{t('settings.support')}</h2>
+            <Switch
+              label={t('settings.support.hide')}
+              hint={t('settings.support.hide.hint')}
+              checked={support.hidden}
+              disabled={saving === 'support'}
+              onChange={toggleSupport}
+            />
+          </section>
+        )}
+      </div>
     </div>
   );
 }

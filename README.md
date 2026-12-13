@@ -157,19 +157,20 @@ npm run dev:server    # local server (port 4317), restarted on every change
 npm run dev           # interface with hot reload (Vite), in a second terminal
 ```
 
-| Command             | Effect                                                               |
-| ------------------- | -------------------------------------------------------------------- |
-| `npm start`         | Builds the interface and opens Lantern in the browser                |
-| `npm run desktop`   | Builds the interface and launches the desktop application (Electron) |
-| `npm run serve`     | Starts the local server without rebuilding the interface             |
-| `npm run build`     | Builds the interface into `dist/`                                    |
-| `npm run format`    | Formats all code with Prettier                                       |
-| `npm run lint`      | Checks the code with ESLint                                          |
-| `npm run typecheck` | Checks the interface's TypeScript types                              |
-| `npm run check`     | Formatting (Prettier), ESLint and types: must pass before each push  |
-| `npm test`          | Runs the tests (`node --test`)                                       |
+| Command               | Effect                                                               |
+| --------------------- | -------------------------------------------------------------------- |
+| `npm start`           | Builds the interface and opens Lantern in the browser                |
+| `npm run desktop`     | Builds the interface and launches the desktop application (Electron) |
+| `npm run serve`       | Starts the local server without rebuilding the interface             |
+| `npm run build`       | Builds the interface into `dist/`                                    |
+| `npm run format`      | Formats all code with Prettier                                       |
+| `npm run lint`        | Checks the code with ESLint                                          |
+| `npm run typecheck`   | Checks the interface's TypeScript types                              |
+| `npm run check`       | Formatting (Prettier), ESLint and types: must pass before each push  |
+| `npm test`            | Runs the tests (`node --test`)                                       |
+| `npm run test:layout` | Layout tests in the real window (Electron), after `npm run build`    |
 
-On every push, continuous integration (`.github/workflows/ci.yml`) runs `npm run check` and `npm test`. Prettier leaves the `books/` folder alone: book text is never reformatted.
+On every push, continuous integration (`.github/workflows/ci.yml`) runs `npm run check` and `npm test`, and the layout tests under xvfb. Prettier leaves the `books/` folder alone: book text is never reformatted.
 
 ### Publishing a version
 
@@ -185,7 +186,7 @@ The version has a single source, `version` in `package.json` (format `X.Y.Z`). T
 | `src/desktop/`                    | The desktop application (Electron): window, notification area, updates (`updater.cjs`), move from 0.11 (`bridge.cjs`) |
 | `build/`                          | Additions to the Windows installer (`installer.nsh`: moving from the old installation, uninstalling)                  |
 | `scripts/`                        | Maintenance scripts (`release-notes.mjs`: release notes taken from `CHANGELOG.md`)                                    |
-| `test/`                           | Automated tests (`npm test`)                                                                                          |
+| `test/`, `test-ui/`               | Automated tests (`npm test`), layout tests (`npm run test:layout`)                                                    |
 | `.github/workflows/`              | Continuous integration (`ci.yml`) and version publishing (`release.yml`)                                              |
 | `CHANGELOG.md`, `CHANGELOG.fr.md` | Version history (English, French)                                                                                     |
 | `%LOCALAPPDATA%\Lantern\donnees\` | On each PC (outside the repository and the installation): data folder, the books synced between the user's PCs        |

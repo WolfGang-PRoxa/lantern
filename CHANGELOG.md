@@ -6,6 +6,15 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Changed
+
+- **Settings fit the window**: the cards flow into as many columns as the width allows (two in a small window, three or more on a large screen) instead of one narrow centred column; buttons move under their text when space runs short.
+- The side columns of Edit (chapters, chapter scenes) and of the Bible (sheet list) widen with the window, at about the same width as before around 1440 px.
+
+### Added
+
+- Layout tests in the real window (`npm run test:layout`, Electron + Playwright): every screen at 960, 1100, 1600 and 2560 px, with no horizontal scrolling, content using the full width and side columns that grow; run by CI under xvfb.
+
 ## [0.15.0] - 2026-12-12
 
 The interface in English by default, French still available.

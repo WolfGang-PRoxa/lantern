@@ -6,6 +6,15 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+### Améliorations
+
+- **Les paramètres s'adaptent à la fenêtre** : les cartes se répartissent en autant de colonnes que la largeur le permet (deux dans une petite fenêtre, trois ou plus sur un grand écran) au lieu d'une colonne étroite centrée ; les boutons passent sous leur texte quand la place manque.
+- Les colonnes latérales d'Édition (chapitres, scènes du chapitre) et de la Bible (liste des fiches) s'élargissent avec la fenêtre, avec à peu près la même largeur qu'avant vers 1440 px.
+
+### Ajouts
+
+- Tests de mise en page dans la vraie fenêtre (`npm run test:layout`, Electron + Playwright) : chaque écran à 960, 1100, 1600 et 2560 px, sans défilement horizontal, avec un contenu sur toute la largeur et des colonnes latérales qui grandissent ; lancés par la CI sous xvfb.
+
 ## [0.15.0] - 2026-12-12
 
 L'interface en anglais par défaut, le français toujours proposé.
