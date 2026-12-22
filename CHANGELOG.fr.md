@@ -6,6 +6,10 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+### Ajouts
+
+- L'icône en PNG de 1024 px (`build/icon.png`), tirée de `build/icon.svg`. L'application garde son icône actuelle.
+
 ## [0.17.0] - 2026-12-22
 
 Le choix de la fenêtre à l'ouverture, et les raccourcis clavier communs aux autres applications.

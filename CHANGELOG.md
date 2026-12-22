@@ -6,6 +6,10 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Added
+
+- The icon as a 1024 px PNG (`build/icon.png`), rendered from `build/icon.svg`. The application keeps its current icon.
+
 ## [0.17.0] - 2026-12-22
 
 Choose how the window opens, and the keyboard shortcuts shared with the other applications.

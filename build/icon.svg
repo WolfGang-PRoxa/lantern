@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <!-- Icône de Lantern en vecteurs, redessinée d’après src/desktop/lantern.png (qui reste, avec lantern.ico, l’icône de l’application). -->
+  <!-- Icône de Lantern en vecteurs, redessinée d’après src/desktop/lantern.png (qui reste, avec lantern.ico, l’icône de l’application). build/icon.png en est le rendu en 1024 px. -->
   <defs>
     <linearGradient id="bg" x1="150" y1="0" x2="118" y2="256" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#f3a32f"/>
