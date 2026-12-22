@@ -34,8 +34,11 @@ import {
   UPDATE_INTERVALS,
   languageView,
   saveLanguage,
-  initLanguage,
+  initInterface,
+  themeView,
+  saveTheme,
 } from './settings.mjs';
+import themes from './theme.cjs';
 import { compareVersions, whatsNewSince } from './changelog.mjs';
 import { supportView, setSupportHidden, setOwnerCheck, isOwnerAccount } from './support.mjs';
 import { readPrefs, updatePrefs } from './prefs.mjs';
@@ -225,8 +228,11 @@ export function createApp(hooks = {}) {
   );
   // Retour du navigateur après l'autorisation sur GitHub ou Google (redirigé par le service vers ce serveur local).
   app.get('/api/compte/retour', async (req, res) => {
+    const saved = themes.savedTheme();
+    const { light, dark } = themes.WINDOW_COLORS;
+    const color = (name) => `light-dark(${light[name]},${dark[name]})`;
     const pageFor = (title, text, ok) =>
-      `<!doctype html><html lang="${i18n.language()}"><meta charset="utf-8"><title>Lantern</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1116;color:#dce6ec;font:16px system-ui,'Segoe UI',sans-serif}main{max-width:32rem;padding:24px}h1{color:${ok ? '#e8a948' : '#e57373'};font-size:1.3rem}</style><main><h1>${title}</h1><p>${text}</p></main></html>`;
+      `<!doctype html><html lang="${i18n.language()}"><meta charset="utf-8"><title>Lantern</title><style>:root{color-scheme:${saved === 'system' ? 'light dark' : saved}}body{margin:0;min-height:100vh;display:grid;place-items:center;background:${color('background')};color:${color('text')};font:16px system-ui,'Segoe UI',sans-serif}main{max-width:32rem;padding:24px}h1{color:${color(ok ? 'accent' : 'danger')};font-size:1.3rem}</style><main><h1>${title}</h1><p>${text}</p></main></html>`;
     const escape = (t) =>
       String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     try {
@@ -331,6 +337,13 @@ export function createApp(hooks = {}) {
     '/api/language',
     jsonOnly,
     wrap((req) => saveLanguage(req.body?.language)),
+  );
+  // Thème de l'interface : { theme } ; PUT { theme } l'enregistre (fenêtre et barre de titre comprises).
+  app.get('/api/theme', wrap(themeView));
+  app.put(
+    '/api/theme',
+    jsonOnly,
+    wrap((req) => saveTheme(req.body?.theme)),
   );
   app.put(
     '/api/settings',
@@ -616,7 +629,7 @@ export function friendlyMessage(err) {
 
 // Démarre le serveur sur 127.0.0.1 (accessible seulement depuis ton PC). Renvoie le port utilisé.
 export async function startServer(port = 4317, hooks = {}) {
-  await initLanguage().catch((err) => journal.warn(t('log.languageNotRead'), err));
+  await initInterface().catch((err) => journal.warn(t('log.interfaceNotRead'), err));
   journal.info(
     t('log.starting', {
       version: VERSION,

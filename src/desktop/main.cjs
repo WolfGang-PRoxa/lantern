@@ -10,6 +10,7 @@ const {
   Tray,
   Menu,
   nativeImage,
+  nativeTheme,
   shell,
   dialog,
   session,
@@ -26,6 +27,8 @@ const journal = require('../server/journal.cjs');
 const i18n = require('../server/i18n.cjs');
 
 const { t } = i18n;
+// Thème de l'interface (Selon Windows, clair ou sombre) : fond des fenêtres et barre de titre.
+const themes = require('../server/theme.cjs');
 
 const ROOT = path.resolve(__dirname, '../..');
 const ICON = path.join(__dirname, 'lantern.png');
@@ -73,18 +76,22 @@ const background = process.argv.includes('--autostart');
 let wantWindow = !background;
 
 const SPLASH = `<!doctype html><meta charset="utf-8"><style>
-html,body{margin:0;height:100%;background:#0b1116;color:#dce6ec;font:14px system-ui,'Segoe UI',sans-serif;-webkit-app-region:drag}
+html,body{margin:0;height:100%;background:BACKGROUND;color:TEXT;font:14px system-ui,'Segoe UI',sans-serif;-webkit-app-region:drag}
 body{display:flex;flex-direction:column;justify-content:center;padding:0 28px;gap:8px}
-b{font-size:18px;letter-spacing:.04em;display:flex;align-items:center;gap:10px}b img{width:32px;height:32px}#s{color:#8ea2ae}
+b{font-size:18px;letter-spacing:.04em;display:flex;align-items:center;gap:10px}b img{width:32px;height:32px}#s{color:MUTED}
 </style><b><img src="ICON" alt=""> Lantern</b><div id="s">STARTING</div>`;
 
+// Couleurs des fenêtres, selon le thème choisi et le mode de Windows.
+const windowColors = () => themes.WINDOW_COLORS[nativeTheme.shouldUseDarkColors ? 'dark' : 'light'];
+
 function showSplash() {
+  const colors = windowColors();
   splash = new BrowserWindow({
     width: 420,
     height: 130,
     frame: false,
     resizable: false,
-    backgroundColor: '#0b1116',
+    backgroundColor: colors.background,
     icon: ICON,
     show: false,
   });
@@ -94,7 +101,11 @@ function showSplash() {
   } catch {
     // Sans icône, la fenêtre de démarrage reste lisible.
   }
-  const html = SPLASH.replace('ICON', icon).replace('STARTING', t('desktop.starting'));
+  const html = SPLASH.replace('BACKGROUND', colors.background)
+    .replace('TEXT', colors.text)
+    .replace('MUTED', colors.muted)
+    .replace('ICON', icon)
+    .replace('STARTING', t('desktop.starting'));
   splash.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
   splash.once('ready-to-show', () => splash && splash.show());
 }
@@ -142,6 +153,15 @@ function refreshTray() {
 }
 // Langue changée dans Paramètres : le menu de l'icône suit.
 i18n.onChange(refreshTray);
+
+// Thème changé dans Paramètres : la barre de titre et prefers-color-scheme suivent. Le fond de la fenêtre suit aussi
+// le mode de Windows quand il change.
+themes.onThemeChange((theme) => {
+  nativeTheme.themeSource = theme;
+});
+nativeTheme.on('updated', () => {
+  if (win && !win.isDestroyed()) win.setBackgroundColor(windowColors().background);
+});
 
 // Icône dans la zone de notification : clic pour ouvrir la fenêtre, menu pour le navigateur, la mise à jour, quitter.
 function createTray() {
@@ -208,6 +228,7 @@ app.on('web-contents-created', (_event, contents) => {
 
 async function boot() {
   lockDownSession();
+  nativeTheme.themeSource = themes.savedTheme();
   try {
     createTray();
   } catch {
@@ -261,7 +282,7 @@ async function boot() {
   win = new BrowserWindow({
     width: 1440,
     height: 900,
-    backgroundColor: '#0b1116',
+    backgroundColor: windowColors().background,
     title: 'Lantern',
     icon: ICON,
     autoHideMenuBar: true,

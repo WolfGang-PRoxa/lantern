@@ -1,4 +1,8 @@
-:root {
+/* Thème sombre : celui par défaut, et toujours celui des zones qui restent sombres dans le thème clair : le mode
+   lecture (il a ses propres thèmes) et les boutons posés sur les images. */
+:root,
+.reading-mode,
+.img figcaption {
   --bg: #0b1116;
   --panel: #111a21;
   --panel-2: #16222b;
@@ -7,15 +11,70 @@
   --muted: #8ea2ae;
   --accent: #e8a948;
   --accent-soft: rgba(232, 169, 72, 0.14);
+  --on-accent: #1a1205;
   --teal: #4fb3bf;
   --danger: #e0645a;
+  --danger-hover: #c9534a;
+  --danger-soft: rgba(224, 100, 90, 0.15);
+  --danger-text: #e8796b;
+  --on-danger: #fff;
   --good: #69c08a;
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --direction: #b9c7cf;
+  --dialogue: #eef3f6;
+  --gutter: #3f5260;
+  --hit: rgba(232, 169, 72, 0.3);
+  --hit-current: rgba(232, 169, 72, 0.85);
+  --pin: rgba(79, 179, 191, 0.3);
+  --pin-strong: rgba(79, 179, 191, 0.7);
+  --chg-added: #4fae6a;
+  --chg-modified: #4c8fd6;
+  --chg-deleted: #e0605a;
+  --backdrop: rgba(0, 0, 0, 0.6);
+  --shadow-search: 0 6px 24px rgba(0, 0, 0, 0.35);
+  --shadow-toast: 0 10px 30px rgba(0, 0, 0, 0.45);
   --sb-thumb: #2a3c48;
   --sb-thumb-hover: #4a6170;
   --sb-thumb-active: var(--accent);
   color-scheme: dark;
+}
+/* Thème clair « papier chaud » : fond crème, panneaux blancs, texte ardoise, ambre foncé (contrastes AA vérifiés par
+   test/theme.test.mjs). <html data-theme> est posé par public/theme.js puis src/client/theme.ts. */
+:root[data-theme='light'] {
+  --bg: #f6f1e6;
+  --panel: #ffffff;
+  --panel-2: #f0e9da;
+  --line: #d9cfbb;
+  --text: #22303a;
+  --muted: #5b6872;
+  --accent: #8a560a;
+  --accent-soft: rgba(232, 169, 72, 0.2);
+  --on-accent: #fffaf0;
+  --teal: #1b6b76;
+  --danger: #b0372e;
+  --danger-hover: #942c24;
+  --danger-soft: rgba(176, 55, 46, 0.1);
+  --danger-text: #b0372e;
+  --good: #2b7547;
+  --direction: #4a5963;
+  --dialogue: #101a21;
+  --gutter: #746d5b;
+  --hit: rgba(232, 169, 72, 0.4);
+  --hit-current: #f0b450;
+  --pin: rgba(79, 179, 191, 0.3);
+  --pin-strong: rgba(79, 179, 191, 0.7);
+  --chg-added: #3f9a59;
+  --chg-modified: #3b7cc2;
+  --chg-deleted: #cc4c45;
+  --backdrop: rgba(52, 42, 24, 0.45);
+  --shadow-search: 0 6px 24px rgba(60, 45, 20, 0.2);
+  --shadow-toast: 0 10px 30px rgba(60, 45, 20, 0.25);
+  --sb-thumb: #cdc2ac;
+  --sb-thumb-hover: #a99d85;
+  color-scheme: light;
+}
+:root {
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 * {
@@ -102,7 +161,7 @@ h2 {
   color: var(--muted);
 }
 .error {
-  background: rgba(224, 100, 90, 0.15);
+  background: var(--danger-soft);
   border-bottom: 1px solid var(--danger);
   padding: 8px 16px;
   display: flex;
@@ -225,7 +284,7 @@ h2 {
 }
 .primary {
   background: var(--accent);
-  color: #1a1205;
+  color: var(--on-accent);
   border: 0;
   border-radius: 8px;
   padding: 6px 14px;
@@ -356,11 +415,11 @@ h2 {
   height: 0.9em;
 }
 .ln.direction {
-  color: #b9c7cf;
+  color: var(--direction);
   font-style: italic;
 }
 .ln.dialogue .content {
-  color: #eef3f6;
+  color: var(--dialogue);
 }
 .ln.in-scene {
   border-left-color: var(--accent);
@@ -372,7 +431,7 @@ h2 {
   width: 36px;
   text-align: right;
   font: 11px var(--sans);
-  color: #3f5260;
+  color: var(--gutter);
   top: 7px;
   user-select: none;
 }
@@ -641,11 +700,11 @@ h2 {
 }
 .img figcaption.confirm button.danger {
   background: var(--danger);
-  color: #fff;
+  color: var(--on-danger);
 }
 .img figcaption.confirm button.danger:hover {
-  background: #c9534a;
-  color: #fff;
+  background: var(--danger-hover);
+  color: var(--on-danger);
 }
 .board-toolbar {
   gap: 12px;
@@ -667,7 +726,7 @@ button.danger.small {
   font-size: 12px;
   border: 1px solid var(--danger);
   background: var(--danger);
-  color: #fff;
+  color: var(--on-danger);
   border-radius: 6px;
 }
 .img figcaption .status {
@@ -826,7 +885,7 @@ button.danger.small {
 .dialog-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--backdrop);
   display: grid;
   place-items: center;
   z-index: 10;
@@ -953,7 +1012,7 @@ button.danger.small {
   }
 }
 .error-box {
-  background: rgba(224, 100, 90, 0.15);
+  background: var(--danger-soft);
   border: 1px solid var(--danger);
   border-radius: 8px;
   padding: 8px 12px;
@@ -1076,7 +1135,7 @@ button.danger.small {
 }
 .switch:checked::after {
   transform: translateX(18px);
-  background: #1a1205;
+  background: var(--on-accent);
 }
 .switch:disabled {
   opacity: 0.4;
@@ -1795,7 +1854,7 @@ button.danger.small {
   border-radius: 10px;
   padding: 4px 6px 4px 10px;
   color: var(--muted);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-search);
 }
 .search-bar input {
   flex: 1;
@@ -1845,21 +1904,21 @@ mark {
   border-radius: 2px;
 }
 mark.hit {
-  background: rgba(232, 169, 72, 0.3);
+  background: var(--hit);
 }
 mark.hit.current {
-  background: rgba(232, 169, 72, 0.85);
+  background: var(--hit-current);
   color: #1a1205;
-  box-shadow: 0 0 0 2px rgba(232, 169, 72, 0.85);
+  box-shadow: 0 0 0 2px var(--hit-current);
 }
 mark.pin {
-  background: rgba(79, 179, 191, 0.3);
-  box-shadow: 0 0 0 2px rgba(79, 179, 191, 0.7);
+  background: var(--pin);
+  box-shadow: 0 0 0 2px var(--pin-strong);
   animation: pin-flash 1.2s ease-out 2;
 }
 @keyframes pin-flash {
   50% {
-    background: rgba(79, 179, 191, 0.7);
+    background: var(--pin-strong);
   }
 }
 .text-link {
@@ -1920,7 +1979,7 @@ mark.pin {
   top: 0;
   width: 36px;
   line-height: calc(17px * 1.7);
-  color: #3f5260;
+  color: var(--gutter);
 }
 .bl.scene-start::after {
   content: '';
@@ -2370,7 +2429,7 @@ mark.pin {
     background: transparent;
   }
   30% {
-    background: rgba(79, 179, 191, 0.3);
+    background: var(--pin);
   }
 }
 .text-link.missing {
@@ -2397,7 +2456,7 @@ mark.pin {
   border: 1px solid var(--line);
   border-left: 3px solid var(--good);
   border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-toast);
   animation: toast-in 0.25s ease-out;
 }
 .toast.error {
@@ -2471,11 +2530,6 @@ mark.pin {
 }
 
 /* Modifications depuis le dernier commit : marge (comme VS Code) et bandeau à droite. */
-:root {
-  --chg-added: #4fae6a;
-  --chg-modified: #4c8fd6;
-  --chg-deleted: #e0605a;
-}
 .chg-bar {
   position: absolute;
   left: -27px;
@@ -2605,6 +2659,8 @@ mark.pin {
   padding: 14px 12px;
   font-size: 15px;
   border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
 }
 .language-option.active {
   color: var(--accent);
@@ -2683,7 +2739,7 @@ mark.pin {
   background: var(--panel-2);
 }
 .import-error {
-  color: #e8796b;
+  color: var(--danger-text);
   margin-top: 10px;
 }
 .import-summary {

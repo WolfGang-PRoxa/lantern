@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { ROOT } from './library.mjs';
 import i18n from './i18n.cjs';
+import themes from './theme.cjs';
 
 // Mises à jour (application installée, voir src/desktop/updater.cjs) : autoUpdate (recherche au lancement, puis toutes
 // les updateInterval heures), autoDownload (téléchargement en arrière-plan), installOnQuit (installation à la fermeture),
@@ -24,8 +25,10 @@ const DEFAULTS = {
   syncMode: null,
   driveFolder: null,
   dataFolder: null,
-  // Langue de l'interface ('en' ou 'fr') ; null tant qu'elle n'a pas été choisie (voir initLanguage).
+  // Langue de l'interface ('en' ou 'fr') ; null tant qu'elle n'a pas été choisie (voir initInterface).
   language: null,
+  // Thème de l'interface : 'system', 'light' ou 'dark' (voir initInterface).
+  theme: 'system',
 };
 export const UPDATE_INTERVALS = [1, 3, 6, 12, 24];
 
@@ -84,17 +87,38 @@ export async function saveLanguage(language) {
   return languageView();
 }
 
-/**
- * Au lancement : un Lantern installé avant la 0.15 (réglages ou préférences déjà présents) garde le français sans rien
- * demander ; une nouvelle installation enregistre `language: null`, et la fenêtre de choix s'ouvre jusqu'au choix,
- * même si Lantern est quitté avant.
- */
-export async function initLanguage() {
+// ----- Thème de l'interface -----
+
+/** { theme } : 'system' (suit Windows), 'light' ou 'dark'. */
+export async function themeView() {
+  return { theme: themes.savedTheme() };
+}
+
+/** Enregistre le thème choisi (Paramètres) et l'applique partout. */
+export async function saveTheme(theme) {
+  if (!themes.isTheme(theme))
+    throw Object.assign(new Error(i18n.t('server.invalidTheme', { theme: String(theme) })), { status: 400 });
   const data = await readRaw();
-  if (!('language' in data) || (data.language !== null && !i18n.isLanguage(data.language))) {
-    data.language = i18n.savedLanguage();
-    await writeRaw(data);
-  }
+  data.theme = theme;
+  await writeRaw(data);
+  themes.announceTheme(theme);
+  return themeView();
+}
+
+/**
+ * Au lancement : enregistre la langue et le thème quand ils ne le sont pas encore. Une installation existante
+ * (réglages ou préférences déjà présents) ne change pas : français avant la 0.15, interface sombre avant la 0.16. Une
+ * nouvelle installation suit Windows et enregistre `language: null` : la fenêtre de choix de la langue s'ouvre jusqu'au
+ * choix, même si Lantern est quitté avant. Les deux valeurs sont lues avant d'écrire, car c'est la présence de
+ * settings.json qui distingue les deux cas.
+ */
+export async function initInterface() {
+  const data = await readRaw();
+  const newLanguage = !('language' in data) || (data.language !== null && !i18n.isLanguage(data.language));
+  const newTheme = !themes.isTheme(data.theme);
+  if (newLanguage) data.language = i18n.savedLanguage();
+  if (newTheme) data.theme = themes.savedTheme();
+  if (newLanguage || newTheme) await writeRaw(data);
   i18n.setLanguage(data.language);
 }
 

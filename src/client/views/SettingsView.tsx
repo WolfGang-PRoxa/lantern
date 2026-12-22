@@ -3,6 +3,7 @@ import { api } from '../api';
 import type { Account, Provider, Settings, Support, SyncState, Trash, UpdateState } from '../types';
 import { copyText, openLog } from '../errors';
 import { LANGUAGES, formatDate, formatSize, language, setLanguage, t, type Language } from '../i18n';
+import { THEMES, setTheme, useTheme, type Theme } from '../theme';
 
 // onSynced : des livres ont peut-être été reçus, l'application vérifie s'il faut les relire.
 type Props = { onError: (msg: string) => void; onSynced?: () => void };
@@ -383,6 +384,7 @@ function HelpCard({ settings, onError }: { settings: Settings; onError: (message
 
 export default function SettingsView({ onError, onSynced }: Props) {
   const [settings, setSettings] = useState<Settings | null>(null);
+  const theme = useTheme();
   const [saving, setSaving] = useState('');
   const [updating, setUpdating] = useState('');
   const [support, setSupport] = useState<Support | null>(null);
@@ -517,6 +519,21 @@ export default function SettingsView({ onError, onSynced }: Props) {
     }
   };
 
+  // Thème de l'interface : appliqué tout de suite, puis enregistré (barre de titre de la fenêtre comprise).
+  const changeTheme = async (next: Theme) => {
+    const previous = theme;
+    setTheme(next);
+    setSaving('theme');
+    try {
+      await api.setTheme(next);
+    } catch (e) {
+      setTheme(previous);
+      onError((e as Error).message);
+    } finally {
+      setSaving('');
+    }
+  };
+
   const openInBrowser = async () => {
     try {
       await api.openInBrowser();
@@ -550,6 +567,24 @@ export default function SettingsView({ onError, onSynced }: Props) {
               {LANGUAGES.map((l) => (
                 <option key={l.id} value={l.id} lang={l.id}>
                   {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="setting">
+            <span className="setting-text">
+              <span>{t('settings.general.theme')}</span>
+              <span className="meta">{t('settings.general.theme.hint')}</span>
+            </span>
+            <select
+              className="setting-select"
+              value={theme}
+              disabled={saving === 'theme'}
+              onChange={(e) => changeTheme(e.target.value as Theme)}
+            >
+              {THEMES.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {t(option.label)}
                 </option>
               ))}
             </select>

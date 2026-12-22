@@ -6,6 +6,19 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+Une interface claire, et un thème qui suit Windows.
+
+### Ajouts
+
+- **Thème de l'interface** : **Selon Windows**, **Clair** ou **Sombre**, dans Paramètres › Général › Thème. Selon Windows, le choix d'une nouvelle installation, suit le mode clair ou sombre de Windows sans relancer Lantern. Une installation existante reste sombre tant qu'un autre thème n'est pas choisi. Le mode lecture garde ses propres thèmes.
+- Une version claire de toute l'interface, façon papier chaud : fond crème, panneaux blancs, texte ardoise et ambre plus foncé.
+- Tests du thème : contraste lisible (WCAG AA) dans les deux thèmes, choix du thème dans la vraie fenêtre, et tests de mise en page lancés en clair et en sombre.
+
+### Améliorations
+
+- La barre de titre de la fenêtre, la fenêtre de démarrage et la page affichée après la connexion suivent le thème choisi.
+- Les deux boutons du choix de la langue au premier lancement ont la même apparence que le reste de l'interface.
+
 ## [0.15.1] - 2026-12-13
 
 Des paramètres et des colonnes latérales qui s'adaptent à la fenêtre, de la petite fenêtre au grand écran.

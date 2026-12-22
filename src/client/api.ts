@@ -17,6 +17,7 @@ import type {
 } from './types';
 import { noteFailure } from './errors';
 import { t, type Language } from './i18n';
+import type { Theme } from './theme';
 
 // Version des données des livres vue par l'interface (elle change quand des livres arrivent d'un autre PC).
 // Envoyée avec chaque écriture : le serveur refuse d'écrire par-dessus des données plus récentes.
@@ -109,6 +110,9 @@ export const api = {
   language: () => request<{ language: Language; chosen: boolean }>('/api/language'),
   setLanguage: (language: Language) =>
     request<{ language: Language; chosen: boolean }>('/api/language', json('PUT', { language })),
+  // Thème de l'interface (Paramètres › Général › Thème).
+  theme: () => request<{ theme: Theme }>('/api/theme'),
+  setTheme: (theme: Theme) => request<{ theme: Theme }>('/api/theme', json('PUT', { theme })),
   report: () => request<{ text: string; issueUrl: string; logFile: string }>('/api/report'),
   saveSettings: (patch: {
     autoUpdate?: boolean;

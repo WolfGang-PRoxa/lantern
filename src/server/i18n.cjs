@@ -49,7 +49,7 @@ function systemLanguage() {
 /**
  * Langue enregistrée dans settings.json, ou null tant qu'elle n'a pas été choisie. Un Lantern installé avant la 0.15
  * (settings.json sans clé `language`, ou affichage.json présent) garde le français sans rien demander ; une nouvelle
- * installation reçoit `language: null` au premier lancement (voir initLanguage dans settings.mjs).
+ * installation reçoit `language: null` au premier lancement (voir initInterface dans settings.mjs).
  */
 function savedLanguage() {
   const dir = settingsDir();
@@ -114,6 +114,7 @@ function t(key, vars, lang = language()) {
 }
 
 module.exports = {
+  settingsDir,
   t,
   language,
   setLanguage,

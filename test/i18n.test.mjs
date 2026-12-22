@@ -8,7 +8,7 @@ import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 
 import { createBook, getBook, headingTitle, addChapter, splitChapters } from '../src/server/library.mjs';
 import { setDataRoot } from '../src/server/paths.mjs';
-import { initLanguage, languageView, saveLanguage } from '../src/server/settings.mjs';
+import { initInterface, languageView, saveLanguage } from '../src/server/settings.mjs';
 
 const require = createRequire(import.meta.url);
 const i18n = require('../src/server/i18n.cjs');
@@ -70,7 +70,7 @@ describe('langue au lancement', () => {
 
   it('garde le français, sans rien demander, pour un Lantern installé avant la 0.15', async () => {
     fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ autoUpdate: true }));
-    await initLanguage();
+    await initInterface();
     assert.equal(settings().language, 'fr');
     assert.equal(settings().autoUpdate, true);
     assert.deepEqual(await languageView(), { language: 'fr', chosen: true });
@@ -78,16 +78,16 @@ describe('langue au lancement', () => {
 
   it('reconnaît aussi une ancienne installation à son fichier affichage.json', async () => {
     fs.writeFileSync(path.join(tmp, 'affichage.json'), '{}');
-    await initLanguage();
+    await initInterface();
     assert.equal(settings().language, 'fr');
   });
 
   it('demande la langue à une nouvelle installation, même si elle a été quittée avant le choix', async () => {
-    await initLanguage();
+    await initInterface();
     assert.equal(settings().language, null);
     assert.equal((await languageView()).chosen, false);
     fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ ...settings(), seenVersion: '0.15.0' }));
-    await initLanguage();
+    await initInterface();
     assert.equal(settings().language, null);
     assert.deepEqual(await saveLanguage('en'), { language: 'en', chosen: true });
     assert.equal(i18n.language(), 'en');

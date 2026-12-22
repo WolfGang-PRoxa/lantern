@@ -19,6 +19,10 @@ Running the installer again repairs or updates the existing installation, withou
 
 Lantern's interface is in English or French. On the first launch of a new installation, Lantern asks which one to use, with the system's language preselected; it can be changed at any time in **Settings › General › Language** (saved as `language` in `%APPDATA%\Lantern\settings.json`). A Lantern installed before version 0.15 stays in French without asking. The text of books is never translated; a new book takes the interface's language, which sets the word used for new chapters ("Chapter 2" or "Chapitre 2"), and headings in both languages are recognised. Interface texts live in `src/locales/en.json` (reference) and `src/locales/fr.json`.
 
+### Theme
+
+The interface follows Windows' light or dark mode, or stays light or dark: **Settings › General › Theme** (**Match Windows**, **Light**, **Dark**; saved as `theme` in `%APPDATA%\Lantern\settings.json`). With **Match Windows**, the default of a new installation, Lantern changes as soon as Windows does, title bar included. A Lantern installed before version 0.16 stays dark until another theme is chosen. Reading mode keeps its own themes (see "Reading mode"). Both sets of colours are variables at the top of `src/client/styles.css`.
+
 ### Books folder
 
 This PC's books (texts, bible, storyboard, images dropped on shots) are not stored with the application but in the **data folder**, `%LOCALAPPDATA%\Lantern\donnees` by default (next to the application, `%LOCALAPPDATA%\Programs\Lantern`, but outside it; settings stay in `%APPDATA%\Lantern`):
@@ -53,7 +57,7 @@ The ⚙ button at the top right opens the PC's own settings:
 
 | Setting                            | Effect                                                                                                                                 |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| General                            | Interface language (English or French)                                                                                                 |
+| General                            | Interface language (English or French), theme (Match Windows, Light, Dark)                                                             |
 | Updates                            | Automatic check and its frequency, background download, install when closing, what's new; "Check now", "Restart to install"            |
 | Launch Lantern when Windows starts | Starts Lantern in the background when the session opens; "Open in the browser" shows the same books in the usual browser               |
 | Book sync                          | Through Lantern's service, with a GitHub or Google account (both can lead to the same account); connected PCs, trash                   |
@@ -157,18 +161,18 @@ npm run dev:server    # local server (port 4317), restarted on every change
 npm run dev           # interface with hot reload (Vite), in a second terminal
 ```
 
-| Command               | Effect                                                               |
-| --------------------- | -------------------------------------------------------------------- |
-| `npm start`           | Builds the interface and opens Lantern in the browser                |
-| `npm run desktop`     | Builds the interface and launches the desktop application (Electron) |
-| `npm run serve`       | Starts the local server without rebuilding the interface             |
-| `npm run build`       | Builds the interface into `dist/`                                    |
-| `npm run format`      | Formats all code with Prettier                                       |
-| `npm run lint`        | Checks the code with ESLint                                          |
-| `npm run typecheck`   | Checks the interface's TypeScript types                              |
-| `npm run check`       | Formatting (Prettier), ESLint and types: must pass before each push  |
-| `npm test`            | Runs the tests (`node --test`)                                       |
-| `npm run test:layout` | Layout tests in the real window (Electron), after `npm run build`    |
+| Command               | Effect                                                                      |
+| --------------------- | --------------------------------------------------------------------------- |
+| `npm start`           | Builds the interface and opens Lantern in the browser                       |
+| `npm run desktop`     | Builds the interface and launches the desktop application (Electron)        |
+| `npm run serve`       | Starts the local server without rebuilding the interface                    |
+| `npm run build`       | Builds the interface into `dist/`                                           |
+| `npm run format`      | Formats all code with Prettier                                              |
+| `npm run lint`        | Checks the code with ESLint                                                 |
+| `npm run typecheck`   | Checks the interface's TypeScript types                                     |
+| `npm run check`       | Formatting (Prettier), ESLint and types: must pass before each push         |
+| `npm test`            | Runs the tests (`node --test`)                                              |
+| `npm run test:layout` | Layout and theme tests in the real window (Electron), after `npm run build` |
 
 On every push, continuous integration (`.github/workflows/ci.yml`) runs `npm run check` and `npm test`, and the layout tests under xvfb. Prettier leaves the `books/` folder alone: book text is never reformatted.
 
@@ -186,7 +190,7 @@ The version has a single source, `version` in `package.json` (format `X.Y.Z`). T
 | `src/desktop/`                    | The desktop application (Electron): window, notification area, updates (`updater.cjs`), move from 0.11 (`bridge.cjs`) |
 | `build/`                          | Additions to the Windows installer (`installer.nsh`: moving from the old installation, uninstalling)                  |
 | `scripts/`                        | Maintenance scripts (`release-notes.mjs`: release notes taken from `CHANGELOG.md`)                                    |
-| `test/`, `test-ui/`               | Automated tests (`npm test`), layout tests (`npm run test:layout`)                                                    |
+| `test/`, `test-ui/`               | Automated tests (`npm test`), layout and theme tests (`npm run test:layout`)                                          |
 | `.github/workflows/`              | Continuous integration (`ci.yml`) and version publishing (`release.yml`)                                              |
 | `CHANGELOG.md`, `CHANGELOG.fr.md` | Version history (English, French)                                                                                     |
 | `%LOCALAPPDATA%\Lantern\donnees\` | On each PC (outside the repository and the installation): data folder, the books synced between the user's PCs        |

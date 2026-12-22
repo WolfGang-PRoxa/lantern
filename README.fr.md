@@ -19,6 +19,10 @@ Relancer l'installeur répare ou met à jour l'installation existante, sans touc
 
 L'interface de Lantern est en anglais ou en français. Au premier lancement d'une nouvelle installation, Lantern demande laquelle utiliser, la langue du système étant présélectionnée ; elle se change à tout moment dans **Paramètres › Général › Langue** (enregistrée sous `language` dans `%APPDATA%\Lantern\settings.json`). Un Lantern installé avant la version 0.15 reste en français sans rien demander. Le texte des livres n'est jamais traduit ; un nouveau livre prend la langue de l'interface, qui fixe le mot des nouveaux chapitres (« Chapitre 2 » ou « Chapter 2 »), et les titres dans les deux langues sont reconnus. Les textes de l'interface sont dans `src/locales/en.json` (référence) et `src/locales/fr.json`.
 
+### Thème
+
+L'interface suit le mode clair ou sombre de Windows, ou reste claire ou sombre : **Paramètres › Général › Thème** (**Selon Windows**, **Clair**, **Sombre** ; enregistré sous `theme` dans `%APPDATA%\Lantern\settings.json`). Avec **Selon Windows**, le choix d'une nouvelle installation, Lantern change dès que Windows change de mode, barre de titre comprise. Un Lantern installé avant la version 0.16 reste sombre tant qu'un autre thème n'est pas choisi. Le mode lecture garde ses propres thèmes (voir « Mode lecture »). Les deux jeux de couleurs sont des variables au début de `src/client/styles.css`.
+
 ### Dossier des livres
 
 Les livres de ce PC (textes, bible, storyboard, images déposées sur les plans) ne sont pas rangés avec l'application mais dans le **dossier des données**, `%LOCALAPPDATA%\Lantern\donnees` par défaut (à côté de l'application, `%LOCALAPPDATA%\Programs\Lantern`, mais en dehors ; les réglages restent dans `%APPDATA%\Lantern`) :
@@ -53,6 +57,7 @@ Le bouton ⚙ en haut à droite ouvre les paramètres propres au PC :
 
 | Réglage                                | Effet                                                                                                                                                                     |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Général                                | Langue de l'interface (anglais ou français), thème (Selon Windows, Clair, Sombre)                                                                                         |
 | Mises à jour                           | Recherche automatique et sa fréquence, téléchargement en arrière-plan, installation à la fermeture, nouveautés ; « Rechercher maintenant », « Redémarrer pour installer » |
 | Lancer Lantern au démarrage de Windows | Démarre Lantern en arrière-plan à l'ouverture de la session ; « Ouvrir dans le navigateur » montre les mêmes livres dans le navigateur habituel                           |
 | Synchronisation des livres             | Par le service de Lantern, avec un compte GitHub ou Google (les deux peuvent mener au même compte) ; PC connectés, corbeille                                              |
@@ -156,18 +161,18 @@ npm run dev:server    # serveur local (port 4317), relancé à chaque modificati
 npm run dev           # interface avec rechargement à chaud (Vite), dans un second terminal
 ```
 
-| Commande              | Effet                                                                         |
-| --------------------- | ----------------------------------------------------------------------------- |
-| `npm start`           | Construit l'interface et ouvre Lantern dans le navigateur                     |
-| `npm run desktop`     | Construit l'interface et lance l'application de bureau (Electron)             |
-| `npm run serve`       | Lance le serveur local sans reconstruire l'interface                          |
-| `npm run build`       | Construit l'interface dans `dist/`                                            |
-| `npm run format`      | Met en forme tout le code avec Prettier                                       |
-| `npm run lint`        | Vérifie le code avec ESLint                                                   |
-| `npm run typecheck`   | Vérifie les types TypeScript de l'interface                                   |
-| `npm run check`       | Mise en forme (Prettier), ESLint et types : doit passer avant chaque push     |
-| `npm test`            | Lance les tests (`node --test`)                                               |
-| `npm run test:layout` | Tests de mise en page dans la vraie fenêtre (Electron), après `npm run build` |
+| Commande              | Effet                                                                                     |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| `npm start`           | Construit l'interface et ouvre Lantern dans le navigateur                                 |
+| `npm run desktop`     | Construit l'interface et lance l'application de bureau (Electron)                         |
+| `npm run serve`       | Lance le serveur local sans reconstruire l'interface                                      |
+| `npm run build`       | Construit l'interface dans `dist/`                                                        |
+| `npm run format`      | Met en forme tout le code avec Prettier                                                   |
+| `npm run lint`        | Vérifie le code avec ESLint                                                               |
+| `npm run typecheck`   | Vérifie les types TypeScript de l'interface                                               |
+| `npm run check`       | Mise en forme (Prettier), ESLint et types : doit passer avant chaque push                 |
+| `npm test`            | Lance les tests (`node --test`)                                                           |
+| `npm run test:layout` | Tests de mise en page et du thème dans la vraie fenêtre (Electron), après `npm run build` |
 
 À chaque push, l'intégration continue (`.github/workflows/ci.yml`) lance `npm run check` et `npm test`, et les tests de mise en page sous xvfb. Prettier ne touche pas au dossier `books/` : le texte des livres n'est jamais remis en forme.
 
@@ -185,7 +190,7 @@ La version a une seule source, `version` dans `package.json` (format `X.Y.Z`). P
 | `src/desktop/`                    | L'application de bureau (Electron) : fenêtre, zone de notification, mises à jour (`updater.cjs`), passage depuis la 0.11 (`bridge.cjs`) |
 | `build/`                          | Ajouts à l'installeur Windows (`installer.nsh` : passage depuis l'ancienne installation, désinstallation)                               |
 | `scripts/`                        | Scripts de maintenance (`release-notes.mjs` : notes de release tirées de `CHANGELOG.md`)                                                |
-| `test/`, `test-ui/`               | Tests automatiques (`npm test`), tests de mise en page (`npm run test:layout`)                                                          |
+| `test/`, `test-ui/`               | Tests automatiques (`npm test`), tests de mise en page et du thème (`npm run test:layout`)                                              |
 | `.github/workflows/`              | Intégration continue (`ci.yml`) et publication des versions (`release.yml`)                                                             |
 | `CHANGELOG.md`, `CHANGELOG.fr.md` | Historique des versions (anglais, français)                                                                                             |
 | `%LOCALAPPDATA%\Lantern\donnees\` | Sur chaque PC (hors dépôt et hors installation) : dossier des données, les livres synchronisés entre les PC de l’utilisateur            |

@@ -6,6 +6,19 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+A light interface, and a theme that follows Windows.
+
+### Added
+
+- **Interface theme**: **Match Windows**, **Light** or **Dark**, in Settings › General › Theme. Match Windows, the default of a new installation, follows Windows' light or dark mode without a restart. An existing installation stays dark until another theme is chosen. Reading mode keeps its own themes.
+- A light version of the whole interface, warm paper style: cream background, white panels, slate text and a deeper amber.
+- Theme tests: readable contrast (WCAG AA) in both themes, theme chosen in the real window, and layout tests run in light and in dark.
+
+### Changed
+
+- The window's title bar, the startup window and the page shown after signing in follow the chosen theme.
+- The two buttons of the first-launch language choice have the same look as the rest of the interface.
+
 ## [0.15.1] - 2026-12-13
 
 Settings and side columns that fit the window, from a small window to a large screen.
