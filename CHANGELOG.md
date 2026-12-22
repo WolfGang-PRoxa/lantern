@@ -6,6 +6,10 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-22
+
+Rounded drop-down menus and a classic settings gear.
+
 ### Changed
 
 - **Drop-down menus** have rounded lists in the colours of the interface, exactly as wide as their box, with the arrow at a steady distance from the edge. Escape closes the list without closing the dialog around it.

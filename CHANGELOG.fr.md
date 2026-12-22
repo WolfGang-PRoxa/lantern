@@ -6,6 +6,10 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-22
+
+Des menus déroulants arrondis et un engrenage classique pour les paramètres.
+
 ### Améliorations
 
 - **Les menus déroulants** ont une liste arrondie aux couleurs de l'interface, exactement de la largeur de leur case, avec la flèche à distance régulière du bord. Échap ferme la liste sans fermer la fenêtre de dialogue qui la contient.
