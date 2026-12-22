@@ -6,6 +6,8 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-22
+
 Le choix de la fenêtre à l'ouverture, et les raccourcis clavier communs aux autres applications.
 
 ### Ajouts

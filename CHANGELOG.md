@@ -6,6 +6,8 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-22
+
 Choose how the window opens, and the keyboard shortcuts shared with the other applications.
 
 ### Added
