@@ -6,6 +6,8 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-22
+
 Une interface claire, et un thème qui suit Windows.
 
 ### Ajouts
