@@ -42,6 +42,10 @@ jobs:
       - name: Dépendances (avec Electron)
         run: npm ci
 
+      # Téléchargé ici une seule fois : sinon chaque fichier de tests le ferait au même moment.
+      - name: Binaire d'Electron
+        run: node node_modules/electron/install.js
+
       - name: Interface
         run: npm run build
 

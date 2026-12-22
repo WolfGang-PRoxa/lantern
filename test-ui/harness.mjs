@@ -73,6 +73,15 @@ export async function openLantern(settings) {
     assert.equal(status, 200, "le livre d'essai n'a pas été créé");
     await win.reload();
     await win.waitForSelector('.tabs .tab');
+    // La fenêtre principale ne s'affiche qu'une fois prête (ready-to-show), parfois après le chargement de la page.
+    let visible = false;
+    for (let i = 0; i < 100 && !visible; i += 1) {
+      visible = await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().some((w) => w.isVisible() && w.getSize()[0] > 500),
+      );
+      if (!visible) await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(visible, "la fenêtre de Lantern n'est pas affichée");
     return { app, win, dataDir, settingsDir, close };
   } catch (err) {
     await close().catch(() => {});
