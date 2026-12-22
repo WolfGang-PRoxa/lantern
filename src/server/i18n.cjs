@@ -24,6 +24,11 @@ function settingsDir() {
   return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'lantern');
 }
 
+/** Lantern a-t-il déjà servi sur ce PC (réglages ou préférences présents) ? */
+function existingInstall() {
+  return ['settings.json', 'affichage.json'].some((file) => fs.existsSync(path.join(settingsDir(), file)));
+}
+
 /** Langue du système : 'fr' si la langue préférée du système est le français, sinon 'en'. */
 function systemLanguage() {
   const tags = [];
@@ -63,7 +68,7 @@ function savedLanguage() {
     if (isLanguage(data.language)) return data.language;
     if ('language' in data) return null;
   }
-  return ['settings.json', 'affichage.json'].some((file) => fs.existsSync(path.join(dir, file))) ? 'fr' : null;
+  return existingInstall() ? 'fr' : null;
 }
 
 let current = null;
@@ -115,6 +120,7 @@ function t(key, vars, lang = language()) {
 
 module.exports = {
   settingsDir,
+  existingInstall,
   t,
   language,
   setLanguage,

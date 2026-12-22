@@ -55,16 +55,29 @@ While the repository is private, the GitHub token Git already keeps on the PC (G
 
 The gear button at the top right opens the PC's own settings:
 
-| Setting                            | Effect                                                                                                                                 |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| General                            | Interface language (English or French), theme (Match Windows, Light, Dark)                                                             |
-| Updates                            | Automatic check and its frequency, background download, install when closing, what's new; "Check now", "Restart to install"            |
-| Launch Lantern when Windows starts | Starts Lantern in the background when the session opens; "Open in the browser" shows the same books in the usual browser               |
-| Book sync                          | Through Lantern's service, with a GitHub or Google account (both can lead to the same account); connected PCs, trash                   |
-| Books folder                       | This PC's data folder (`%LOCALAPPDATA%\Lantern\donnees` by default); "Open the folder" shows it, "Change folder" moves the books there |
-| Help                               | "Report a problem" copies the version, the system and the end of the error log, then opens a new GitHub issue; "Open the log"          |
+| Setting                            | Effect                                                                                                                                                           |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| General                            | Interface language (English or French), theme (Match Windows, Light, Dark)                                                                                       |
+| Updates                            | Automatic check and its frequency, background download, install when closing, what's new; "Check now", "Restart to install"                                      |
+| Launch Lantern when Windows starts | Starts Lantern in the background when the session opens; "Open in the browser" shows the same books in the usual browser                                         |
+| Window                             | At launch: large window, or custom size and position; keep Lantern in the notification area when its window is closed; Desktop and Start menu shortcuts          |
+| Book sync                          | Through Lantern's service, with a GitHub or Google account (both can lead to the same account); connected PCs, trash                                             |
+| Books folder                       | This PC's data folder (`%LOCALAPPDATA%\Lantern\donnees` by default); "Open the folder" shows it, "Change folder" moves the books there                           |
+| Help                               | User guide and keyboard shortcuts; "Report a problem" copies the version, the system and the end of the error log, then opens a new GitHub issue; "Open the log" |
 
 Settings are saved in `%APPDATA%\Lantern\settings.json`.
+
+### Keyboard shortcuts
+
+| Keys                         | Effect                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------ |
+| `Ctrl+,`                     | Open the settings; again, go back to the previous view                                           |
+| `F1`                         | Open the help (Settings › Help)                                                                  |
+| `Ctrl+F`                     | Search the book                                                                                  |
+| `L`, `Esc`                   | Open, leave reading mode                                                                         |
+| Arrows, `Space`, `F`         | In reading mode: turn the pages, full screen                                                     |
+| `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | Enlarge, shrink or reset the size of the interface                                               |
+| `Ctrl+W`                     | Close the window (quits Lantern, or keeps it in the notification area, depending on the setting) |
 
 ### Error log
 
@@ -80,7 +93,7 @@ From Windows' installed apps (Settings › Apps), entry "Lantern". Uninstalling 
 
 Requirement: [Node.js](https://nodejs.org), LTS version. `npm install` once, then `npm run desktop` (application, Electron) or `npm start` (browser, http://localhost:4317). A copy run this way does not update itself: `git pull` brings the code.
 
-The installed application also opens in the browser: notification area icon › **Open in the browser** (or Settings › Startup), on the same local server as its window.
+The installed application also opens in the browser: Settings › Startup › **Open in the browser** (or the notification area icon, when it is shown), on the same local server as its window.
 
 ## Features
 

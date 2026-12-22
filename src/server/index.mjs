@@ -37,6 +37,8 @@ import {
   initInterface,
   themeView,
   saveTheme,
+  windowSettings,
+  saveWindowSettings,
 } from './settings.mjs';
 import themes from './theme.cjs';
 import { compareVersions, whatsNewSince } from './changelog.mjs';
@@ -100,6 +102,9 @@ const wrap = (fn) => (req, res, next) =>
 // hooks.mode : 'desktop' (fenêtre Electron) ou 'browser'.
 // hooks.updater : mises à jour de l'application installée (src/desktop/updater.cjs) ; absent en version navigateur.
 // hooks.openInBrowser() : ouvre l'interface dans le navigateur (application de bureau).
+// hooks.windowState() : { displays, current, min }, les écrans et la fenêtre actuelle ; hooks.windowSaved(settings) :
+// réglages de la fenêtre changés (application de bureau).
+// hooks.createShortcut(place) : crée le raccourci « Lantern », renvoie 'created', 'taken' ou 'failed' (installée, Windows).
 // Le serveur n'écoute que sur ce PC (127.0.0.1). Une page web peut pourtant faire pointer son propre nom de domaine
 // vers 127.0.0.1 (« DNS rebinding ») : les requêtes qui n'arrivent pas sous le nom localhost ou 127.0.0.1 sont donc
 // refusées, ainsi que les écritures venues d'une autre origine.
@@ -344,6 +349,40 @@ export function createApp(hooks = {}) {
     '/api/theme',
     jsonOnly,
     wrap((req) => saveTheme(req.body?.theme)),
+  );
+  // Fenêtre de l'application : { mode, bounds, closeToTray, displays, current, min } ; null dans la version navigateur.
+  const windowView = async (saved) =>
+    typeof hooks.windowState === 'function'
+      ? {
+          ...(saved || (await windowSettings())),
+          ...hooks.windowState(),
+          canCreateShortcuts: typeof hooks.createShortcut === 'function',
+        }
+      : null;
+  app.get(
+    '/api/window',
+    wrap(() => windowView()),
+  );
+  app.put(
+    '/api/window',
+    jsonOnly,
+    wrap(async (req) => {
+      const saved = await saveWindowSettings(req.body);
+      hooks.windowSaved?.(saved);
+      return windowView(saved);
+    }),
+  );
+  app.post(
+    '/api/shortcut',
+    jsonOnly,
+    wrap(async (req) => {
+      const { place } = req.body;
+      const available = typeof hooks.createShortcut === 'function' && ['desktop', 'startMenu'].includes(place);
+      const result = available ? hooks.createShortcut(place) : 'failed';
+      if (result !== 'created')
+        throw Object.assign(new Error(t(`server.shortcut.${result}`)), { status: result === 'taken' ? 409 : 400 });
+      return { ok: true };
+    }),
   );
   app.put(
     '/api/settings',

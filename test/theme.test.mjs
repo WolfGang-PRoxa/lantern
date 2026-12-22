@@ -40,7 +40,7 @@ describe('thème au lancement', () => {
     fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ language: 'en', autoUpdate: false }));
     assert.equal(themes.savedTheme(), 'dark');
     await initInterface();
-    assert.deepEqual(settings(), { language: 'en', autoUpdate: false, theme: 'dark' });
+    assert.deepEqual(settings(), { language: 'en', autoUpdate: false, theme: 'dark', closeToTray: true });
   });
 
   it('reconnaît aussi une ancienne installation à son fichier affichage.json', async () => {

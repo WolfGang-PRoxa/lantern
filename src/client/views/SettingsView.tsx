@@ -1,45 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import type { Account, Provider, Settings, Support, SyncState, Trash, UpdateState } from '../types';
+import type { Account, Provider, Settings, Support, SyncState, Trash, UpdateState, WindowSettings } from '../types';
 import { copyText, openLog } from '../errors';
 import { LANGUAGES, formatDate, formatSize, language, setLanguage, t, type Language } from '../i18n';
+import Switch from './Switch';
+import WindowCard from './WindowCard';
 import { THEMES, setTheme, useTheme, type Theme } from '../theme';
 
 // onSynced : des livres ont peut-être été reçus, l'application vérifie s'il faut les relire.
-type Props = { onError: (msg: string) => void; onSynced?: () => void };
+// showHelp : change à chaque demande d'aide (F1), la carte Aide est alors amenée à l'écran (0 : aucune demande).
+type Props = { onError: (msg: string) => void; onSynced?: () => void; showHelp?: number };
 
 const longDate = (iso: string | null | undefined) =>
   iso ? formatDate(iso, { dateStyle: 'long', timeStyle: 'short' }) : '';
-
-function Switch({
-  checked,
-  disabled,
-  onChange,
-  label,
-  hint,
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (v: boolean) => void;
-  label: string;
-  hint?: string;
-}) {
-  return (
-    <label className={disabled ? 'setting disabled' : 'setting'}>
-      <span className="setting-text">
-        <span>{label}</span>
-        {hint && <span className="meta">{hint}</span>}
-      </span>
-      <input
-        type="checkbox"
-        className="switch"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-    </label>
-  );
-}
 
 // Fréquence de la recherche automatique des mises à jour (heures).
 const UPDATE_INTERVALS = [1, 3, 6, 12, 24];
@@ -337,9 +310,28 @@ function CloudAccount({
   );
 }
 
-// Paramètres › Aide : signaler un problème (issue GitHub préparée, détails dans le presse-papiers) et journal.
-function HelpCard({ settings, onError }: { settings: Settings; onError: (message: string) => void }) {
+// Raccourcis clavier listés dans l'aide : touches et description.
+const SHORTCUTS: { keys: string; label: string }[] = [
+  { keys: 'settings.help.keys.settings', label: 'settings.help.keys.settings.label' },
+  { keys: 'settings.help.keys.help', label: 'settings.help.keys.help.label' },
+  { keys: 'settings.help.keys.search', label: 'settings.help.keys.search.label' },
+  { keys: 'settings.help.keys.reading', label: 'settings.help.keys.reading.label' },
+  { keys: 'settings.help.keys.pages', label: 'settings.help.keys.pages.label' },
+  { keys: 'settings.help.keys.fullscreen', label: 'settings.help.keys.fullscreen.label' },
+  { keys: 'settings.help.keys.zoom', label: 'settings.help.keys.zoom.label' },
+  { keys: 'settings.help.keys.close', label: 'settings.help.keys.close.label' },
+];
+
+// Paramètres › Aide : guide, raccourcis clavier, signaler un problème (issue GitHub préparée, détails dans le presse-papiers) et journal.
+type HelpProps = { settings: Settings; onError: (message: string) => void; show: number };
+function HelpCard({ settings, onError, show }: HelpProps) {
   const [state, setState] = useState('');
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!show) return;
+    card.current?.scrollIntoView({ block: 'start' });
+    card.current?.focus({ preventScroll: true });
+  }, [show]);
   const report = async () => {
     setState('');
     try {
@@ -357,8 +349,32 @@ function HelpCard({ settings, onError }: { settings: Settings; onError: (message
   };
   const open = () => openLog().catch((e) => onError((e as Error).message));
   return (
-    <section className="settings-card">
+    <section className="settings-card" ref={card} tabIndex={-1} aria-label={t('settings.help')}>
       <h2>{t('settings.help')}</h2>
+      <div className="setting-row">
+        <span className="setting-text">
+          <span>{t('settings.help.guide')}</span>
+          <span className="meta">{t('settings.help.guide.hint')}</span>
+        </span>
+        <button className="ghost" onClick={() => window.open(t('settings.help.guide.url'), '_blank', 'noopener')}>
+          {t('settings.help.guide.open')}
+        </button>
+      </div>
+      <div className="shortcut-list">
+        <span>{t('settings.help.keys')}</span>
+        <dl>
+          {SHORTCUTS.map(({ keys, label }) => (
+            <div key={keys}>
+              <dt>
+                {t(keys)
+                  .split(' ')
+                  .map((part, i) => (part === '+' || part === '/' ? ` ${part} ` : <kbd key={i}>{part}</kbd>))}
+              </dt>
+              <dd className="meta">{t(label)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
       <div className="setting-row">
         <span className="setting-text">
           <span>{t('settings.help.report')}</span>
@@ -382,8 +398,9 @@ function HelpCard({ settings, onError }: { settings: Settings; onError: (message
   );
 }
 
-export default function SettingsView({ onError, onSynced }: Props) {
+export default function SettingsView({ onError, onSynced, showHelp = 0 }: Props) {
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [windowSettings, setWindowSettings] = useState<WindowSettings | null>(null);
   const theme = useTheme();
   const [saving, setSaving] = useState('');
   const [updating, setUpdating] = useState('');
@@ -394,8 +411,10 @@ export default function SettingsView({ onError, onSynced }: Props) {
   const [movingData, setMovingData] = useState(false);
 
   useEffect(() => {
-    api.settings().then(
-      (s) => {
+    // Lus ensemble : aucune carte n'arrive après coup et ne déplace celles que F1 vient d'amener à l'écran.
+    Promise.all([api.settings(), api.window()]).then(
+      ([s, w]) => {
+        setWindowSettings(w);
         setSettings(s);
         setDataInput(s.dataFolder.folder || '');
       },
@@ -788,7 +807,8 @@ export default function SettingsView({ onError, onSynced }: Props) {
             </div>
           )}
         </section>
-        <HelpCard settings={settings} onError={onError} />
+        {windowSettings && <WindowCard initial={windowSettings} onError={onError} />}
+        <HelpCard settings={settings} onError={onError} show={showHelp} />
         {support?.canHide && (
           <section className="settings-card">
             <h2>{t('settings.support')}</h2>

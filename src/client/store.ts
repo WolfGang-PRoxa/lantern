@@ -3,6 +3,8 @@
 // Le stockage du navigateur ne suffit pas : l'application de bureau change de port à chaque lancement,
 // et le navigateur range ses données par adresse. Il sert seulement de copie de secours.
 
+import { registerFlush } from './autosave';
+
 const values = new Map<string, string>();
 const changed = new Map<string, string | null>();
 let timer: number | undefined;
@@ -25,10 +27,10 @@ const local = {
   },
 };
 
-function flush(keepalive = false) {
+function flush(keepalive = false): Promise<void> {
   window.clearTimeout(timer);
   timer = undefined;
-  if (!changed.size) return;
+  if (!changed.size) return Promise.resolve();
   const set: Record<string, string> = {};
   const remove: string[] = [];
   for (const [k, v] of changed) {
@@ -36,16 +38,19 @@ function flush(keepalive = false) {
     else set[k] = v;
   }
   changed.clear();
-  fetch('/api/prefs', {
+  return fetch('/api/prefs', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ set, remove }),
     keepalive,
-  }).catch(() => {
-    // Serveur injoignable : on réessaiera au prochain changement.
-    for (const k of remove) if (!changed.has(k)) changed.set(k, null);
-    for (const [k, v] of Object.entries(set)) if (!changed.has(k)) changed.set(k, v);
-  });
+  }).then(
+    () => {},
+    () => {
+      // Serveur injoignable : on réessaiera au prochain changement.
+      for (const k of remove) if (!changed.has(k)) changed.set(k, null);
+      for (const [k, v] of Object.entries(set)) if (!changed.has(k)) changed.set(k, v);
+    },
+  );
 }
 
 function queue(key: string, value: string | null) {
@@ -101,6 +106,7 @@ export async function loadStore() {
     local.set(k, v);
   }
   flush();
+  registerFlush(() => flush());
   window.addEventListener('pagehide', () => flush(true));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flush(true);

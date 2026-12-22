@@ -178,6 +178,19 @@ export type Settings = {
   logFile: string;
 };
 
+// Fenêtre de l'application (src/server/placement.cjs), en pixels Windows, mise à l'échelle comprise.
+export type Bounds = { x: number; y: number; width: number; height: number };
+export type Display = { id: number; index: number; primary: boolean; bounds: Bounds };
+export type WindowSettings = {
+  mode: 'maximized' | 'custom';
+  bounds: Bounds | null;
+  closeToTray: boolean;
+  displays: Display[];
+  current: Bounds;
+  min: { width: number; height: number };
+  canCreateShortcuts: boolean;
+};
+
 // Bouton « Buy Me a Coffee » : masquable par le propriétaire seulement.
 export type Support = { url: string; hidden: boolean; canHide: boolean };
 

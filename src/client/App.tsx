@@ -12,6 +12,7 @@ import SettingsView from './views/SettingsView';
 import ReadingMode from './views/ReadingMode';
 import { chapterOfLine } from './text';
 import { store } from './store';
+import { registerFlush } from './autosave';
 import { ErrorBanner } from './views/ErrorViews';
 import { formatDate, locale, t } from './i18n';
 
@@ -49,6 +50,9 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [sync, setSync] = useState<SyncState | null>(null);
   const [reading, setReading] = useState<number | null>(null);
+  // Demandes d'aide (F1) : chacune amène la carte Aide des paramètres à l'écran.
+  const [showHelp, setShowHelp] = useState(0);
+  const viewBeforeSettings = useRef<View>('lecture');
   // Notification : livres reçus d'un autre PC, conflit, déplacement du dossier des livres…
   // settings : la notification propose d'ouvrir Paramètres (compte, conflits).
   const [toast, setToast] = useState<{
@@ -152,7 +156,13 @@ export default function App() {
     );
   }, [slug, dataVersion]);
 
-  useEffect(() => store.setItem('lantern.view', view), [view]);
+  useEffect(() => {
+    store.setItem('lantern.view', view);
+    if (view !== 'parametres') viewBeforeSettings.current = view;
+  }, [view]);
+
+  // Lantern se ferme : les enregistrements du storyboard en cours se terminent d'abord.
+  useEffect(() => registerFlush(() => Promise.allSettled([...pendingSaves.current])), []);
 
   const saveBoard = useCallback(
     async (next: Storyboard) => {
@@ -216,6 +226,25 @@ export default function App() {
     },
     [refreshSync],
   );
+
+  // Raccourcis communs aux applications : Ctrl+, ouvre les paramètres (un second appui revient à la vue d'avant) et F1
+  // ouvre leur carte Aide, aussi depuis le mode lecture. Ctrl+W et le zoom sont dans src/desktop/keys.cjs.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const settings = e.key === ',' && (e.ctrlKey || e.metaKey) && !e.altKey;
+      const help = e.key === 'F1' && !e.ctrlKey && !e.metaKey && !e.altKey;
+      if ((!settings && !help) || document.querySelector('.dialog-backdrop')) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      const opened = reading == null && view === 'parametres';
+      setReading(null);
+      if (settings) setShowHelp(0);
+      else setShowHelp((n) => n + 1);
+      setView(settings && opened ? viewBeforeSettings.current : 'parametres');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -466,7 +495,7 @@ export default function App() {
       )}
 
       {view === 'parametres' ? (
-        <SettingsView onError={setError} onSynced={refreshSync} />
+        <SettingsView onError={setError} onSynced={refreshSync} showHelp={showHelp} />
       ) : loaded && !books.length ? (
         <div className="empty-library">
           <h1>{t('app.empty.title')}</h1>

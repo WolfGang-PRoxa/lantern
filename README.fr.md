@@ -55,16 +55,29 @@ Tant que le dépôt est privé, le jeton GitHub que Git garde déjà sur le PC (
 
 Le bouton en forme d'engrenage, en haut à droite, ouvre les paramètres propres au PC :
 
-| Réglage                                | Effet                                                                                                                                                                     |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Général                                | Langue de l'interface (anglais ou français), thème (Selon Windows, Clair, Sombre)                                                                                         |
-| Mises à jour                           | Recherche automatique et sa fréquence, téléchargement en arrière-plan, installation à la fermeture, nouveautés ; « Rechercher maintenant », « Redémarrer pour installer » |
-| Lancer Lantern au démarrage de Windows | Démarre Lantern en arrière-plan à l'ouverture de la session ; « Ouvrir dans le navigateur » montre les mêmes livres dans le navigateur habituel                           |
-| Synchronisation des livres             | Par le service de Lantern, avec un compte GitHub ou Google (les deux peuvent mener au même compte) ; PC connectés, corbeille                                              |
-| Dossier des livres                     | Dossier des données de ce PC (`%LOCALAPPDATA%\Lantern\donnees` par défaut) ; « Ouvrir le dossier » l'affiche, « Changer de dossier » y déplace les livres                 |
-| Aide                                   | « Signaler un problème » copie la version, le système et la fin du journal d'erreurs, puis ouvre une nouvelle issue GitHub ; « Ouvrir le journal »                        |
+| Réglage                                | Effet                                                                                                                                                                                          |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Général                                | Langue de l'interface (anglais ou français), thème (Selon Windows, Clair, Sombre)                                                                                                              |
+| Mises à jour                           | Recherche automatique et sa fréquence, téléchargement en arrière-plan, installation à la fermeture, nouveautés ; « Rechercher maintenant », « Redémarrer pour installer »                      |
+| Lancer Lantern au démarrage de Windows | Démarre Lantern en arrière-plan à l'ouverture de la session ; « Ouvrir dans le navigateur » montre les mêmes livres dans le navigateur habituel                                                |
+| Fenêtre                                | À l'ouverture : grande fenêtre, ou taille et position personnalisées ; garder Lantern dans la zone de notification quand sa fenêtre est fermée ; raccourcis du Bureau et du menu Démarrer      |
+| Synchronisation des livres             | Par le service de Lantern, avec un compte GitHub ou Google (les deux peuvent mener au même compte) ; PC connectés, corbeille                                                                   |
+| Dossier des livres                     | Dossier des données de ce PC (`%LOCALAPPDATA%\Lantern\donnees` par défaut) ; « Ouvrir le dossier » l'affiche, « Changer de dossier » y déplace les livres                                      |
+| Aide                                   | Guide d'utilisation et raccourcis clavier ; « Signaler un problème » copie la version, le système et la fin du journal d'erreurs, puis ouvre une nouvelle issue GitHub ; « Ouvrir le journal » |
 
 Les réglages sont enregistrés dans `%APPDATA%\Lantern\settings.json`.
+
+### Raccourcis clavier
+
+| Touches                      | Effet                                                                                          |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| `Ctrl+,`                     | Ouvrir les paramètres ; de nouveau, revenir à la vue d'avant                                   |
+| `F1`                         | Ouvrir l'aide (Paramètres › Aide)                                                              |
+| `Ctrl+F`                     | Rechercher dans le livre                                                                       |
+| `L`, `Échap`                 | Ouvrir, quitter le mode lecture                                                                |
+| Flèches, `Espace`, `F`       | En mode lecture : tourner les pages, plein écran                                               |
+| `Ctrl+=`, `Ctrl+-`, `Ctrl+0` | Agrandir, réduire ou rétablir la taille de l'interface                                         |
+| `Ctrl+W`                     | Fermer la fenêtre (quitte Lantern, ou le garde dans la zone de notification, selon le réglage) |
 
 ### Journal d'erreurs
 
@@ -80,7 +93,7 @@ Depuis les applications installées de Windows (Paramètres › Applications), e
 
 Prérequis : [Node.js](https://nodejs.org), version LTS. `npm install` une fois, puis `npm run desktop` (application, Electron) ou `npm start` (navigateur, http://localhost:4317). Une copie lancée ainsi ne se met pas à jour toute seule : `git pull` apporte le code.
 
-L'application installée s'ouvre aussi dans le navigateur : icône de la zone de notification › **Ouvrir dans le navigateur** (ou Paramètres › Démarrage), sur le même serveur local que sa fenêtre.
+L'application installée s'ouvre aussi dans le navigateur : Paramètres › Démarrage › **Ouvrir dans le navigateur** (ou l'icône de la zone de notification, quand elle est affichée), sur le même serveur local que sa fenêtre.
 
 ## Fonctionnalités
 

@@ -14,6 +14,7 @@ import type {
   Support,
   SyncState,
   Trash,
+  WindowSettings,
 } from './types';
 import { noteFailure } from './errors';
 import { t, type Language } from './i18n';
@@ -113,6 +114,12 @@ export const api = {
   // Thème de l'interface (Paramètres › Général › Thème).
   theme: () => request<{ theme: Theme }>('/api/theme'),
   setTheme: (theme: Theme) => request<{ theme: Theme }>('/api/theme', json('PUT', { theme })),
+  // Fenêtre de l'application (Paramètres › Fenêtre) ; null dans la version navigateur.
+  window: () => request<WindowSettings | null>('/api/window'),
+  saveWindow: (patch: Partial<Pick<WindowSettings, 'mode' | 'bounds' | 'closeToTray'>>) =>
+    request<WindowSettings>('/api/window', json('PUT', patch)),
+  createShortcut: (place: 'desktop' | 'startMenu') =>
+    request<{ ok: boolean }>('/api/shortcut', json('POST', { place })),
   report: () => request<{ text: string; issueUrl: string; logFile: string }>('/api/report'),
   saveSettings: (patch: {
     autoUpdate?: boolean;

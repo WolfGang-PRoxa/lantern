@@ -50,7 +50,8 @@ export async function openLantern(settings) {
     },
   });
   const close = async () => {
-    await app.close();
+    // Déjà fermée par l'essai : il ne reste que les dossiers à effacer.
+    await app.close().catch(() => {});
     fs.rmSync(dir, { recursive: true, force: true });
   };
   try {

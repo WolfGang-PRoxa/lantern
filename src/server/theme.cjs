@@ -4,7 +4,7 @@
 // Le choix est gardé dans settings.json (`theme`).
 const fs = require('node:fs');
 const path = require('node:path');
-const { settingsDir } = require('./i18n.cjs');
+const { settingsDir, existingInstall } = require('./i18n.cjs');
 
 const THEMES = ['system', 'light', 'dark'];
 /** Fond et texte des fenêtres avant l'affichage de l'interface (mêmes couleurs que styles.css). */
@@ -20,14 +20,13 @@ const isTheme = (value) => THEMES.includes(value);
  * affichage.json présent) garde l'interface sombre ; une nouvelle installation suit Windows.
  */
 function savedTheme() {
-  const dir = settingsDir();
   try {
-    const { theme } = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf-8'));
+    const { theme } = JSON.parse(fs.readFileSync(path.join(settingsDir(), 'settings.json'), 'utf-8'));
     if (isTheme(theme)) return theme;
   } catch {
     // Pas de réglages lisibles : l'installation est reconnue à ses fichiers.
   }
-  return ['settings.json', 'affichage.json'].some((file) => fs.existsSync(path.join(dir, file))) ? 'dark' : 'system';
+  return existingInstall() ? 'dark' : 'system';
 }
 
 const listeners = new Set();

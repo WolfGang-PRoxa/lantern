@@ -3051,6 +3051,183 @@ mark.pin {
   }
 }
 
+/* Paramètres › Fenêtre */
+.window-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.window-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+.window-mode input {
+  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+.window-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.window-custom > .meta {
+  margin: 0;
+}
+.window-frame {
+  display: flex;
+  justify-content: center;
+}
+.window-frame-desk {
+  position: relative;
+}
+.window-frame-screen {
+  position: absolute;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.window-frame-screen.primary {
+  border-color: var(--muted);
+}
+.window-frame-screen span {
+  position: absolute;
+  left: 8px;
+  bottom: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.window-frame-box {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel-2));
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  cursor: move;
+  touch-action: none;
+}
+.window-frame-box:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+.window-frame-size {
+  padding: 1px 6px;
+  background: var(--panel);
+  border-radius: 5px;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.window-frame-handle {
+  position: absolute;
+}
+.window-frame-handle.n,
+.window-frame-handle.s {
+  left: 6px;
+  right: 6px;
+  height: 10px;
+  cursor: ns-resize;
+}
+.window-frame-handle.e,
+.window-frame-handle.w {
+  top: 6px;
+  bottom: 6px;
+  width: 10px;
+  cursor: ew-resize;
+}
+.window-frame-handle:is(.ne, .nw, .se, .sw) {
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+}
+.window-frame-handle:is(.n, .ne, .nw) {
+  top: -7px;
+}
+.window-frame-handle:is(.s, .se, .sw) {
+  bottom: -7px;
+}
+.window-frame-handle:is(.e, .ne, .se) {
+  right: -7px;
+}
+.window-frame-handle:is(.w, .nw, .sw) {
+  left: -7px;
+}
+.window-frame-handle:is(.nw, .se) {
+  cursor: nwse-resize;
+}
+.window-frame-handle:is(.ne, .sw) {
+  cursor: nesw-resize;
+}
+.window-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 10px;
+}
+.window-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.window-field input {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+}
+
+/* Paramètres › Aide */
+.settings-card {
+  scroll-margin-top: 16px;
+}
+.settings-card:focus {
+  outline: none;
+}
+.settings-card:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+.shortcut-list dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 8px 0 0;
+}
+.shortcut-list dl > div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+.shortcut-list dt {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.shortcut-list dd {
+  margin: 0;
+}
+.shortcut-list kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+}
+
 /* Paramètres › Général et Mises à jour */
 .setting-select {
   flex: none;

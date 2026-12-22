@@ -6,6 +6,25 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+Choose how the window opens, and the keyboard shortcuts shared with the other applications.
+
+### Added
+
+- **Window at launch**, in Settings › Window: **Large window** (maximized on the main screen) or **Custom size and position**, placed on a plan of the screens with the mouse, the arrow keys or exact values. If the chosen screen is no longer connected, Lantern opens as a large window.
+- **Keep Lantern in the notification area when its window is closed**, in Settings › Window. Off in a new installation: closing the window quits Lantern. On in an existing one, which keeps working as before.
+- **Keyboard shortcuts**: `Ctrl+,` opens the settings and goes back, `F1` opens the help, `Ctrl+W` closes the window, `Ctrl+=`, `Ctrl+-` and `Ctrl+0` change the size of the interface. Settings › Help lists them all, with a link to the user guide.
+- Desktop and Start menu shortcuts can be created or repaired from Settings › Window.
+- Vector source of the icon (`build/icon.svg`).
+
+### Changed
+
+- Lantern now opens as a large window by default, instead of 1440 × 900 in the middle of the screen.
+- The notification area icon only appears when it is needed: option above, or launch with Windows.
+
+### Fixed
+
+- Text typed in the last second before quitting is saved and sent before Lantern closes.
+
 ## [0.16.1] - 2026-12-22
 
 Rounded drop-down menus and a classic settings gear.

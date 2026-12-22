@@ -6,6 +6,25 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+Le choix de la fenêtre à l'ouverture, et les raccourcis clavier communs aux autres applications.
+
+### Ajouts
+
+- **Fenêtre au lancement**, dans Paramètres › Fenêtre : **Grande fenêtre** (agrandie sur l'écran principal) ou **Taille et position personnalisées**, à placer sur un plan des écrans à la souris, avec les flèches ou en valeurs exactes. Si l'écran choisi n'est plus branché, Lantern s'ouvre en grande fenêtre.
+- **Garder Lantern dans la zone de notification quand sa fenêtre est fermée**, dans Paramètres › Fenêtre. Désactivé dans une nouvelle installation : fermer la fenêtre quitte Lantern. Activé dans une installation existante, qui continue comme avant.
+- **Raccourcis clavier** : `Ctrl+,` ouvre les paramètres et revient, `F1` ouvre l'aide, `Ctrl+W` ferme la fenêtre, `Ctrl+=`, `Ctrl+-` et `Ctrl+0` changent la taille de l'interface. Paramètres › Aide les liste tous, avec un lien vers le guide d'utilisation.
+- Les raccourcis du Bureau et du menu Démarrer peuvent être créés ou réparés depuis Paramètres › Fenêtre.
+- Source vectorielle de l'icône (`build/icon.svg`).
+
+### Améliorations
+
+- Lantern s'ouvre maintenant en grande fenêtre par défaut, au lieu de 1440 × 900 au milieu de l'écran.
+- L'icône de la zone de notification n'apparaît que si elle sert : option ci-dessus, ou lancement avec Windows.
+
+### Corrections
+
+- Le texte tapé dans la dernière seconde avant de quitter est enregistré et envoyé avant la fermeture de Lantern.
+
 ## [0.16.1] - 2026-12-22
 
 Des menus déroulants arrondis et un engrenage classique pour les paramètres.

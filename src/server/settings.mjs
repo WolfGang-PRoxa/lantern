@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import { ROOT } from './library.mjs';
 import i18n from './i18n.cjs';
 import themes from './theme.cjs';
+import { normalizeBounds, normalizePlacement, MODES } from './placement.cjs';
 
 // Mises à jour (application installée, voir src/desktop/updater.cjs) : autoUpdate (recherche au lancement, puis toutes
 // les updateInterval heures), autoDownload (téléchargement en arrière-plan), installOnQuit (installation à la fermeture),
@@ -29,6 +30,10 @@ const DEFAULTS = {
   language: null,
   // Thème de l'interface : 'system', 'light' ou 'dark' (voir initInterface).
   theme: 'system',
+  // Fenêtre à l'ouverture : { mode: 'maximized' | 'custom', bounds } (voir placement.cjs).
+  window: null,
+  // Fermer la fenêtre garde Lantern dans la zone de notification (sinon, Lantern se ferme ; voir initInterface).
+  closeToTray: false,
 };
 export const UPDATE_INTERVALS = [1, 3, 6, 12, 24];
 
@@ -106,20 +111,44 @@ export async function saveTheme(theme) {
 }
 
 /**
- * Au lancement : enregistre la langue et le thème quand ils ne le sont pas encore. Une installation existante
- * (réglages ou préférences déjà présents) ne change pas : français avant la 0.15, interface sombre avant la 0.16. Une
- * nouvelle installation suit Windows et enregistre `language: null` : la fenêtre de choix de la langue s'ouvre jusqu'au
- * choix, même si Lantern est quitté avant. Les deux valeurs sont lues avant d'écrire, car c'est la présence de
+ * Au lancement : enregistre la langue, le thème et l'effet de la fermeture quand ils ne le sont pas encore. Une
+ * installation existante (réglages ou préférences déjà présents) ne change pas : français avant la 0.15, interface
+ * sombre avant la 0.16, fermeture qui garde Lantern en arrière-plan avant la 0.17. Une nouvelle installation suit
+ * Windows, se ferme avec sa fenêtre et enregistre `language: null` : la fenêtre de choix de la langue s'ouvre jusqu'au
+ * choix, même si Lantern est quitté avant. Les valeurs sont lues avant d'écrire, car c'est la présence de
  * settings.json qui distingue les deux cas.
  */
 export async function initInterface() {
   const data = await readRaw();
   const newLanguage = !('language' in data) || (data.language !== null && !i18n.isLanguage(data.language));
   const newTheme = !themes.isTheme(data.theme);
+  const newClose = typeof data.closeToTray !== 'boolean';
   if (newLanguage) data.language = i18n.savedLanguage();
   if (newTheme) data.theme = themes.savedTheme();
-  if (newLanguage || newTheme) await writeRaw(data);
+  if (newClose) data.closeToTray = i18n.existingInstall();
+  if (newLanguage || newTheme || newClose) await writeRaw(data);
   i18n.setLanguage(data.language);
+}
+
+// ----- Fenêtre (application de bureau) -----
+
+/** { mode, bounds, closeToTray } : la fenêtre à l'ouverture, et ce que fait sa fermeture. */
+export async function windowSettings() {
+  const settings = await readSettings();
+  return { ...normalizePlacement(settings.window), closeToTray: settings.closeToTray === true };
+}
+
+/** Enregistre les réglages de la fenêtre présents dans `patch` (mode, bounds, closeToTray). */
+export async function saveWindowSettings(patch) {
+  const { mode, bounds } = await windowSettings();
+  await writeSettingsPatch({
+    window: {
+      mode: MODES.includes(patch?.mode) ? patch.mode : mode,
+      bounds: normalizeBounds(patch?.bounds) || bounds,
+    },
+    ...(typeof patch?.closeToTray === 'boolean' ? { closeToTray: patch.closeToTray } : {}),
+  });
+  return windowSettings();
 }
 
 // Valeurs tenues par Lantern lui-même (pas des choix de l'utilisateur) : dernière recherche de mise à jour

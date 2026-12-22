@@ -16,6 +16,7 @@ const {
   session,
   safeStorage,
   powerMonitor,
+  screen,
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -29,6 +30,9 @@ const i18n = require('../server/i18n.cjs');
 const { t } = i18n;
 // Thème de l'interface (Selon Windows, clair ou sombre) : fond des fenêtres et barre de titre.
 const themes = require('../server/theme.cjs');
+const placement = require('../server/placement.cjs');
+const { windowShortcutFor } = require('./keys.cjs');
+const { createShortcut } = require('./shortcuts.cjs');
 
 const ROOT = path.resolve(__dirname, '../..');
 const ICON = path.join(__dirname, 'lantern.png');
@@ -67,6 +71,7 @@ let tray = null;
 // Mises à jour : seulement pour l'application installée (electron-updater n'est pas chargé dans une copie du code).
 const updater = app.isPackaged ? require('./updater.cjs') : null;
 let quitting = false;
+let relaunching = false;
 // Dernière synchronisation des livres avant de quitter (fournie par le serveur une fois démarré).
 let syncBeforeQuit = null;
 let syncedBeforeQuit = false;
@@ -74,6 +79,8 @@ let syncedBeforeQuit = false;
 // Démarrage avec Windows : Lantern reste en arrière-plan tant que personne ne demande la fenêtre.
 const background = process.argv.includes('--autostart');
 let wantWindow = !background;
+// Réglages de la fenêtre (Paramètres › Fenêtre) : { mode, bounds, closeToTray }, lus au démarrage.
+let windowSettings = null;
 
 const SPLASH = `<!doctype html><meta charset="utf-8"><style>
 html,body{margin:0;height:100%;background:BACKGROUND;color:TEXT;font:14px system-ui,'Segoe UI',sans-serif;-webkit-app-region:drag}
@@ -115,13 +122,56 @@ function showSplash() {
 function showWindow() {
   wantWindow = true;
   if (win && !win.isDestroyed()) {
-    if (win.isMinimized()) win.restore();
+    if (!win.isVisible()) placeWindow();
+    else if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
     return;
   }
   if (!splash || splash.isDestroyed()) showSplash();
   else splash.show();
+}
+
+// Les écrans et la fenêtre actuelle, pour le plan de Paramètres › Fenêtre.
+function windowState() {
+  const primary = screen.getPrimaryDisplay().id;
+  return {
+    displays: screen
+      .getAllDisplays()
+      .map(({ id, bounds }, i) => ({ id, index: i + 1, primary: id === primary, bounds })),
+    current: win.getNormalBounds(),
+    min: placement.MIN_SIZE,
+  };
+}
+
+// Emplacement choisi pour la fenêtre, ou null si elle s'ouvre agrandie sur l'écran principal.
+const chosenBounds = () =>
+  placement.customBounds(
+    windowSettings,
+    screen.getAllDisplays().map((display) => display.workArea),
+  );
+const largeBounds = () => placement.centeredBounds(screen.getPrimaryDisplay().workArea);
+
+// Place la fenêtre selon le réglage avant de l'afficher : au lancement, et quand elle revient de la zone de
+// notification. Une fenêtre déjà affichée ou réduite dans la barre des tâches revient devant sans bouger.
+function placeWindow() {
+  if (win.isFullScreen()) win.setFullScreen(false);
+  if (win.isMinimized()) win.restore();
+  if (win.isMaximized()) win.unmaximize();
+  const bounds = chosenBounds();
+  win.setBounds(bounds || largeBounds());
+  if (!bounds) win.maximize();
+}
+
+const ZOOM = { min: -3, max: 5, step: 0.5 };
+function runWindowShortcut(shortcut) {
+  const { webContents } = win;
+  if (shortcut === 'close') win.close();
+  else if (shortcut === 'zoomReset') webContents.setZoomLevel(0);
+  else {
+    const level = webContents.getZoomLevel() + (shortcut === 'zoomIn' ? ZOOM.step : -ZOOM.step);
+    webContents.setZoomLevel(Math.min(ZOOM.max, Math.max(ZOOM.min, level)));
+  }
 }
 
 // Ouvre l'interface dans le navigateur habituel (même serveur, mêmes livres que la fenêtre).
@@ -173,6 +223,23 @@ function createTray() {
   tray.setContextMenu(trayMenu());
   tray.on('click', showWindow);
   tray.on('double-click', showWindow);
+}
+
+// L'icône est là quand Lantern peut tourner sans fenêtre : option « Garder Lantern dans la zone de notification », ou
+// démarrage avec Windows. Renvoie faux si Windows refuse l'icône.
+function applyTray() {
+  const needed = background || windowSettings.closeToTray;
+  if (!needed) {
+    if (tray && !tray.isDestroyed()) tray.destroy();
+    tray = null;
+    return true;
+  }
+  try {
+    if (!tray) createTray();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // Seuls les liens web et e-mail partent vers le navigateur : jamais file:, ni les protocoles de Windows
@@ -229,15 +296,19 @@ app.on('web-contents-created', (_event, contents) => {
 async function boot() {
   lockDownSession();
   nativeTheme.themeSource = themes.savedTheme();
-  try {
-    createTray();
-  } catch {
-    // Sans zone de notification, Lantern s'ouvre et se ferme comme une fenêtre ordinaire.
-    wantWindow = true;
-  }
-  if (wantWindow) showSplash();
-  const { readSettings, recordState, repairAutostart } = await load('src/server/settings.mjs');
+  const {
+    readSettings,
+    recordState,
+    repairAutostart,
+    initInterface,
+    windowSettings: readWindowSettings,
+  } = await load('src/server/settings.mjs');
+  await initInterface().catch((err) => journal.warn(t('log.interfaceNotRead'), err));
   const settings = await readSettings();
+  windowSettings = await readWindowSettings();
+  // Sans zone de notification, Lantern s'ouvre et se ferme comme une fenêtre ordinaire.
+  if (!applyTray()) wantWindow = true;
+  if (wantWindow) showSplash();
 
   // Clé de synchronisation de ce PC : chiffrée par Windows (DPAPI, liée à la session de l'utilisateur).
   const { setProtector } = await load('src/server/account.mjs');
@@ -260,6 +331,16 @@ async function boot() {
     mode: 'desktop',
     updater,
     openInBrowser: async () => openInBrowser(),
+    // Raccourcis Bureau et menu Démarrer : application installée, sous Windows.
+    createShortcut:
+      app.isPackaged && process.platform === 'win32'
+        ? (place) => createShortcut(place, { folder: (name) => app.getPath(name), shell, target: process.execPath })
+        : undefined,
+    windowState,
+    windowSaved: (saved) => {
+      windowSettings = saved;
+      applyTray();
+    },
     // Paramètres : choix du dossier des données avec la fenêtre de Windows.
     pickFolder: async () => {
       const result = await dialog.showOpenDialog(win, {
@@ -280,8 +361,7 @@ async function boot() {
   refreshTray();
 
   win = new BrowserWindow({
-    width: 1440,
-    height: 900,
+    ...(chosenBounds() || largeBounds()),
     backgroundColor: windowColors().background,
     title: 'Lantern',
     icon: ICON,
@@ -302,18 +382,30 @@ async function boot() {
   win.webContents.on('will-redirect', (event, url) => {
     if (!sameOrigin(url, appOrigin)) event.preventDefault();
   });
-  // Fermer la fenêtre la remet en arrière-plan ; seul « Quitter Lantern » (icône) ou le Gestionnaire des tâches ferme l'application.
+  win.webContents.on('before-input-event', (event, input) => {
+    const shortcut = windowShortcutFor(input);
+    if (!shortcut) return;
+    event.preventDefault();
+    runWindowShortcut(shortcut);
+  });
+  // Option « Garder Lantern dans la zone de notification » : fermer la fenêtre la cache, et « Quitter Lantern » (icône)
+  // ferme l'application. Sinon, fermer la fenêtre quitte Lantern : elle disparaît tout de suite, et Lantern s'arrête une
+  // fois le texte en attente enregistré et envoyé (before-quit).
   win.on('close', (event) => {
-    if (!tray || quitting) return;
+    if (quitting) return;
     event.preventDefault();
     win.hide();
+    if (!tray || !windowSettings.closeToTray) app.quit();
   });
   // Fermeture de session Windows : la fenêtre doit pouvoir se fermer vraiment.
   win.on('session-end', () => {
     quitting = true;
   });
   win.once('ready-to-show', () => {
-    if (wantWindow) win.show();
+    if (wantWindow && !win.isVisible()) {
+      placeWindow();
+      win.show();
+    }
     if (splash && !splash.isDestroyed()) splash.close();
     splash = null;
   });
@@ -340,10 +432,19 @@ async function boot() {
   }
 }
 
-// Dernière synchronisation des livres avant de quitter (dix secondes au plus), une seule fois.
+// Texte tapé juste avant de quitter : la page l'enregistre avant l'envoi (src/client/autosave.ts), trois secondes au plus.
+function savePendingText() {
+  if (!win || win.isDestroyed()) return Promise.resolve();
+  const saved = win.webContents.executeJavaScript('window.lanternFlush?.()').catch(() => {});
+  return Promise.race([saved, new Promise((resolve) => setTimeout(resolve, 3000))]);
+}
+
+// Dernier enregistrement et dernière synchronisation des livres avant de quitter (dix secondes au plus pour l'envoi),
+// une seule fois.
 async function finalSync() {
   if (!syncBeforeQuit || syncedBeforeQuit) return;
   syncedBeforeQuit = true;
+  await savePendingText();
   if (tray) tray.setToolTip(t('desktop.tray.sending'));
   await syncBeforeQuit(10_000).catch(() => {});
 }
@@ -407,6 +508,13 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
+    // Fenêtre fermée puis Lantern relancé pendant le dernier envoi des livres : il redémarre, fenêtre affichée, une
+    // fois fermé.
+    if (quitting) {
+      if (!relaunching) app.relaunch({ args: process.argv.slice(1).filter((arg) => arg !== '--autostart') });
+      relaunching = true;
+      return;
+    }
     if (app.isReady()) showWindow();
     else wantWindow = true;
   });
