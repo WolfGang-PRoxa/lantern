@@ -6,6 +6,15 @@ All notable changes to Lantern are documented here. The format is based on [Keep
 
 ## [Unreleased]
 
+### Changed
+
+- **Drop-down menus** have rounded lists in the colours of the interface, exactly as wide as their box, with the arrow at a steady distance from the edge. Escape closes the list without closing the dialog around it.
+- The settings button shows a classic gear, drawn like the other icons.
+
+### Fixed
+
+- In a small window, the top bar moves to two lines instead of overlapping its buttons when there are several books, and the two sign-in buttons no longer stick out of their card in French.
+
 ## [0.16.0] - 2026-12-22
 
 A light interface, and a theme that follows Windows.

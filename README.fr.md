@@ -53,7 +53,7 @@ Tant que le dépôt est privé, le jeton GitHub que Git garde déjà sur le PC (
 
 ### Paramètres
 
-Le bouton ⚙ en haut à droite ouvre les paramètres propres au PC :
+Le bouton en forme d'engrenage, en haut à droite, ouvre les paramètres propres au PC :
 
 | Réglage                                | Effet                                                                                                                                                                     |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

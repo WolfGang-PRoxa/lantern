@@ -6,6 +6,15 @@ Toutes les évolutions notables de Lantern sont consignées ici. Le format suit 
 
 ## [Unreleased]
 
+### Améliorations
+
+- **Les menus déroulants** ont une liste arrondie aux couleurs de l'interface, exactement de la largeur de leur case, avec la flèche à distance régulière du bord. Échap ferme la liste sans fermer la fenêtre de dialogue qui la contient.
+- Le bouton des paramètres montre un engrenage classique, dessiné comme les autres icônes.
+
+### Corrections
+
+- Dans une petite fenêtre, la barre du haut passe sur deux lignes au lieu de superposer ses boutons quand il y a plusieurs livres, et les deux boutons de connexion ne dépassent plus de leur carte.
+
 ## [0.16.0] - 2026-12-22
 
 Une interface claire, et un thème qui suit Windows.

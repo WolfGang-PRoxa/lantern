@@ -53,7 +53,7 @@ While the repository is private, the GitHub token Git already keeps on the PC (G
 
 ### Settings
 
-The ⚙ button at the top right opens the PC's own settings:
+The gear button at the top right opens the PC's own settings:
 
 | Setting                            | Effect                                                                                                                                 |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |

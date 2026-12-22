@@ -119,6 +119,39 @@ describe("thème de l'interface", { timeout: 120_000 }, () => {
     assert.deepEqual(low, {});
   });
 
+  test('menus déroulants : liste arrondie de la largeur de la case, flèche à distance du bord', async () => {
+    const { win } = lantern;
+    await win.click('.settings-button');
+    const select = win.locator(THEME_SELECT);
+    await select.click();
+    const open = await select.evaluate((el) => {
+      const picker = getComputedStyle(el, '::picker(select)');
+      const arrow = getComputedStyle(el, '::picker-icon');
+      const box = el.getBoundingClientRect();
+      const option = el.options[0].getBoundingClientRect();
+      return {
+        open: el.matches(':open'),
+        radius: parseFloat(picker.borderRadius),
+        width: parseFloat(picker.width) - box.width,
+        arrowRight: parseFloat(arrow.right),
+        inside: option.left > box.left && option.right < box.right && option.top >= box.bottom,
+      };
+    });
+    assert.deepEqual(open, { open: true, radius: 10, width: 0, arrowRight: 13, inside: true });
+    await win.keyboard.press('Escape');
+    assert.equal(await select.evaluate((el) => el.matches(':open')), false);
+  });
+
+  test('menu déroulant dans une fenêtre de dialogue : Échap ferme la liste, puis la fenêtre', async () => {
+    const { win } = lantern;
+    await win.click('.license-badge');
+    await win.click('.dialog select');
+    await win.keyboard.press('Escape');
+    assert.equal(await win.locator('.dialog select').evaluate((el) => el.matches(':open')), false);
+    await win.keyboard.press('Escape');
+    await win.waitForSelector('.dialog', { state: 'detached' });
+  });
+
   test('Selon Windows : la page suit le mode du système sans relancer', async () => {
     const { win } = lantern;
     const followed = (theme) => win.waitForFunction((t) => document.documentElement.dataset.theme === t, theme);

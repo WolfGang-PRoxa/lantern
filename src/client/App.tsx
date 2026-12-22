@@ -407,7 +407,19 @@ export default function App() {
           title={t('app.settings')}
           aria-label={t('app.settings')}
         >
-          ⚙
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            aria-hidden
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          >
+            <path d="M10.34 5.1L10.57 2.41L13.43 2.41L13.66 5.1A7.1 7.1 0 0 1 15.71 5.95L17.77 4.2L19.8 6.23L18.05 8.29A7.1 7.1 0 0 1 18.9 10.34L21.59 10.57L21.59 13.43L18.9 13.66A7.1 7.1 0 0 1 18.05 15.71L19.8 17.77L17.77 19.8L15.71 18.05A7.1 7.1 0 0 1 13.66 18.9L13.43 21.59L10.57 21.59L10.34 18.9A7.1 7.1 0 0 1 8.29 18.05L6.23 19.8L4.2 17.77L5.95 15.71A7.1 7.1 0 0 1 5.1 13.66L2.41 13.43L2.41 10.57L5.1 10.34A7.1 7.1 0 0 1 5.95 8.29L4.2 6.23L6.23 4.2L8.29 5.95A7.1 7.1 0 0 1 10.34 5.1Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
         </button>
       </header>
 

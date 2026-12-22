@@ -8,9 +8,11 @@ import { ErrorBoundary } from './views/ErrorViews';
 import LanguageDialog from './views/LanguageDialog';
 import { api } from './api';
 import { browserLanguage, setLanguage, useLanguage } from './i18n';
+import { keepEscapeForOpenSelect } from './selects';
 import { followSystemTheme, setTheme } from './theme';
 
 captureWindowErrors();
+keepEscapeForOpenSelect();
 
 // Toute l'interface est rendue à nouveau quand la langue change (Paramètres › Général › Langue).
 function Root({ chooseLanguage }: { chooseLanguage: boolean }) {
